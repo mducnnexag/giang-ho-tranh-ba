@@ -79,7 +79,8 @@ export class GuildMarks {
       if (!frustum.intersectsSphere(this.sphere)) continue;
       const color = guildColor(game, guild);
       this.banners.add(s.x, s.y, s.z, 0, scale, color);
-      this.rings.add(i.x, this.ground.at(i.x, i.z) + 0.2, i.z, 0, s.ring * (near ? 1 : Math.max(1, scale * 0.8)), color);
+      // Nhìn xa thì chỉ khoanh danh sơn, để bản đồ không rối
+      if (near || i.kind === "danh_son") this.rings.add(i.x, this.ground.at(i.x, i.z) + 0.2, i.z, 0, s.ring * (near ? 1 : Math.min(1.9, Math.max(1, scale * 0.8))), color);
     }
     const n = game.night;
     if (n?.phase === "dien") {
