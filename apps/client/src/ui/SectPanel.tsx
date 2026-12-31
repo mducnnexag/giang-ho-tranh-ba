@@ -196,7 +196,7 @@ function TrainTab({ e, now, sending, a }: TabProps) {
         {TROOP_IDS.map((id) => (
           <button type="button" key={id} aria-pressed={he === id} onClick={() => setHe(id)}>
             <De ten={HE[id]} co={56} /><span class="co">{TROOPS[id].name}</span>
-            <span class="hang nho-chu"><b>{num(sum(e.quan[id]))}</b><span class="nhat">người, khắc</span><Icon ten={HE[TROOPS[id].beats]} co={20} chu={TROOPS[TROOPS[id].beats].name} /></span>
+            <span class="hang nho-chu"><b>{num(sum(e.quan[id]))}</b><span class="nhat"><span class="nguoi">người, </span>khắc</span><Icon ten={HE[TROOPS[id].beats]} co={20} chu={TROOPS[TROOPS[id].beats].name} /></span>
           </button>
         ))}
       </div>

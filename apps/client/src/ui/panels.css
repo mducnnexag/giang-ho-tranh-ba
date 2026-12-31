@@ -56,7 +56,7 @@
   .nha-khac>li{grid-template-columns:minmax(0,1fr);justify-items:center} .nha-khac>li>div{justify-items:center} .nha-khac .hinh-nho{margin:0} .nha-khac .nut{margin:0}
   .nha-khac>.chay::before{inset:0 -4px}
   .luyen{align-content:space-evenly;gap:18px}
-  .ba-mon>button{grid-template:auto auto auto/minmax(0,1fr);justify-items:center} .ba-mon .de{grid-row:auto;margin:0} .ba-mon .co{margin:0;padding-inline:8px 17px} .ba-mon .hang{padding:0}
+  .ba-mon>button{grid-template:auto auto auto/minmax(0,1fr);justify-items:center} .ba-mon .de{grid-row:auto;margin:0} .ba-mon .co{margin:0;padding-inline:8px 17px} .ba-mon .hang{padding:0} .ba-mon .nguoi{display:none}
   .bac-hang{justify-content:space-between;gap:0} .bac-hang .co{flex-direction:column;gap:0;padding:0 17px 5px 9px;height:56px} .bac-hang .co::before{inset:0!important}
   .chot{grid-template-columns:minmax(0,1fr);justify-items:center} .chot .res-hang{justify-content:center!important}
   .dang-luyen{grid-template-columns:84px minmax(0,220px)}

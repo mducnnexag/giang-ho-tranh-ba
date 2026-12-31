@@ -186,7 +186,7 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
 .arena{background:#d5dccb}
 .smark.nam{background:var(--son)} .smark.bac{background:var(--lam)} .smark.none{border:2px solid var(--kim-1);border-radius:50%} .smark.nam,.atag.nam span::before{clip-path:polygon(0 0,100% 50%,0 100%)}
 .troi .smark.nam,.atag.nam span::before{background:#ff7a5e} .troi .smark.bac,.atag.bac span::before{background:var(--lam-1)}
-.atag{color:#fff;text-shadow:0 0 2px rgba(10,34,46,.6),0 1px 3px rgba(10,34,46,.85),0 0 6px rgba(10,34,46,.55)} .atag.me{color:var(--kim-1);font-size:15px}
+.atag{color:#fff;text-shadow: 0 0 1px rgb(10,34,46),0 0 2px rgb(10,34,46),0 0 4px rgba(10,34,46,.9),0 0 4px rgba(10,34,46,.8),0 1px 6px rgba(10,34,46,.8),0 0 10px rgba(10,34,46,.6)} .atag.me{color:var(--kim-1);font-size:15px}
 .atag i{border-radius:2px;box-shadow:0 0 0 1px rgba(10,34,46,.55);background:linear-gradient(90deg,var(--kim-1) calc(var(--n)*100%),rgba(10,34,46,.6) 0)}
 .atag.point:not(.nam,.bac) span::before{border:2px solid var(--kim-1);border-radius:50%} .atag.point i{background:linear-gradient(90deg,#ff7a5e calc(var(--n)*100%),rgba(10,34,46,.6) 0)} .atag.point.tobac i{background:linear-gradient(90deg,var(--lam-1) calc(var(--n)*100%),rgba(10,34,46,.6) 0)}
 .aclose{background:url(./hinh/dau-x.webp) 8px 8px/20px 20px no-repeat,url(./hinh/tron-nga.webp) center top/100% auto no-repeat}
