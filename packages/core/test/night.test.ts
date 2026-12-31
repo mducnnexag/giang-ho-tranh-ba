@@ -149,6 +149,17 @@ describe("lấy sách", () => {
     expect(s.books.find((b) => b.id === mine)).toEqual({ id: mine, guild: s.targets[0], at: "gia", army: null, owner: null, fallen: null });
     expect(s.points).toEqual({ [mate]: NIGHT.points.beat + NIGHT.points.recover });
   });
+  it("nhờ người lấy sách ra rồi nhặt về mãi thì chỉ có điểm lần đầu", () => {
+    const { s, g, mine, mate } = setup();
+    for (let i = 0; i < 10; i++) {
+      const t = OPEN + i * 60_000;
+      expect(nightArrive(s, unit(99), mine, t)).toBeNull();
+      advanceNight(s, g, t + 20_000);
+      expect(nightBeaten(s, unit(99), null, P, t + 30_000)).toBe(mine);
+      expect(nightPickup(s, unit(mate), mine)).toBeNull();
+    }
+    expect(s.points).toEqual({ [mate]: NIGHT.points.recover });
+  });
   it("đang mang sách thì không nhặt thêm", () => {
     const { s, g, mine, mate } = setup();
     nightArrive(s, unit(99), mine, OPEN);

@@ -5,7 +5,7 @@ import "@fontsource/be-vietnam-pro/latin-600.css";
 import "@fontsource/charm/vietnamese-700.css";
 import "@fontsource/charm/latin-700.css";
 import "./style.css";
-import { BASE_ID, CONFIG, HEROES, MAP, MARTIALS, autoMuster, isQuestDone, questCredits, type HeroId, type Point } from "@giang-ho/core";
+import { autoMuster, BASE_ID, CONFIG, HEROES, isQuestDone, MARTIALS, POST_ID, questCredits, SITE, SITE_LIST, type HeroId, type Point } from "@giang-ho/core";
 import type { ErrorCode, LuanView } from "@giang-ho/protocol";
 import { render } from "preact";
 import { Cues } from "./audio/cues";
@@ -17,7 +17,9 @@ import { DemoNet } from "./net/demo";
 import { errorText, type Net, type NetEvents, type Order } from "./net/net";
 import type { Place } from "./scene/labels";
 import { World } from "./scene/world";
+import { barred } from "./ui/Card";
 import { Hud, type Choice, type HudActions, type HudState } from "./ui/Hud";
+import { scrollNews } from "./ui/scroll-news";
 import { questTalk } from "./ui/economy-text";
 import { questPlace } from "./ui/SectPanel";
 import { duration } from "./ui/text";
@@ -63,16 +65,18 @@ function rumor(text: string): void {
   next();
 }
 
-/** Nơi quân sẽ tới nếu chọn địa điểm này, dừng cách tâm bao xa, và mã mục tiêu nếu là tới để đánh. */
+/** Nơi quân sẽ tới nếu chọn địa điểm này, dừng cách tâm bao xa, và mã mục tiêu nếu là tới để đánh hoặc để giữ. */
 function destination(p: Place | null): { at: Point; gap: number; muc?: number } | null {
   switch (p?.type) {
     case "ground": return { at: [p.x, p.z], gap: 0 };
-    case "pass": { const k = MAP.passes.find((q) => q.id === p.id)!; return { at: [k.x, k.z], gap: 0 }; }
-    case "site": { const k = MAP.sites.find((q) => q.id === p.id)!; return { at: [k.x, k.z], gap: 4.2 }; }
+    case "pass": case "site": {
+      const k = SITE_LIST.find((q) => q.id === p.id)!;
+      return { at: [k.x, k.z], gap: SITE.standOff[k.kind], ...(net && !barred(game, p, net.now()) && { muc: POST_ID + p.id }) };
+    }
     case "camp": { const c = game.camps.get(p.id); return c ? { at: [c.x, c.z], gap: CONFIG.combat.reach, muc: c.id } : null; }
-    case "base": { const b = game.bases.get(p.id); return b && b.id !== game.me?.id ? { at: [b.x, b.z], gap: CONFIG.base.stop, muc: BASE_ID + b.id } : null; }
+    case "base": { const b = game.bases.get(p.id); return b && b.id !== game.me?.id ? { at: [b.x, b.z], gap: CONFIG.base.stop, ...(!game.isMate(b.id) && { muc: BASE_ID + b.id }) } : null; }
     case "army": {
-      const a = game.armies.get(p.id), at = a && a.owner !== game.me?.id && !a.thua ? world.armyPosition(a.id) : null;
+      const a = game.armies.get(p.id), at = a && game.slotOf(a) === null && !game.isMate(a.owner) && !a.thua ? world.armyPosition(a.id) : null;
       return a && at ? { at: [at.x, at.z], gap: CONFIG.combat.reach, muc: a.id } : null;
     }
     default: return null;
@@ -87,7 +91,7 @@ function replan(): void {
   const d = destination(state.picked), choices: Choice[] = [];
   let nobody: string | null = null;
   if (d && net && game.me) {
-    const now = net.now(), out = game.myArmies(now).filter((a) => !a.thua), slot = game.freeSlot(now), e = game.economy(now)!;
+    const now = net.now(), out = game.myArmies(now).filter((a) => game.canOrder(a)), slot = game.freeSlot(now), e = game.economy(now)!;
     const add = (slot: number, army: Choice["army"], muster: Choice["muster"]) => {
       const plan = game.plan(d.at, d.gap, now, army ?? undefined, muster ?? undefined);
       if (plan) choices.push({ slot, army, muster, plan });
@@ -111,6 +115,12 @@ async function manage(o: Order, done?: string): Promise<void> {
   const e = await net.order(o);
   set({ sending: false });
   if (e) toast(errorText(e), true); else if (done) toast(done);
+}
+
+/** Gửi lệnh, trả về câu lỗi để hiện ngay chỗ nhập. */
+async function ask(o: Order): Promise<string | null> {
+  const e = net ? await net.order(o) : "chua_vao";
+  return e && errorText(e);
 }
 
 const duelKey = (l: LuanView) => `${l.view.ben[0].id}-${l.view.han}`;
@@ -188,6 +198,46 @@ const actions: HudActions = {
     set({ panel: null });
     void order({ t: "hanhQuan", doi: c.slot, dich: d.muc === undefined ? c.plan.to : { muc: d.muc }, ...(c.army ? {} : { quan: m ?? c.muster! }) }, `Quân lên đường, ${duration(c.plan.ms)} nữa tới nơi.`);
     sound.play("xuatQuan");
+  },
+  steal: (c) => {
+    const d = destination(state.picked);
+    if (d?.muc !== undefined) void order({ t: "hanhQuan", doi: c.slot, dich: { muc: d.muc, lay: true }, ...(c.army ? {} : { quan: c.muster! }) }, "Quân lên đường lấy tàn quyển. Tới nơi phải đứng chờ 20 giây.");
+  },
+  gather: (phut) => {
+    const p = state.picked, doi = game.freeSlot(net!.now()), muc = p?.type === "camp" ? p.id : p?.type === "base" ? BASE_ID + p.id : p?.type === "site" || p?.type === "pass" ? POST_ID + p.id : null;
+    if (muc !== null && doi !== null) void order({ t: "hoiQuan", doi, muc, phut }, `Đã mở hội quân. ${phut} phút nữa quân tự lên đường, đủ 5 đạo thì đi ngay.`);
+  },
+  invite: (id) => void manage({ t: "moiVao", ten: game.people.get(id)![1] }, "Đã mời vào bang."),
+  openGuild: () => {
+    world.pick(null);
+    set({ panel: "bang" });
+  },
+  say: (kenh, chu) => ask({ t: "noi", kenh, chu }),
+  guild: {
+    close: () => set({ panel: null }),
+    create: (ten, tat) => ask({ t: "lapBang", ten, tat }),
+    invite: (ten) => ask({ t: "moiVao", ten }),
+    requestJoin: (bang) => void manage({ t: "xinBang", bang }, "Đã gửi đơn. Người có quyền trong bang sẽ duyệt."),
+    cancelRequest: (bang) => void manage({ t: "huyXin", bang }),
+    answerInvite: (bang, nhan) => void manage({ t: "traLoiMoi", bang, nhan }),
+    answerRequest: (ai, nhan) => void manage({ t: "duyetDon", ai, nhan }),
+    setRole: (ai, chuc) => void manage({ t: "datChuc", ai, chuc }),
+    transfer: (ai) => void manage({ t: "nhuongChuc", ai }),
+    kick: (ai) => void manage({ t: "duoi", ai }),
+    leave: () => void manage({ t: "roiBang" }, "Đã rời bang."),
+    disband: () => void manage({ t: "tanBang" }, "Bang đã giải tán."),
+    askHelp: (ct) => void manage({ t: "nhoGiup", ct }, "Đã nhờ cả bang giúp."),
+    helpAll: () => void manage({ t: "giup", viec: null }, "Đã giúp anh em."),
+    joinRally: (id, doi) => void manage({ t: "gopQuan", id, doi }, "Đã góp quân. Tới giờ quân tự lên đường."),
+    leaveRally: (id) => void manage({ t: "rutHoi", id }, "Đã rút quân khỏi hội quân."),
+    cancelRally: (id) => void manage({ t: "rutHoi", id }, "Đã hủy hội quân."),
+    setRate: (diem, phan) => void manage({ t: "mucThu", diem, phan }),
+    goTo: (x, z) => {
+      set({ panel: null });
+      world.rig.goTo("near", x, z);
+      const k = SITE_LIST.find((q) => q.x === x && q.z === z), b = [...game.people.values()].find((q) => q[3] === x && q[4] === z);
+      world.pick(k ? { type: k.kind === "danh_son" ? "site" : "pass", id: k.id } : b ? { type: "base", id: b[0] } : { type: "ground", x, z });
+    },
   },
   recall: (slot) => void order({ t: "rutQuan", doi: slot }, "Đang rút quân về tổng đàn."),
   scout: () => {
@@ -303,6 +353,10 @@ const events: NetEvents = {
     if (net) cues.hear(m, net.now());
     if (m.t === "luanVo" || m.t === "chao") syncDuel();
     if (m.t === "bao") return rumor(m.noiDung);
+    if (m.t === "biKip" && game.me) {
+      const news = scrollNews(m, game.me.id);
+      if (news) toast(news.text, news.bad);
+    }
     if (m.t === "chao" && !m.toi && state.hasCode) set({ hasCode: false });
     if (game.me && !landed) {
       landed = true;

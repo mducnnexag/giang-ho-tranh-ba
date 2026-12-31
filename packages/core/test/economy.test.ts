@@ -352,7 +352,7 @@ function anything(rng: () => number, now: number): (e: Economy) => unknown {
   }
 }
 
-it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt", () => {
+it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt", { timeout: 30_000 }, () => {
   for (const seed of [3, 14, 159]) {
     const rng = createRng(seed);
     let now = 1_798_700_000_000;

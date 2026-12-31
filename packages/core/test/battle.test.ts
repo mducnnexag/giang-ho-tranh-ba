@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { BASE_ID, CAMP_ID, CONFIG, MAP, REALM_ROWS, Realm, STANCE_IDS, advanceEconomy, arrivalTime, cellAt, countTroops, createRng, isWalkable, positionAt, troopsOf, vnAt, type Army, type Camp, type Player, type Point, type SectId } from "../src";
+import { BASE_ID, CAMP_ID, CONFIG, MAP, POST_ID, REALM_ROWS, Realm, SITE_LIST, advanceEconomy, arrivalTime, answerInvite, cellAt, countTroops, createGuild, createRng, isWalkable, leaveGuild, requestJoin, upgrade, positionAt, troopsOf, vnAt, STANCE_IDS, type Army, type Camp, type Player, type Point, type SectId } from "../src";
 
 const MIN = 60_000, HOUR = 60 * MIN;
 /** 12 giờ trưa giờ Việt Nam: ngoài khung giờ đánh tổng đàn */
@@ -295,21 +295,24 @@ describe("bẫy và do thám", () => {
   });
 });
 
-it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt, kể cả đang giữa trận đánh", () => {
-  const rng = createRng(11), luck = createRng(12), start = vnAt(20_800, 19, 30);
+it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt, kể cả đang giữa trận đánh, tranh danh sơn hay Đạo Kinh Đêm", { timeout: 60_000 }, () => {
+  // Tối thứ ba, để vừa có khung giờ tranh đoạt vừa có Đạo Kinh Đêm
+  const rng = createRng(11), luck = createRng(12), start = vnAt(20_802, 19, 40);
   const awake = new Realm();
   let sleepy = new Realm();
   const both = (f: (r: Realm) => unknown) => expect(f(sleepy)).toEqual(f(awake));
   both((r) => r.start(start, 7));
-  for (let i = 1; i <= 18; i++) both((r) => { const p = add(r, `Người ${i}`, SECTS[i % 3], start, i); p.eco.quan = troopsOf("quyen", i % 3 ? [2000, 500, 100] : [60, 0, 0]); return p.base; });
+  for (let i = 1; i <= 18; i++) both((r) => { const p = add(r, `Người ${i}`, SECTS[i % 3], start, i); p.eco.quan = troopsOf("quyen", i % 3 ? [2000, 500, 100] : [60, 0, 0]); p.eco.cap.tong_dan = 3; return p.base; });
+  // Bốn bang, mỗi bang bốn người. Hai người còn lại đứng ngoài
+  for (let i = 1; i <= 16; i++) both((r) => (i <= 4 ? r.bang(start, (s) => createGuild(s, i, `Bang ${"ABCD"[i - 1]}`, `B${"ABCD"[i - 1]}`, start)) : r.invite(1 + ((i - 1) % 4), `Người ${i}`, start) ?? r.bang(start, (s) => answerInvite(s, i, 1 + ((i - 1) % 4), true, start))));
   const dump = (now: number) => (r: Realm) => {
     for (const p of r.players.values()) advanceEconomy(p.eco, now);
     return Array.from({ length: REALM_ROWS }, (_, i) => JSON.parse(r.row(i)));
   };
   const seen = new Set<string>();
   let now = start;
-  for (let step = 0; step < 260; step++) {
-    const until = now + Math.floor(rng() * 40_000);
+  for (let step = 0; step < 420; step++) {
+    const until = now + Math.floor(rng() * 38_000);
     // Bản thức: chạy từng giây. Bản ngủ: chỉ dậy khi có lệnh, và mỗi lần dậy đều đọc lại từ ổ đĩa
     for (; now < until; now += 1000) awake.advance(now);
     now = until;
@@ -318,10 +321,23 @@ it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt, kể c�
     const pick = <T,>(m: Iterable<T>) => { const l = [...m]; return l[Math.floor(rng() * l.length)]; };
     const foe = pick([...awake.armies.keys()].sort((a, b) => a - b)) ?? 9999;
     const target = k < 0.35 ? foe : k < 0.5 ? BASE_ID + 1 + Math.floor(rng() * 18) : CAMP_ID + Math.floor(rng() * 116);
-    if (k < 0.6) both((r) => { const e = r.march(id, 0, { muc: target }, now); seen.add(e ?? "danh"); return e; });
+    const post = POST_ID + SITE_LIST[Math.floor(rng() * SITE_LIST.length)]!.id, j = rng(), note = (what: string) => (e: string | null) => { seen.add(what + (e ?? "")); return e; };
+    if (j < 0.4) both((r) => r.advance(now)); // mấy lệnh dưới đây đọc trạng thái trước khi ra lệnh
+    if (j < 0.1) both((r) => note("diem")(r.march(id, 0, { muc: post }, now)));
+    else if (j < 0.15) both((r) => note("hoi")(r.gather(id, 0, j < 0.13 ? post : CAMP_ID + Math.floor(j * 700), 3, now)));
+    else if (j < 0.27) both((r) => { const l = r.rallies.list[0]; return l ? note("gop")(r.joinRally(1 + ((id * 4 + l.guild - 1) % 16), 0, l.id, now)) : null; });
+    else if (j < 0.34) both((r) => { const b = r.night.books.filter((b) => b.at === "gia")[id % 3]; return b ? note("sach")(r.march(id, 0, { muc: BASE_ID + b.id, lay: true }, now)) : null; });
+    else if (j < 0.4) both((r) => {
+      r.manage(id, now, (e) => upgrade(e, "nong_trang", now));
+      const g = r.guilds.guilds[r.guildId(id) ?? 0], friend = g?.members.find((m) => m.id !== id);
+      return note("nho")(r.askHelp(id, "nong_trang", now)) ?? (friend && note("giup")(r.help(friend.id, null, now)));
+    });
+    else if (j < 0.42) both((r) => note("noi")(r.talk(id, j < 0.41 ? "bang" : "the_gioi", `Câu số ${step}`, now)));
+    else if (j < 0.425) both((r) => note("roi")(r.bang(now, (s) => leaveGuild(s, id, now)) ?? r.bang(now, (s) => requestJoin(s, id, 1, now))));
+    else if (k < 0.6) both((r) => { const e = r.march(id, 0, { muc: target }, now); seen.add(e ?? "danh"); return e; });
     else if (k < 0.75) both((r) => r.march(id, 0, spot, now));
     else if (k < 0.8) both((r) => { const e = r.recall(id, 0, now); seen.add(e ?? "rut"); return e; });
-    else if (k < 0.93) both((r) => { const e = r.setTrap(id, [r.players.get(id)!.base[0] + Math.cos(until) * 7, r.players.get(id)!.base[1] + Math.sin(until) * 7], now); seen.add(e ?? "bay"); return e; });
+    else if (k < 0.93) both((r) => { const who = 1 + ((id * 3) % 18), [x, z] = r.players.get(who)!.base, e = r.setTrap(who, [x + Math.cos(until) * 7, z + Math.sin(until) * 7], now); seen.add(e ?? "bay"); return e; });
     else both((r) => r.scout(id, { muc: target }, now));
     // Có lời mời luận võ thì có lúc một bên chốt thế, có lúc cả hai, có lúc không ai
     for (const army of awake.duels.filter((d) => d.xong === null).flatMap((d) => d.ben.map((b) => b.id))) {
@@ -332,5 +348,5 @@ it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt, kể c�
     for (const p of awake.players.values()) expect(countTroops(p.eco.quan)).toBeGreaterThanOrEqual(0);
     for (const list of awake.reports.values()) for (const b of list) { seen.add(b.loai + b.thang); if (b.luan) seen.add(`luan${b.luan.thang}`); }
   }
-  for (const k of ["danh", "rut", "bay", "giao_tranhtrue", "giao_tranhfalse", "dep_traitrue", "congtrue", "thufalse", "baytrue", "do_thamnull", "chon_the", "luantrue"]) expect([...seen]).toContain(k);
+  for (const k of ["danh", "rut", "bay", "giao_tranhtrue", "giao_tranhfalse", "dep_traitrue", "congtrue", "thufalse", "baytrue", "do_thamnull", "chon_the", "luantrue", "diem", "hoi", "gop", "sach", "nho", "giup", "noi", "roi", "danh_sontrue", "danh_sonfalse", "su_kientrue"]) expect([...seen]).toContain(k);
 });

@@ -31,6 +31,8 @@ export interface Player {
   moi: number;
   /** Số trại đã dẹp trong ngày, để thưởng giảm dần */
   trai: [ngay: number, dem: number];
+  /** Ngày gần nhất nhặt được mảnh võ học ở danh sơn */
+  son?: number;
   /** Bẫy của người khác đã do thám ra */
   thay: number[];
   /** Võ học và kinh mạch */
@@ -72,6 +74,8 @@ export interface Ledger {
   doi: Enemy[];
   thuong?: Loot;
   mat?: Loot;
+  /** Trận của Đạo Kinh Đêm: quân chỉ bị thương nhẹ */
+  nhe?: boolean;
   /** Luận võ trong trận này: chưa có gì, null = đã mời, còn lại là kết quả. Mỗi trận tối đa một lần */
   luan?: DuelNote | null;
   /** Mảnh võ học từng người nhặt được */
@@ -81,7 +85,7 @@ export interface Ledger {
 export interface Loot { luong: number; go: number; sat: number; danhVong?: number; kinhNghiem?: number }
 
 /** Đánh xong thì làm gì: về nhà, đi tiếp tới một điểm, đuổi tiếp mục tiêu cũ, hay đứng lại. */
-export type Next = "ve" | { dich: Point } | { muc: number } | null;
+export type Next = "ve" | { dich: Point } | { muc: number } | { nui: number } | null;
 
 export interface Army {
   id: number;
@@ -93,7 +97,7 @@ export interface Army {
   speed: number;
   /** phan[0] là người dẫn quân */
   phan: ArmyPart[];
-  /** Đang đuổi hoặc đang đánh ai */
+  /** Đang đuổi hoặc đang đánh ai. Đứng yên mà có mã danh sơn, cửa ải thì là đang giữ nơi đó */
   muc: number | null;
   f: Fighter | null;
   so: Ledger | null;
@@ -104,6 +108,10 @@ export interface Army {
   mien: number;
   /** Bại trận, đang chạy về. Không ai đánh, không nhận lệnh */
   thua: boolean;
+  /** Phần cộng tốc độ của chuyến này nhờ đi qua cửa ải bang đang giữ */
+  nhanh?: number;
+  /** Đang đi lấy tàn quyển trong Đạo Kinh Đêm, không phải đi đánh. Tới nơi thì đứng chờ */
+  lay?: boolean;
 }
 
 /** Bên đứng yên trong một trận: trại sơn tặc, tổng đàn, danh sơn. Chỉ có trong lúc đang đánh. */

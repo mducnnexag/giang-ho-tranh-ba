@@ -1,4 +1,4 @@
-import { HEROES, arrivalTime, type BuildingId, type Muster, type Point, type Stances } from "@giang-ho/core";
+import { arrivalTime, BUILDINGS, GUILD, HEROES, roleCan, type BuildingId, type ChatChannel, type Muster, type Point, type Stances } from "@giang-ho/core";
 import type { ArmyView, ErrorCode, LuanView } from "@giang-ho/protocol";
 import type { Game, Plan } from "../game/game";
 import type { NetState } from "../net/net";
@@ -7,16 +7,19 @@ import type { Place } from "../scene/labels";
 import type { BenchResult, FrameStats, ViewState } from "../scene/world";
 import { ArenaView, type ArenaViewProps } from "./ArenaView";
 import { Alarm, Card } from "./Card";
-import { Dock, Settings } from "./Dock";
+import { ChatBox } from "./ChatBox";
+import { Dock, GuildItem, Settings } from "./Dock";
 import { DuelDialog } from "./DuelDialog";
+import { GuildPanel, type GuildActions } from "./GuildPanel";
 import { Join, SaveCode, SectMark, type JoinProps } from "./Join";
 import { MartialPanel, type MartialPanelProps } from "./MartialPanel";
 import { MusterDialog } from "./Muster";
 import { Reports } from "./Reports";
 import { ResourceBar } from "./ResourceBar";
+import { ScrollPanel } from "./ScrollPanel";
 import { QuestPill, SectPanel, type SectActions, type SectTab } from "./SectPanel";
 import { SeasonPanel, type SeasonPanelProps } from "./SeasonPanel";
-import { duration } from "./text";
+import { duration, targetName } from "./text";
 
 /** Một cách đi tới nơi đang chọn: đạo quân đang ở ngoài, hoặc đạo mới từ nhà. */
 export interface Choice {
@@ -26,7 +29,7 @@ export interface Choice {
   muster: Muster | null;
   plan: Plan;
 }
-export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "vo_hoc" | "mua" | "nam_bac" | "cai_dat" | null;
+export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "bang" | "vo_hoc" | "mua" | "nam_bac" | "cai_dat" | null;
 
 export interface HudState {
   net: NetState;
@@ -72,6 +75,14 @@ export interface HudActions {
   goPoint: (o: Point) => void;
   send: (c: Choice, m?: Muster) => void;
   recall: (slot: number) => void;
+  /** Đi lấy tàn quyển thay vì đánh */
+  steal: (c: Choice) => void;
+  /** Mở hội quân tới chỗ đang chọn */
+  gather: (minutes: number) => void;
+  invite: (player: number) => void;
+  openGuild: () => void;
+  guild: GuildActions;
+  say: (channel: ChatChannel, text: string) => Promise<string | null>;
   scout: () => void;
   trap: () => void;
   openMuster: () => void;
@@ -111,10 +122,29 @@ function ArmyPills({ s, a }: { s: HudState; a: HudActions }) {
     <>
       {list.map((q) => {
         const left = arrivalTime(q) - s.now, con = s.game.battles.get(q.id)?.[2];
-        const state = q.state === "danh" ? `Đang đánh${con === undefined ? "" : `, còn ${Math.round(con * 100)}%`}` : q.state === "dung" || left <= 0 ? "Đang đóng quân" : `${q.state === "ve" ? (q.thua ? "Đang chạy về" : "Đang về") : "Đang đi"}, ${duration(left)}`;
-        return <button type="button" key={q.id} class={`pill army${q.state === "danh" ? " fighting" : ""}`} onClick={() => a.goArmy(q.id)}>{many ? `Đạo ${q.slot + 1}` : "Đạo quân"}<small>{state}</small></button>;
+        const state = q.state === "danh" ? `Đang đánh${con === undefined ? "" : `, còn ${Math.round(con * 100)}%`}` : q.lay ? `Đang lấy sách, ${duration(q.lay - s.now)}` : q.state === "dung" && q.muc !== null ? `Đang giữ ${targetName(s.game, q.muc) ?? "ải"}` : q.state === "dung" || left <= 0 ? "Đang đóng quân" : `${q.state === "ve" ? (q.thua ? "Đang chạy về" : "Đang về") : "Đang đi"}, ${duration(left)}`;
+        return <button type="button" key={q.id} class={`pill army${q.state === "danh" ? " fighting" : ""}`} onClick={() => a.goArmy(q.id)}>{q.doi ? "Hội quân" : many ? `Đạo ${q.slot + 1}` : "Đạo quân"}<small>{state}</small></button>;
       })}
     </>
+  );
+}
+
+/** Số việc trong bang đang chờ mình: đơn xin, việc giúp được, hội quân chưa góp, lời mời. */
+function guildTodo(s: HudState): number {
+  const g = s.game, me = g.me?.id, { bang, nho, hoi } = g.guild;
+  if (!bang) return g.guilds.filter((b) => b.invited).length;
+  const role = bang.members.find((m) => m.id === me)?.role;
+  return (role && roleCan(role, "duyet") ? bang.requests.length : 0) + nho.filter((h) => h.end > s.now && h.player !== me && !h.by.includes(me!) && h.by.length < GUILD.help.max).length + hoi.filter((r) => !r.members.some((m) => m.id === me)).length;
+}
+
+function Guild({ s, a }: { s: HudState; a: HudActions }) {
+  const g = s.game, me = g.me!, online = new Set(g.guild.online);
+  if (!g.night) return null;
+  return (
+    <GuildPanel now={s.now} me={me.id} guild={g.guild.bang} list={g.guilds} help={g.guild.nho} rallies={g.guild.hoi} sites={g.sites} sitesOpen={g.season?.pha.co.danhSon ?? true} night={g.night} freeSlots={g.freeSlots(s.now)} on={a.guild}
+      player={(id) => { const p = g.people.get(id); return p ? { name: p[1], sect: p[2], base: [p[3], p[4]], online: online.has(id) } : null; }}
+      jobs={me.eco.xay.map((j) => ({ viec: j.ct, total: j.t1 - j.t0, end: j.t1 }))} jobName={(v) => BUILDINGS[v as BuildingId]?.name ?? v}
+      targetName={(muc) => { const t = targetName(g, muc) ?? "mục tiêu"; return t[0]!.toLocaleUpperCase("vi") + t.slice(1); }} />
   );
 }
 
@@ -142,7 +172,17 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
       {me && !busy && !s.panel && !s.picked && <div class="quest-slot"><QuestPill economy={me.eco} now={s.now} onOpen={a.doQuest} /></div>}
       {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} look={s.look} sending={s.sending} a={a.sect} />}
       {me && !busy && s.panel === "vo_hoc" && <Martial s={s} a={a} />}
-      {!busy && <Alarm s={s} a={a} />}
+      {me && !busy && s.panel === "bang" && <Guild s={s} a={a} />}
+      {/* Chỉ giấu chứ không gỡ, để còn nhớ đã đọc tới đâu */}
+      {me && s.game.chat && <div class="chat-slot" hidden={busy || !!s.panel}><ChatBox me={me.id} lines={s.game.chat} hasGuild={!!s.game.guild.bang} onOpen={() => a.pick(null)} onSay={a.say} /></div>}
+      {!busy && (
+        <div class="notices">
+          <Alarm s={s} a={a} />
+          {me && !s.panel && s.game.scroll && s.game.scrollSoon(s.now) && (
+            <ScrollPanel scroll={s.game.scroll.sach} now={s.now} me={me.id} side={s.game.scroll.toi} nameOf={(id) => s.game.scrollName(id)} sideName={(id) => s.game.scroll!.phe[id] ?? ""} at={s.game.scrollAt(s.now)} onGo={a.goPoint} />
+          )}
+        </div>
+      )}
       {!busy && s.picked && !s.panel && <Card s={s} a={a} place={s.picked} />}
       {!busy && s.panel === "bao_cao" && <Reports list={s.game.reports} readUpTo={s.game.readUpTo} now={s.now} onClose={a.closePanel} onGo={a.goPoint} />}
       {!busy && s.panel === "chon_quan" && fresh && <MusterDialog g={s.game} now={s.now} verb="Xuất quân" onGo={(m) => a.send(fresh, m)} onClose={a.closePanel} />}
@@ -159,7 +199,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
       )}
       {me && !busy && s.panel === "mua" && s.game.season && <SeasonPanel view={s.game.season} now={s.now} busy={s.sending} {...a.season} onClose={a.closePanel} />}
       {me && !busy && s.panel === "nam_bac" && s.game.arena && <ArenaView view={s.game.arenaNow(s.now)!} now={s.now} busy={s.sending} {...a.arena} onClose={a.closePanel} />}
-      {me && !busy && <Dock s={s} a={a} />}
+      {me && !busy && <Dock s={s} a={a}><GuildItem s={s} a={a} todo={guildTodo(s)} /></Dock>}
       {me && !busy && s.panel === "cai_dat" && <Settings s={s} a={a} />}
       {joining && !(s.hasCode && s.net.status !== "online") && (
         <Join demo={s.net.status === "demo"} ready={s.net.status === "online" || s.net.status === "demo"} invite={s.invite} onJoin={a.join} onLogin={a.login} />

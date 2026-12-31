@@ -1,10 +1,10 @@
 import { expect, type Page } from "@playwright/test";
 import { uniqueName } from "./bot";
-import { INVITE } from "./server";
+import { INVITE, PORT } from "./server";
 
 /** Mở game và chờ bản đồ. #do để lộ biến world, game, net cho kiểm thử. */
-export async function visit(page: Page): Promise<void> {
-  await page.goto(`/#do&moi=${INVITE}`);
+export async function visit(page: Page, port = PORT): Promise<void> {
+  await page.goto(`http://localhost:${port}/#do&moi=${INVITE}`);
   await expect(page.locator("body[data-ready]")).toBeVisible({ timeout: 20_000 });
 }
 

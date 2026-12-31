@@ -18,6 +18,10 @@ export const SEASON = {
   rest: DAY,
   /** Quá số lần mỗi ngày thì việc chỉ còn đáng chừng này */
   tired: 0.25,
+  /** Quá chừng này lần hạn mức thì hôm đó không còn điểm và danh tiếng nữa */
+  spent: 2,
+  /** Mỗi việc với cùng một đối thủ chỉ tính chừng này lần một ngày, để không nuôi điểm cho nhau */
+  sameFoe: 3,
   /** Danh tiếng nghiêng tối đa về mỗi bên */
   lean: 100,
   /** Danh tiếng cần có để mở kỹ năng thứ 1, 2, 3 */
@@ -35,6 +39,8 @@ export const SEASON = {
     max: 300,
     /** Hạ lại đúng người đã hạ trong mùa thì chỉ còn chừng này */
     again: 0.5,
+    /** Mỗi người nhận tối đa chừng này Danh Vọng truy nã một ngày */
+    daily: 300,
     lean: 6,
   },
   /** Điểm mùa tối thiểu để được ghi danh */
@@ -128,7 +134,7 @@ export interface SeasonRuleValues {
 export const NORMAL_RULES: Readonly<SeasonRuleValues> = Object.freeze({ hanhQuan: 1, soBiKip: 1, sanLuong: 1, tyLeChet: 1, cuop: 1, thuongTruyNa: 1, soTrai: 1, kinhNghiem: 1, giaHiepKhach: 1, tocLuyen: 1, tuanMo: 2 });
 
 export const SEASON_RULES = {
-  song_thu: { name: "Song Thư Xuất Thế", about: "Mỗi tối có hai cuốn bí kíp.", set: { soBiKip: 2 } },
+  song_thu: { name: "Song Thư Xuất Thế", about: "Giữ bí kíp được điểm nhanh gấp đôi.", set: { soBiKip: 2 } },
   than_hanh: { name: "Thần Hành", about: "Mọi đạo quân đi nhanh hơn 20%.", set: { hanhQuan: 1.2 } },
   phong_nien: { name: "Phong Niên", about: "Lương, gỗ, sắt ra nhiều hơn 30%.", set: { sanLuong: 1.3 } },
   nghia_chien: { name: "Nghĩa Chiến", about: "Không ai chết trận, chỉ bị trọng thương.", set: { tyLeChet: 0 } },

@@ -1,7 +1,7 @@
 import { NO_MODS, type Mods, type Tiers, type Troops } from "./combat";
 import { SITE, SITE_BONUS } from "./guild-config";
 import { depositGuild, guildOf, memberOf, roleCan, type GuildHaul, type GuildState } from "./guild";
-import { inWarHours, vnDay } from "./hours";
+import { HOUR_MS, inWarHours, nextVnHour, vnDay } from "./hours";
 import { MAP, regionAt, regionById, type Ring } from "./map";
 import type { Point } from "./path";
 
@@ -26,6 +26,8 @@ export const SITE_LIST: readonly SiteInfo[] = [
     return { id: p.id, kind: "cua_ai", name: p.name, x: p.x, z: p.z, ring: DEPTH[a] > DEPTH[b] ? a : b };
   }),
 ];
+/** Danh sơn trung tâm, nơi luận kiếm cuối mùa. */
+export const PEAK = SITE_LIST.find((s) => s.kind === "danh_son" && s.ring === "center")!.id;
 const INFO = new Map(SITE_LIST.map((s) => [s.id, s]));
 export const siteInfo = (id: number): SiteInfo | null => INFO.get(id) ?? null;
 
@@ -39,6 +41,8 @@ export interface SiteHold {
   rate: number;
   /** Lính gác trung lập còn lại sau trận hụt, và ngày của con số đó. null = còn đủ */
   guards: { left: Troops; day: number } | null;
+  /** Giờ giữ đã được tính điểm mùa tới lúc này. Bỏ trống = chưa tính lần nào */
+  counted?: number;
 }
 export type SitesState = Record<number, SiteHold>;
 
@@ -86,6 +90,22 @@ export function captured(s: SitesState, siteId: number, guildId: number, now: nu
 /** Bang tan: mọi nơi bang đang giữ trở lại cho lính gác trung lập. */
 export function releaseSites(s: SitesState, guildId: number, now: number): void {
   for (const id of sitesOf(s, guildId)) s[id] = neutral(now);
+}
+
+/** Số giờ tròn bang đã giữ nơi này từ lần tính trước. Gọi lúc nửa đêm và ngay trước khi đổi chủ. */
+export function holdHours(s: SitesState, siteId: number, now: number): number {
+  const h = s[siteId]!;
+  if (h.guild === null) return 0;
+  const hours = Math.floor((now - (h.counted ?? h.since)) / HOUR_MS);
+  h.counted = now;
+  return hours;
+}
+
+/** Nửa đêm kế tiếp phải tính giờ giữ. null = chưa bang nào giữ gì */
+export function nextHoldCount(s: SitesState): number | null {
+  let t = Infinity;
+  for (const id in s) if (s[id]!.guild !== null) t = Math.min(t, nextVnHour(s[id]!.counted ?? s[id]!.since, 0));
+  return t === Infinity ? null : t;
 }
 
 export const sitesOf = (s: SitesState, guildId: number): number[] => SITE_LIST.filter((i) => s[i.id]?.guild === guildId).map((i) => i.id);

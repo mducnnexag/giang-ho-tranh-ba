@@ -18,6 +18,10 @@ export interface Env {
   MUA_TOC_DO?: string;
   /** Người mới được bảo hộ bao nhiêu giờ. Mặc định 24. Đặt 0 khi chơi thử với bạn bè */
   BAO_HO_GIO?: string;
+  /** Đặt 0 để tắt mười môn phái máy */
+  BOT?: string;
+  /** Đặt 1 để chơi thử bí kíp: sách hiện sau vài giây và khung tranh đoạt mở cả ngày. Không dùng trên máy chủ thật */
+  BI_KIP_NGAY?: string;
 }
 
 /** Cửa vào. Chỉ có 10 mili giây CPU mỗi yêu cầu nên chỉ kiểm tra rồi chuyển tiếp. */

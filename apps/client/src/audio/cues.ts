@@ -16,6 +16,7 @@ export class Cues {
   /** Gọi sau khi Game đã nhận tin. */
   hear(m: ServerMessage, now: number): void {
     if (m.t === "bao") sound.play("tinNhan");
+    if (m.t === "biKip" && m.moi.some((e) => e.type !== "tam_dung")) sound.play("biKip");
     if (m.t === "baoCao" && this.game.reports.length > m.bao.length) {
       const r = m.bao[0]!;
       if (r.loai !== "do_tham" && r.thang !== null) sound.play(r.thang ? "thang" : "thua");

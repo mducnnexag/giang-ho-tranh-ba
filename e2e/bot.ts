@@ -25,8 +25,9 @@ export class Bot {
       if (m.t === "thayDoi") { m.quan?.forEach((a) => this.armies.set(a.id, a)); m.xoa?.forEach((id) => this.armies.delete(id)); if (m.bay) this.traps = m.bay; }
     });
   }
-  static async open(port = PORT): Promise<Bot> {
-    const ws = new WebSocket(`ws://localhost:${port}/ws`);
+  /** headers: để giả làm máy ở mạng khác */
+  static async open(port = PORT, headers: Record<string, string> = {}): Promise<Bot> {
+    const ws = new WebSocket(`ws://localhost:${port}/ws`, { headers });
     await new Promise((ok, no) => { ws.onopen = ok; ws.onerror = () => no(new Error("không nối được")); });
     return new Bot(ws);
   }

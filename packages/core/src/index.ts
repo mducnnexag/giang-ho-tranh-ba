@@ -25,3 +25,5 @@ export * from "./rally";
 export * from "./state";
 export * from "./camps";
 export * from "./muster";
+export * from "./scroll";
+export * from "./bots";

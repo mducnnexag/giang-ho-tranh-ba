@@ -1,4 +1,4 @@
-import { BASE_ID, CONFIG, SECTS, arrivalTime, kindOf, positionAt, type Point } from "@giang-ho/core";
+import { BASE_ID, CONFIG, POST_ID, SECTS, arrivalTime, kindOf, positionAt, siteInfo, type Point } from "@giang-ho/core";
 import * as THREE from "three";
 import type { Game, Plan } from "../game/game";
 import { env, withAtmosphere } from "./atmosphere";
@@ -6,6 +6,7 @@ import { Bars } from "./bars";
 import type { CameraRig } from "./camera";
 import { Effects } from "./effects";
 import type { Ground } from "./ground";
+import { ALLY } from "./guild-marks";
 import { campRadius, campTop, hallTop, robeColor, tierOf } from "./houses";
 import type { Labels } from "./labels";
 import { blow, Crowd, footShadows, manMaterial, SOLDIERS, type Hero, type Models, type Soldier } from "./models";
@@ -78,7 +79,7 @@ export class Armies {
     this.shadows = footShadows((SQUADS + 20) * COLS * ROWS);
     this.flags = new Pool(flag(), cloth, 220);
     const ring = paint(new THREE.RingGeometry(1.5, 1.78, 28).rotateX(-Math.PI / 2), WHITE);
-    this.rings = new Pool(ring, withAtmosphere(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), { tint: true }), 4);
+    this.rings = new Pool(ring, withAtmosphere(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), { tint: true }), 60);
     this.pools = [...SOLDIERS.flatMap((k) => [this.full[k], this.lite[k]]), this.shadows, this.flags, this.rings];
     this.group.add(this.routes.mesh, ...this.pools.map((p) => p.mesh), this.bars.mesh, this.effects.group);
   }
@@ -91,15 +92,16 @@ export class Armies {
 
   private sync(game: Game): void {
     this.seen = game.version;
-    const list: Route[] = [], threats = new Set(game.incoming()), own = [...game.armies.values()].filter((a) => a.owner === game.me?.id).length;
+    const list: Route[] = [], threats = new Set(game.incoming()), own = [...game.armies.values()].filter((a) => game.slotOf(a) !== null).length;
     const keep = new Set<string>();
     for (const a of game.armies.values()) {
-      const mine = a.owner === game.me?.id, key = `army${a.id}`, hostile = threats.has(a);
-      if (a.path.length > 1 && !(mine && this.plan)) list.push({ path: a.path, color: mine ? MINE : hostile ? FOE : SECTS[a.sect].color, alpha: mine || hostile ? 1 : 0.62, t0: (a.t0 - this.epoch) / 1000, speed: a.speed });
+      // Quân mang bí kíp thì đã có nhãn riêng
+      const slot = game.slotOf(a), mine = slot !== null, mate = game.isMate(a.owner), key = `army${a.id}`, hostile = threats.has(a), scroll = game.scroll?.sach.army === a.id, book = game.hasBook(a.id) ? ", mang kinh" : "";
+      if (a.path.length > 1 && !(mine && this.plan)) list.push({ path: a.path, color: mine ? MINE : hostile ? FOE : mate ? ALLY : SECTS[a.sect].color, alpha: mine || hostile ? 1 : 0.62, t0: (a.t0 - this.epoch) / 1000, speed: a.speed });
       keep.add(key);
       const m = this.at.get(a.id) ?? { pos: new THREE.Vector3(), turn: NaN };
       this.at.set(a.id, m);
-      this.labels.set(key, { place: { type: "army", id: a.id }, text: mine ? (own > 1 ? `Đạo ${a.slot + 1}` : "Quân của bạn") : `Quân ${a.name}`, kind: `${mine ? "army mine" : hostile ? "army hostile" : "army"}${game.wanted(a.owner) ? " wanted" : ""}`, pos: m.pos, levels: mine || hostile ? ["near", "mid", "far"] : ["near", "mid"], rank: mine ? 1 : hostile ? 2 : 40 });
+      this.labels.set(key, { place: { type: "army", id: a.id }, text: (mine ? (a.doi ? "Hội quân" : own > 1 ? `Đạo ${slot + 1}` : "Quân của bạn") : `${game.tagOf(a.owner)}Quân ${a.name}`) + book, kind: `${mine ? "army mine" : hostile ? "army hostile" : mate ? "army mate" : "army"}${game.wanted(a.owner) ? " wanted" : ""}`, pos: m.pos, levels: scroll ? [] : mine || hostile ? ["near", "mid", "far"] : ["near", "mid"], rank: mine ? 1 : hostile ? 2 : 40 });
     }
     for (const id of this.at.keys()) if (!game.armies.has(id)) this.at.delete(id);
     this.labels.prune("army", keep);
@@ -107,13 +109,13 @@ export class Armies {
     this.routes.set(list);
   }
 
-  /** Một thứ đánh được đang ở đâu: quân, tổng đàn hay trại. */
+  /** Một thứ đánh được đang ở đâu: quân, tổng đàn, trại, danh sơn. */
   static spot(game: Game, id: number, now: number): Point | null {
     switch (kindOf(id)) {
       case "quan": { const a = game.armies.get(id), p = a && positionAt(a, now); return p ? [p.x, p.z] : null; }
       case "nha": { const b = game.bases.get(id - BASE_ID); return b ? [b.x, b.z] : null; }
       case "trai": { const c = game.camps.get(id); return c ? [c.x, c.z] : null; }
-      case "diem": return null;
+      case "diem": { const s = siteInfo(id - POST_ID); return s && [s.x, s.z]; }
     }
   }
 
@@ -128,8 +130,8 @@ export class Armies {
       const kind = kindOf(id), y = this.ground.at(...p), army = game.armies.get(id), base = game.bases.get(id - BASE_ID);
       this.a.set(p[0], y, p[1]);
       const mark = this.at.get(id)?.pos;
-      if (kind === "quan" && mark) this.b.copy(mark); else this.b.set(p[0], y + (kind === "nha" ? hallTop(tierOf(base?.cap ?? 1)) : campTop(game.camps.get(id)?.cap ?? 1)), p[1]);
-      this.bars.add(this.b, con, noi, (army?.owner ?? base?.id) === game.me?.id);
+      if (kind === "quan" && mark) this.b.copy(mark); else this.b.set(p[0], y + (kind === "nha" ? hallTop(tierOf(base?.cap ?? 1)) : kind === "diem" ? 5 : campTop(game.camps.get(id)?.cap ?? 1)), p[1]);
+      this.bars.add(this.b, con, noi, army ? game.slotOf(army) !== null : base ? base.id === game.me?.id : kind === "diem" && game.sites[id - POST_ID]?.guild === (game.guild.bang?.id ?? -1));
       if (!fresh) continue;
       const q = muc === null ? null : Armies.spot(game, muc, now);
       if (q) this.effects.clash(this.a, this.b.set(q[0], this.ground.at(...q), q[1]), performance.now());
@@ -171,7 +173,7 @@ export class Armies {
         const diff = Math.atan2(Math.sin(p.angle - m.turn), Math.cos(p.angle - m.turn));
         m.turn += diff * Math.min(1, dt * 6);
       }
-      const mine = a.owner === game.me?.id, size = mine ? 1.2 : 1;
+      const mine = game.slotOf(a) !== null, mate = game.isMate(a.owner), size = mine ? 1.2 : 1;
       m.pos.set(p.x, home ? -999 : y + 2.7 * flagScale * size, p.z);
       const moving = a.path.length > 1 && now < arrivalTime(a), off = (p.x - o.x) ** 2 + (p.z - o.z) ** 2;
       // Đang đánh, đứng yên hoặc được chọn thì rừng quanh đó thấp xuống. Quân đi ngang qua thì thôi, kẻo rừng nhấp nhô theo
@@ -199,7 +201,7 @@ export class Armies {
       if (off <= whole) for (let i = 0; i < Math.max(1, Math.ceil(COLS * ROWS * left)); i++) put(((ROWS - 1) / 2 - Math.floor(i / COLS)) * GAP * 1.15, ((i % COLS) - 1) * GAP, i);
       else if (!far) for (let i = 0; i < 3; i++) put((i === 1 ? 0.5 : -0.4) * manScale, (i - 1) * 0.62 * manScale, i);
       this.flags.add(p.x, y, p.z, 0, flagScale * size * show, color);
-      if (mine || a.id === this.selected) this.rings.add(p.x, y + 0.15, p.z, 0, near ? 1 : manScale * (far ? 0.75 : 0.8), a.id === this.selected ? 0xffd86b : MINE);
+      if (mine || mate || a.id === this.selected) this.rings.add(p.x, y + 0.15, p.z, 0, near ? 1 : manScale * (far ? 0.75 : 0.8), a.id === this.selected ? 0xffd86b : mine ? MINE : ALLY);
     }
     if (near) this.bandits(game, now, manScale, time, frustum, full ? reach(game.camps.values(), o, DENS) : -1, o);
     this.glades.update(dt);

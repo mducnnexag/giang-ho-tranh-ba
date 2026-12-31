@@ -49,6 +49,10 @@ export const SITE = {
   /** Tầm nhìn quanh nơi đang giữ, tính bằng ô */
   passSight: 24,
   siteSight: 18,
+  /** Nhiều nhất chừng này đạo quân cùng giữ một nơi, bằng số đạo của một hội quân */
+  maxGuards: 5,
+  /** Quân đứng cách giữa danh sơn, giữa cửa ải chừng này */
+  standOff: { danh_son: 4.2, cua_ai: 2 },
   /** Lính gác trung lập, số quân của MỖI hệ theo 3 bậc. Đủ ba hệ nên không phái nào được lợi */
   guards: {
     pass: { outer: [200, 150, 0], inner: [0, 500, 100], center: [0, 700, 500] },

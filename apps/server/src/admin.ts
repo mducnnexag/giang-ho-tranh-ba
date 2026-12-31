@@ -1,4 +1,5 @@
 import { ADMIN_PAGE } from "./admin-page";
+import { netOf } from "./guard";
 
 /** Trang quản trị. Không biết gì về Durable Object: mọi việc đụng tới thế giới đều qua AdminHost. */
 
@@ -95,13 +96,6 @@ async function sameKey(given: string, wanted: string): Promise<boolean> {
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
   return diff === 0;
-}
-
-/** Một nhà mạng cấp cho mỗi khách cả dải IPv6 /64, nên đếm theo dải chứ không theo từng địa chỉ. */
-function network(ip: string): string {
-  if (!ip.includes(":")) return ip;
-  const [head = "", tail] = ip.toLowerCase().split("::"), left = head ? head.split(":") : [], right = tail ? tail.split(":") : [];
-  return [...left, ...Array<string>(tail === undefined ? 0 : Math.max(0, 8 - left.length - right.length)).fill("0"), ...right].slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":");
 }
 
 /** Đếm số lần thử sai. Chỉ giữ trong bộ nhớ, máy chủ ngủ dậy thì đếm lại, vì vậy khóa phải đủ dài. */
@@ -202,7 +196,7 @@ export function createAdmin(host: AdminHost): (request: Request, key: string | u
   return async (request, key) => {
     const door = adminDoor(request, key);
     if (door) return door;
-    const ip = network(request.headers.get("CF-Connecting-IP") ?? "");
+    const ip = netOf(request.headers.get("CF-Connecting-IP") ?? "");
     const wait = attempts.start(ip, Date.now());
     if (wait) return fail(429, `Sai khóa quá nhiều lần. Thử lại sau ${Math.ceil(wait / 60)} phút.`, { "Retry-After": String(wait) });
     if (!(await sameKey(givenKey(request)!, key!))) return fail(401, "Sai khóa quản trị.");

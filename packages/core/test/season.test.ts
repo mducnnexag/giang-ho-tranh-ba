@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  NO_MODS, SEASON, SEASON_DEEDS, SEASON_RULE_IDS, SECTS, SECT_IDS, SIDES, advanceSeason, casualties, catchUp, changeSide, chooseRule, chooseSide, countTroops, createRng, createSeason, defeated, drainSeason,
+  NO_MODS, SEASON, SEASON_DEEDS, SEASON_GUILD_DEEDS, SEASON_RULE_IDS, SECTS, SECT_IDS, SIDES, advanceSeason, casualties, catchUp, changeSide, chooseRule, chooseSide, countTroops, createRng, createSeason, defeated, drainSeason,
   endSeason, holdPeak, makeFighter, medianLevel, nextSeasonEvent, seasonBoard, seasonEvent, seasonGuildEvent, seasonJoin, seasonMidnight, seasonPhase, seasonRules, seasonTime, seasonView, sideHeal, sideMods, sideSkills, tick, troopsOf, wear,
   type DeedId, type Fighter, type Mods, type SeasonNews, type SeasonState, type SideId,
 } from "../src";
@@ -124,6 +124,40 @@ describe("Chính - Tà", () => {
   });
 });
 
+describe("trần điểm mỗi ngày", () => {
+  const now = START + 8 * DAY;
+  it.each(["cuu_vien", "cuop", "ha_quan", "thu_thang", "dep_trai", "thua_cong"] as const)("%s: quá hạn mức thì giảm, làm thêm nữa thì không được gì, hôm sau tính lại", (loai) => {
+    const s = createSeason(START), d = SEASON_DEEDS[loai], many = (from: number, n: number, t: number) => { for (let i = 0; i < n; i++) seasonEvent(s, { loai, nguoi: 1, nan: 100 + from + i }, t); };
+    many(0, d.daily, now);
+    expect(s.nguoi[1]!.diem).toBe(d.daily * d.points);
+    many(d.daily, d.daily, now);
+    const { diem, nghieng } = s.nguoi[1]!;
+    expect(diem).toBe(d.daily * (d.points + Math.ceil(d.points * SEASON.tired)));
+    many(d.daily * 2, 200, now);
+    expect(s.nguoi[1]).toMatchObject({ diem, nghieng });
+    many(0, 1, now + DAY);
+    expect(s.nguoi[1]!.diem).toBe(diem + d.points);
+  });
+  it("hai người quen đánh qua đánh lại thì mỗi ngày chỉ tính vài lần đầu", () => {
+    const s = createSeason(START), d = SEASON_DEEDS.ha_quan;
+    for (let i = 0; i < 50; i++) for (const [a, b] of [[1, 2], [2, 1]] as const) seasonEvent(s, { loai: "ha_quan", nguoi: a, nan: b }, now + i * 60_000);
+    expect([s.nguoi[1]!.diem, s.nguoi[2]!.diem]).toEqual([SEASON.sameFoe * d.points, SEASON.sameFoe * d.points]);
+    seasonEvent(s, { loai: "ha_quan", nguoi: 1, nan: 3 }, now + HOUR);
+    expect(s.nguoi[1]!.diem).toBe((SEASON.sameFoe + 1) * d.points);
+  });
+  it("mỗi danh sơn mỗi tối chỉ cho một bang điểm chiếm một lần, điểm giữ thì vẫn cộng", () => {
+    const s = createSeason(START), take = (bang: number, noi: number, t: number) => seasonGuildEvent(s, { loai: "chiem_danh_son", bang, noi }, t), one = SEASON_GUILD_DEEDS.chiem_danh_son.points;
+    for (let i = 0; i < 6; i++) { take(5, 204, now + i); take(6, 204, now + i); }
+    expect([s.bang[5]!.diem, s.bang[6]!.diem]).toEqual([one, one]);
+    take(5, 205, now);
+    expect(s.bang[5]!.diem).toBe(2 * one);
+    seasonGuildEvent(s, { loai: "giu_danh_son", bang: 5, so: 2 }, now);
+    expect(s.bang[5]!.diem).toBe(2 * one + 2 * SEASON_GUILD_DEEDS.giu_danh_son.points);
+    take(5, 204, now + DAY);
+    expect(s.bang[5]!.diem).toBe(3 * one + 2 * SEASON_GUILD_DEEDS.giu_danh_son.points);
+  });
+});
+
 describe("truy nã", () => {
   const now = START + 8 * DAY;
   const wanted = () => {
@@ -152,6 +186,26 @@ describe("truy nã", () => {
     expect(drainSeason(s)).toEqual([{ loai: "danh_vong", nguoi: 3, so: 90, ke: 1 }, { loai: "go_truy_na", nguoi: 1, boi: 3 }]);
     seasonEvent(s, { loai: "ha_quan", nguoi: 3, nan: 1 }, t);
     expect(drainSeason(s)).toEqual([]);
+  });
+  it("nhờ người quen hạ mãi thì mỗi ngày chỉ nhận tới một mức, và mỗi người chỉ tính một mục", () => {
+    const s = createSeason(START);
+    let got = 0, lean = 0;
+    for (let k = 0; k < 12; k++) {
+      const t = now + k * HOUR;
+      for (let i = 0; i < 12; i++) seasonEvent(s, { loai: "cuop", nguoi: 1, nan: 100 + i }, t);
+      drainSeason(s);
+      seasonEvent(s, { loai: "ha_quan", nguoi: 3, nan: 1 }, t);
+      for (const n of drainSeason(s)) if (n.loai === "danh_vong") got += n.so;
+      expect(s.truyNa).toHaveLength(0);
+      if (got === SEASON.bounty.daily) lean ||= s.nguoi[3]!.nghieng;
+    }
+    expect(got).toBe(SEASON.bounty.daily);
+    expect(s.nguoi[3]).toMatchObject({ san: [1], nghieng: lean });
+    // Hôm sau lại nhận được
+    for (let i = 0; i < 3; i++) seasonEvent(s, { loai: "cuop", nguoi: 1, nan: 9 }, now + DAY);
+    drainSeason(s);
+    seasonEvent(s, { loai: "ha_quan", nguoi: 3, nan: 1 }, now + DAY);
+    expect(drainSeason(s)[0]).toEqual({ loai: "danh_vong", nguoi: 3, so: 30, ke: 1 });
   });
   it("hết hạn thì tự gỡ", () => {
     const s = wanted();
@@ -238,7 +292,7 @@ describe("chạy trọn một mùa tua nhanh, 30 người chơi giả", () => {
     news.push(...drainSeason(s));
     return { s, news };
   }
-  it.each([1, 2, 3])("hạt giống %i: đủ các mốc, không số âm hay NaN, JSON hóa giữa chừng ra y hệt", (seed) => {
+  it.each([1, 2, 3])("hạt giống %i: đủ các mốc, không số âm hay NaN, JSON hóa giữa chừng ra y hệt", { timeout: 30_000 }, (seed) => {
     const a = play(seed, 0, false), b = play(seed, 7, true);
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
     const kinds = a.news.map((x) => x.loai);

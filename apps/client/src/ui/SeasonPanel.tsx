@@ -146,7 +146,7 @@ function Wanted({ p }: { p: P }) {
           ))}
         </ul>
       ) : <p>Giang hồ đang yên. Chưa ai bị truy nã.</p>}
-      <p class="note">Cướp từ {B.raids} lần trong một ngày thì bị treo thưởng. Hạ được quân của người đó thì lĩnh Danh Vọng, do quan phủ trả. Người cùng bang không được lĩnh.</p>
+      <p class="note">Cướp từ {B.raids} lần trong một ngày thì bị treo thưởng. Hạ được quân của người đó thì lĩnh Danh Vọng, do quan phủ trả, mỗi ngày tối đa {B.daily}. Người cùng bang không được lĩnh.</p>
     </>
   );
 }

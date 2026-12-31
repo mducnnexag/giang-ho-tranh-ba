@@ -5,7 +5,7 @@ import { TestServer } from "./server";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Mỗi tiến trình kiểm thử dùng một cổng và một kho dữ liệu riêng */
-const server = (port: number, store: string, vars: Record<string, string>) => new TestServer(port + test.info().parallelIndex * 10, `${store}-${test.info().parallelIndex}`, vars);
+const server = (port: number, store: string, vars: Record<string, string>) => new TestServer(port + test.info().parallelIndex * 10, `${store}-${test.info().parallelIndex}`, { BOT: "0", ...vars });
 
 /**
  * Điều quân tới một chỗ mất khoảng minMs tới maxMs mới tới. Thử nhiều hướng,

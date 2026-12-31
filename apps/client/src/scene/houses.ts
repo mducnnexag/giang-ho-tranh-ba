@@ -240,6 +240,8 @@ export const hall = (sect: SectId, t: Tier): THREE.BufferGeometry => shade(merge
 export const hallLite = (sect: SectId, t: Tier): THREE.BufferGeometry => shade(merge(LITE[sect](t)));
 /** Chỗ đặt tên và thanh máu, cao hơn nóc nhà một chút */
 export const hallTop = (t: Tier): number => [3.2, 4.2, 5.4][t]!;
+/** Vòng sáng quanh nhà ôm vừa bốn góc tường: nhà cấp cao thì rộng hơn */
+export const hallRing = (t: Tier): number => [0.92, 1, 1.1][t]!;
 
 /** Màu áo quân: màu phái, hoặc màu trang phục mùa nếu chủ quân đang mặc */
 export const robeColor = (sect: SectId, mac?: CostumeId): number => (mac ? COSTUMES[mac].robe : SECTS[sect].color);
