@@ -282,16 +282,28 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   - Hai thợ xây, thêm 2 việc xếp hàng chờ để không phải canh giờ.
   - Tổng Đàn lên cấp cần Luyện Võ Trường, Tàng Kinh Các và Nông Trang bằng cấp hiện tại.
 
-  Mô phỏng chỉ tính xây nhà, chưa trừ tiền luyện quân và nghiên cứu:
+  Luyện quân cho một đệ tử (Lương/Gỗ/Sắt, giây):
+     Ngoại môn 8/4/6, 4 giây.  Nội môn 14/7/10, 7 giây, cần Luyện Võ Trường cấp 4.
+     Chân truyền 24/12/18, 12 giây, cần Luyện Võ Trường cấp 8.
+     Chữa thương tốn 20% giá và 30% thời gian so với luyện mới.
+  Dẹp trại cấp C được Lương = Gỗ = 100 x 1,42^(C-1), Sắt = 60% số đó.
+     20 trại đầu trong ngày nhận đủ, từ trại thứ 21 còn 30%.
 
-     Người chơi                         Tổng Đàn 5    Tổng Đàn 7    Tổng Đàn 10
-     ---------------------------------  ------------  ------------  ------------
-     4 lần/ngày, khoảng 1 giờ 45 phút   0,8 ngày      1,9 ngày      6,2 ngày
-     6 giờ/ngày                         0,7 ngày      1,8 ngày      6,1 ngày
-     4 lần/ngày, có thêm thu từ sơn tặc 0,5 ngày      1,5 ngày      5,5 ngày
+  Mô phỏng bằng chính luật trong game (tools/sim/economy.ts), có tính luyện quân, chữa
+  thương, dẹp trại, việc Kỳ Nhân và mỗi tối thua một trận:
 
-  Người chơi ít gần như không bị bỏ lại, đúng mục tiêu. Cấp 10 của Tổng Đàn mất khoảng
-  35 giờ, dài nhất trong game. Phải mô phỏng lại khi thêm chi phí luyện quân ở GĐ 4.
+     Người chơi                         Tổng Đàn 5  Tổng Đàn 7  Tổng Đàn 10  Quân ngày 7
+     ---------------------------------  ----------  ----------  -----------  -----------
+     4 lần/ngày, xây trước              0,6 ngày    2,2 ngày    7,0 ngày     7.557
+     4 lần/ngày, xây và luyện xen kẽ    1,5 ngày    2,6 ngày    7,6 ngày     10.207
+     4 lần/ngày, luôn đầy quân mới xây  1,6 ngày    4,5 ngày    11,0 ngày    12.561
+     6 giờ/ngày, xây trước              0,6 ngày    2,0 ngày    6,5 ngày     8.848
+     6 giờ/ngày, xây và luyện xen kẽ    1,0 ngày    2,5 ngày    8,0 ngày     9.928
+     6 giờ/ngày, luôn đầy quân mới xây  1,0 ngày    3,4 ngày    10,2 ngày    13.667
+
+  Người chơi ít không bị người chơi nhiều bỏ xa, đúng mục tiêu. Khác biệt lớn nhất là cách
+  chơi: xây trước thì nhanh, luyện quân trước thì đông. Cấp 10 của Tổng Đàn mất khoảng 35
+  giờ, dài nhất trong game. Đổi giá hay phần thưởng thì phải chạy lại mô phỏng này.
 
 3.8 HIỆP KHÁCH
 
