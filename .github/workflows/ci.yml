@@ -24,13 +24,26 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  # Chia ba máy chạy song song: máy của GitHub không có card đồ họa nên vẽ 3D rất chậm
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix: { phan: [1, 2, 3] }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
       - run: npm run build
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e
+      - run: npm run e2e -- --trace off --shard ${{ matrix.phan }}/3
       # Có bài đỏ thì giữ lại ảnh chụp lúc hỏng, khỏi phải đoán
       - if: failure()
         uses: actions/upload-artifact@v4
-        with: { name: e2e-hong, path: test-results, retention-days: 7, if-no-files-found: ignore }
+        with: { name: "e2e-hong-${{ matrix.phan }}", path: test-results, retention-days: 7, if-no-files-found: ignore }
 
   map:
     runs-on: ubuntu-latest
@@ -60,7 +73,7 @@ jobs:
         working-directory: tools/art/character
 
   deploy:
-    needs: [test, map, character]
+    needs: [test, e2e, map, character]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
