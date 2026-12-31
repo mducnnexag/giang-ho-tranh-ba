@@ -1,13 +1,10 @@
 import type { TroopId } from "@giang-ho/core";
 
 const FILES = import.meta.glob<string>("./skin/icon/*.webp", { eager: true, query: "?url", import: "default" });
-/** Chưa có hình riêng thì mượn hình gần nghĩa nhất. Thêm tệp đúng tên là tự dùng tệp đó. */
-const STAND_IN: Record<string, string> = { "hd-ve-nha": "menu-tong-dan", "hd-chon-quan": "menu-hiep-khach" };
-const found = (ten: string): string => (FILES[`./skin/icon/${ten}.webp`] ? ten : STAND_IN[ten] ?? ten);
 
-export const iconUrl = (ten: string): string | undefined => FILES[`./skin/icon/${found(ten)}.webp`];
+export const iconUrl = (ten: string): string | undefined => FILES[`./skin/icon/${ten}.webp`];
 /** Hình này đã có sẵn đĩa tròn phía sau. */
-export const hasDisc = (ten: string): boolean => /^(hd|tt)-/.test(found(ten));
+export const hasDisc = (ten: string): boolean => /^(hd|tt)-/.test(ten);
 
 /** Tên icon theo tools/art/ui/QUY-TAC-ICON.md, ví dụ "res-luong". Cỡ chỉ được là một trong các cỡ ở đó. */
 export function Icon({ ten, co, chu = "" }: { ten: string; co: 16 | 20 | 28 | 32 | 56 | 112; chu?: string }) {

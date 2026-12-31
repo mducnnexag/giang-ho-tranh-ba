@@ -11,7 +11,7 @@ TAI_NGUYEN = {"res-luong": "#E3B341", "res-go": "#A9744A", "res-sat": "#8FA6B8",
 TEN = """res-luong res-go res-sat res-danh-vong
 menu-tong-dan menu-hiep-khach menu-vo-hoc menu-bang-hoi menu-bao-cao menu-tro-chuyen menu-cai-dat
 sk-bi-kip sk-nam-bac sk-mua-giai sk-dao-kinh sk-ky-nhan
-hd-danh hd-do-tham hd-hoi-quan hd-dieu-quan hd-rut-quan hd-dat-bay hd-giu hd-lay-sach hd-chi-tiet
+hd-danh hd-do-tham hd-hoi-quan hd-dieu-quan hd-rut-quan hd-dat-bay hd-giu hd-lay-sach hd-chi-tiet hd-ve-nha hd-chon-quan
 tt-di tt-danh tt-ve tt-giu tt-khien
 he-quyen he-kiem he-am
 ct-tong_dan ct-nong_trang ct-lam_truong ct-mo_sat ct-luyen_vo ct-y_quan ct-tang_kinh ct-tuu_quan

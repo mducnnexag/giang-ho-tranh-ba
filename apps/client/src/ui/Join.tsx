@@ -27,11 +27,19 @@ export function Join({ demo, ready, invite, onJoin, onLogin }: JoinProps) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Thiếu ô nào thì báo và đưa con trỏ tới ô đó. Không dùng `required`: bong bóng của trình duyệt nói tiếng Anh và ra dáng web. */
+  const missing = (e: Event, o: string, text: string) => {
+    setError(text);
+    (e.currentTarget as HTMLFormElement).querySelector<HTMLInputElement>(`[name="${o}"]`)?.focus();
+  };
 
   const submit = async (e: Event) => {
     e.preventDefault();
     if (busy) return;
     const clean = normalizeCode(code);
+    if (mode === "new" && !name.trim()) return missing(e, "ten", "Hãy đặt tên chưởng môn.");
+    if (mode === "new" && !demo && !moi.trim()) return missing(e, "moi", "Hãy nhập mã mời của người mở máy chủ.");
+    if (mode === "code" && !code.trim()) return missing(e, "ma", "Hãy nhập mã khôi phục bạn đã lưu.");
     if (mode === "new" && !cleanName(name)) return setError(errorText("ten_khong_hop_le"));
     if (mode === "code" && !clean) return setError("Mã khôi phục gồm 26 chữ và số. Hãy kiểm tra lại.");
     setBusy(true);
@@ -48,8 +56,8 @@ export function Join({ demo, ready, invite, onJoin, onLogin }: JoinProps) {
         {mode === "new" ? (
           <Fragment key="new">
             <div class="nhap">
-              <label class="dai-ten-nhap"><span class="sr">Tên chưởng môn</span><input value={name} placeholder="Đặt tên chưởng môn" onInput={(e) => setName(e.currentTarget.value)} maxLength={24} autocomplete="off" required /></label>
-              {!demo && <label class="dai-ten-nhap"><span class="sr">Mã mời</span><input value={moi} placeholder="Mã mời" onInput={(e) => setMoi(e.currentTarget.value)} maxLength={64} autocomplete="off" autocapitalize="none" required /></label>}
+              <label class="dai-ten-nhap"><span class="sr">Tên chưởng môn</span><input name="ten" aria-required="true" value={name} placeholder="Đặt tên chưởng môn" onInput={(e) => setName(e.currentTarget.value)} maxLength={24} autocomplete="off" /></label>
+              {!demo && <label class="dai-ten-nhap"><span class="sr">Mã mời</span><input name="moi" aria-required="true" value={moi} placeholder="Mã mời" onInput={(e) => setMoi(e.currentTarget.value)} maxLength={64} autocomplete="off" autocapitalize="none" /></label>}
             </div>
             <div class="phai" role="radiogroup" aria-label="Chọn phái">
               {SECT_IDS.map((id) => (
@@ -62,7 +70,7 @@ export function Join({ demo, ready, invite, onJoin, onLogin }: JoinProps) {
           </Fragment>
         ) : (
           <div class="nhap" key="code">
-            <label class="dai-ten-nhap rong-ma"><span class="sr">Mã khôi phục</span><input class="code" value={code} onInput={(e) => setCode(e.currentTarget.value)} autocomplete="off" autocapitalize="characters" spellcheck={false} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX" maxLength={60} required /></label>
+            <label class="dai-ten-nhap rong-ma"><span class="sr">Mã khôi phục</span><input name="ma" aria-required="true" class="code" value={code} onInput={(e) => setCode(e.currentTarget.value)} autocomplete="off" autocapitalize="characters" spellcheck={false} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX" maxLength={60} /></label>
           </div>
         )}
         {error ? <p class="thieu" role="alert">{error}</p> : demo && <p class="nhat">Bản chơi thử chạy trên máy bạn, tải lại là chơi từ đầu.</p>}

@@ -17,7 +17,7 @@ DIA = 192 / 143     # đĩa chiếm 143 trên 192 điểm, nên ảnh phải to 
 def co(t):
     n = CO_HIEN[nhom(t)]; return round((56 if t == "hd-danh" else n) * DIA) if nhom(t) in ("hd", "tt") else n
 HANG = [["res"], ["menu"], ["sk"], ["hd"], ["tt"], ["he", "vh", "phe"], ["ct"]]; TENH = dict(res="Tài nguyên 20", menu="Menu 32", sk="Sự kiện 28", hd="Hành động, đĩa 44, Đánh 56", tt="Trạng thái, chấm 16", he="Binh chủng 28, võ học 32, phe 28", ct="Công trình 56")
-RONG = 640
+RONG = 800
 def bang_mau(ims, bg, xam=False, k=1.):
     """Một bảng cả bộ, mỗi nhóm một hàng."""
     h = [int(max([co(t) for t in ims if nhom(t) in g] or [0]) * k) + 12 for g in HANG]; b = np.zeros((sum(h) + 10, int(RONG * k), 3), np.float32) + bg; y = 8
