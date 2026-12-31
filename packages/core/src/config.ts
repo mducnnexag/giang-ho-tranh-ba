@@ -29,6 +29,8 @@ export const CONFIG = {
   },
   world: {
     maxPlayers: 200,
+    /** Người mới được bảo hộ chừng này, trừ khi tự đi đánh người khác trước */
+    newbieMs: 24 * 3_600_000,
   },
   combat: {
     /** Một nhịp trận đánh, mili giây */
@@ -96,11 +98,6 @@ export const CONFIG = {
     /** Từ trại thứ mấy trong ngày thì thưởng giảm, và còn bao nhiêu */
     fullPerDay: 20,
     afterThat: 0.3,
-    /** Thưởng cấp 1, mỗi cấp nhân thêm */
-    loot: { luong: 160, go: 160, sat: 95 },
-    lootGrowth: 1.5,
-    prestige: 3,
-    exp: 40,
   },
   siege: {
     /** Bị phá thì mất tối đa chừng này phần tài nguyên ngoài kho */
@@ -151,4 +148,4 @@ export const SECTS: Record<SectId, Sect> = {
   con_lon: { name: "Côn Lôn", style: "Nhanh, vượt núi không cần cửa ải.", troop: "khinh", crossesMountains: true, ironBody: 0, traps: 0, capacity: 0.92, skill: { name: "Phi Tuyết Liên Hoàn", power: 5.5 }, color: 0x3f93b8 },
 };
 
-export const marchSpeed = (sect: SectId): number => CONFIG.march.speed * TROOPS[SECTS[sect].troop].speed;
+export const marchSpeed = (he: TroopId): number => CONFIG.march.speed * TROOPS[he].speed;
