@@ -46,7 +46,8 @@ function Perf({ s, a }: { s: HudState; a: HudActions }) {
   const st = s.stats, b = s.bench, ok = b && b.fps >= 30;
   return (
     <div class="perf">
-      <h3 class="vua-chu">Hiệu năng</h3>
+      <div class="dau-muc"><h3 class="vua-chu">Hiệu năng</h3><button type="button" class="nut" disabled={s.measuring} onClick={a.measure}>{s.measuring ? "Đang đo" : "Đo máy này"}</button></div>
+      {s.measuring && <p class="nhat" role="status">Đo trong 10 giây, xin đừng chạm.</p>}
       {st && (
         <dl>
           <dt>Khung hình</dt><dd>{Math.round(st.fps)}/giây</dd>
@@ -55,7 +56,6 @@ function Perf({ s, a }: { s: HudState; a: HudActions }) {
           <dt>Độ nét</dt><dd>×{st.pixelRatio.toFixed(2)}</dd>
         </dl>
       )}
-      <button type="button" class="nut" disabled={s.measuring} onClick={a.measure}>{s.measuring ? "Đang đo, xin đừng chạm…" : "Đo máy này (10 giây)"}</button>
       {b && !s.measuring && (
         <p class={ok ? "" : "do"} role="status">
           {ok ? "Đạt" : "Chưa đạt"}: trung bình {Math.round(b.fps)} khung hình/giây, lúc chậm nhất {Math.round(b.low)}. Nhiều nhất {b.calls} lệnh vẽ và {num(b.triangles)} tam giác, độ nét ×{b.pixelRatio.toFixed(2)}.
@@ -69,18 +69,17 @@ const LEVELS: [ZoomLevel, string][] = [["near", "Gần"], ["mid", "Vừa"], ["fa
 
 export function Settings({ s, a }: { s: HudState; a: HudActions }) {
   return (
-    <Bang ten="Cài đặt" lop="settings nho" onClose={a.closePanel}>
+    <Bang ten="Cài đặt" lop="settings nho gon" onClose={a.closePanel}>
       <div class="cuon">
         <SoundSettings />
-        <div>
-          <h3 class="vua-chu">Mức phóng bản đồ</h3>
-          <div class="ba-muc">{LEVELS.map(([l, name]) => <button type="button" key={l} class={`nut${s.view?.level === l ? " kim" : ""}`} aria-pressed={s.view?.level === l} onClick={() => a.zoomTo(l)}>{name}</button>)}</div>
+        <div class="dau-muc">
+          <h3 class="vua-chu">Mức phóng</h3>
+          <div class="hang" role="group" aria-label="Mức phóng bản đồ">{LEVELS.map(([l, name]) => <button type="button" key={l} class="co" aria-pressed={s.view?.level === l} onClick={() => a.zoomTo(l)}>{name}</button>)}</div>
         </div>
         <Perf s={s} a={a} />
         {s.hasCode && (
           <div>
-            <h3 class="vua-chu">Tài khoản</h3>
-            <button type="button" class="nut" onClick={a.openCode}>Xem mã khôi phục</button>
+            <div class="dau-muc"><h3 class="vua-chu">Tài khoản</h3><button type="button" class="nut" onClick={a.openCode}>Xem mã khôi phục</button></div>
             <p class="nhat">Mất mã này là mất môn phái, không ai lấy lại giúp được.</p>
           </div>
         )}

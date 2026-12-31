@@ -57,7 +57,7 @@ export function ChatBox({ me, lines, hasGuild, onOpen, onSay }: ChatBoxProps) {
     <section class="chat the" aria-label="Trò chuyện">
       <div class="tabs" role="group" aria-label="Kênh">
         {NAMES.map(([c, name]) => (
-          <button type="button" key={c} aria-pressed={channel === c} disabled={c === "bang" && !hasGuild} onClick={() => { setTab(c); setError(null); }}>
+          <button type="button" key={c} class="co" aria-pressed={channel === c} disabled={c === "bang" && !hasGuild} onClick={() => { setTab(c); setError(null); }}>
             {name}{fresh(c) > 0 && (c !== "bang" || hasGuild) && <b class="bao" aria-label={`${fresh(c)} tin mới`}>{fresh(c)}</b>}
           </button>
         ))}

@@ -118,10 +118,10 @@ export function Hoi({ label, ask, yes, onYes }: { label: string; ask: string; ye
 }
 
 /** Kéo để chọn số lượng. */
-export const Keo = ({ nhan, value, max, min = 0, onChange }: { nhan: string; value: number; max: number; min?: number; onChange: (n: number) => void }) => (
+export const Keo = ({ nhan, value, max, min = 0, buoc = 1, khoa, onChange, onXong }: { nhan: string; value: number; max: number; min?: number; buoc?: number; khoa?: boolean; onChange: (n: number) => void; onXong?: () => void }) => (
   <label class="keo" style={{ "--n": max > min ? (value - min) / (max - min) : value > 0 ? 1 : 0 }}>
     <span class="sr">{nhan}</span><i />
-    <input type="range" min={min} max={Math.max(min, max)} step={1} value={value} disabled={max <= min} onInput={(e) => onChange(Number(e.currentTarget.value))} />
+    <input type="range" min={min} max={Math.max(min, max)} step={buoc} value={value} disabled={khoa || max <= min} onInput={(e) => onChange(Number(e.currentTarget.value))} onChange={onXong} />
   </label>
 );
 
