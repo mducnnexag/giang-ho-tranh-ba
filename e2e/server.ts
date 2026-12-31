@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { rmSync } from "node:fs";
 import { resolve } from "node:path";
 
-export const PORT = 8791;
+export const PORT = Number(process.env.CONG_E2E ?? 8791);
 export const INVITE = "ma-moi-thu";
 
 const dir = (name: string) => resolve(import.meta.dirname, "../apps/server/.wrangler", name);

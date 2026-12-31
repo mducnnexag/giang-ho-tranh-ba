@@ -335,6 +335,37 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
      võ công trong sách tới hết mùa.
   Trước khi có bang hội (GĐ 6), điểm tính cho cá nhân và ngưỡng là 60 để dễ chơi thử.
 
+  Chi tiết đã chốt khi làm (packages/core/src/scroll.ts, realm.ts):
+   - Mỗi tối sách hiện vào một trong bảy mốc 20:00, 20:05, ... 20:30, chỗ hiện ngẫu nhiên trong
+     vùng trung tâm và báo trước từ tối hôm trước. Trại sơn tặc ở gần đó tự dời đi.
+   - Đứng cách sách 2,5 ô trở lại là nhặt được. Đi đâu hay đánh nhau thì đếm lại từ đầu.
+   - Bên thắng trận cầm sách ngay và tự mang về. Nhiều bên cùng thắng thì đạo còn đông nhất lấy.
+     Thua sơn tặc thì sách nằm lại đất 3 phút, ai đứng cạnh 15 giây thì nhặt được, không ai nhặt
+     thì sách về trung tâm.
+   - Sách về trung tâm giữa buổi thì 5 phút sau hiện lại. Còn dưới 20 phút thì để tối mai.
+   - 22:00 chưa đưa được về nhà thì sách về trung tâm. Người mang đi nhanh lại từ chỗ đang đứng.
+   - Nhặt được sách là hết mọi bảo hộ. Tổng đàn đang giữ sách thì có bảo hộ cũng bị công trong
+     khung giờ. Phá được trước 22:00 mới cướp được sách.
+   - Giữ đủ 2 giờ thì người đó nghỉ tới tối hôm sau.
+   - Có 4 quyển, học xong quyển này thì tối sau ra quyển kế: Thiên Tâm Kiếm Phổ (công +4%), Bàn
+     Thạch Tâm Pháp (thủ +4%), Truy Vân Bộ (hành quân +6%), Trường Xuân Quyết (máu +4%). Học xong
+     thì điểm của mọi phe về 0. Phần cộng thêm có từ lần xuất quân sau.
+   - Sách đổi chủ thì máy chủ ghi ngay, không chờ nhịp 15 giây.
+
+  Mười môn phái máy (packages/core/src/bots.ts):
+   - Ra lệnh qua đúng những hàm người thật dùng, không được ưu đãi. Khóa "bot:1" tới "bot:10" không
+     phải bản băm nên không ai đăng nhập được.
+   - Mỗi bot 4-6 phút một lượt, đêm khuya 15 phút một lượt. Mỗi ngày dẹp 8-14 trại, chia đều từ
+     6:00 tới 19:00.
+   - Tổng Đàn của bot bị chặn theo số ngày đã chơi, để không bỏ xa người thật.
+   - Mỗi người thật bị cả đám bot chặn đánh nhiều nhất một lần mỗi ngày. Bot không đụng người còn
+     bảo hộ, chơi chưa đủ 2 ngày, hoặc Tổng Đàn dưới cấp 4. Bot không công tổng đàn.
+   - Từ 19:40 bot ở nhà. Mỗi tối khoảng 3 bot ra tranh bí kíp và đuổi theo người mang sách.
+   - Số ngẫu nhiên của một lượt chỉ tùy thế giới, mã bot và giờ, nên ngủ rồi tính bù ra đúng lượt đó.
+
+  Biến của máy chủ: BOT=0 tắt môn phái máy. BI_KIP_NGAY=1 cho sách hiện sau 5 giây và mở khung
+  tranh đoạt cả ngày, chỉ để chơi thử. Bản chơi thử trong trình duyệt cũng mở cả ngày.
+
 3.11 BANG HỘI (GĐ 7)
 
   - Tối đa 25 người. Chức: bang chủ, 3 phó bang chủ, đường chủ, bang chúng.
@@ -486,6 +517,7 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   Cả thế giới gói trong khoảng 32 dòng SQLite dạng JSON:
      16 dòng người chơi (chia nhóm theo id), 4 hành quân, 8 thư báo cáo trận,
      và 4 dòng cho thế giới, bang, chat, bộ đếm.
+     Số dòng cố định: 30 là của máy chủ, 40 là bí kíp. Bản lưu cũ thiếu dòng nào thì phần đó dựng mới.
   Gói như vậy vì hạn mức tính theo số dòng, không tính theo dung lượng.
 
    - Ghi các nhóm có thay đổi mỗi 15 giây, trong cùng một giao dịch. Sự cố thì mất tối đa
@@ -510,10 +542,11 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
      xong {n}
      toi {phanThayDoi}                     tranDanh {nhip, quanA, quanB, noiLuc}
      baoCao {id}                           bao {loai, noiDung}         loi {ma, lenh}
+     biKip {sach, ten, phe, toi, nha, moi} (gửi cho mọi người mỗi khi tình hình bí kíp đổi)
 
    - Client chỉ nhận dữ liệu trong khu vực đang nhìn, chia ô 32 x 32, tối đa 1 lần/giây.
      Một đạo quân thuộc khu vực khi ĐƯỜNG ĐI cắt qua khu vực đó, nên máy chủ không phải canh
-     từng giây. Zoom xa thì nhận cả bản đồ; danh sách rút gọn làm khi có dữ liệu trận (GĐ 3).
+     từng giây. Đạo quân mang bí kíp thì ai cũng nhận được. Zoom xa thì nhận cả bản đồ; danh sách rút gọn làm khi có dữ liệu trận (GĐ 3).
    - Tin giữ kết nối dùng setWebSocketAutoResponse, không đánh thức và không tính phí.
    - Mất mạng: tự nối lại sau 1, 2, 4, 8 giây, rồi nhận lại toàn bộ khu vực.
 

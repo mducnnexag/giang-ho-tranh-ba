@@ -67,7 +67,7 @@ export function ScrollPanel(p: ScrollPanelProps) {
       {open && (
         <div class="scroll-more">
           <p>{tip}</p>
-          {at && <button type="button" class="solid" onClick={() => p.onGo(at)}>Xem trên bản đồ</button>}
+          {at && <button type="button" class="solid" onClick={() => { setOpen(false); p.onGo(at); }}>Xem trên bản đồ</button>}
           <p class="note">Ai đủ {num(s.goal)} điểm trước thì học được {book.name}: {book.text.toLowerCase()}, tới hết mùa.</p>
           {rows.length > 0 && (
             <ol>
