@@ -66,6 +66,8 @@ export type ServerMessage =
   /** Kinh tế, bảo hộ của mình vừa đổi. Client tự chạy economy.ts để đếm giờ từ đây */
   | { t: "toi"; toi: Me }
   | { t: "baoCao"; bao: Report[] }
+  /** Lời nhắn của người quản trị cho cả thế giới */
+  | { t: "bao"; noiDung: string }
   | { t: "xong"; n: number }
   | { t: "loi"; n: number | null; ma: ErrorCode };
 

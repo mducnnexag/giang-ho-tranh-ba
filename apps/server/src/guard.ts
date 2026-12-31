@@ -31,7 +31,7 @@ export function today(c: DayCount | undefined, now: number): DayCount {
 }
 
 /** Hạn mức ghi mỗi ngày của gói miễn phí */
-const FREE_WRITES = 100_000;
+export const FREE_WRITES = 100_000;
 
 /** Đã ghi nhiều trong ngày thì ghi thưa lại, để không bao giờ chạm hạn mức. */
 export function savePeriod(base: number, writtenToday: number): number {

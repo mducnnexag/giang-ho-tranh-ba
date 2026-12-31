@@ -8,6 +8,8 @@ import "./style.css";
 import { BASE_ID, CONFIG, HEROES, MAP, autoMuster, type Point } from "@giang-ho/core";
 import type { ErrorCode } from "@giang-ho/protocol";
 import { render } from "preact";
+import { Cues } from "./audio/cues";
+import { sound } from "./audio/sound";
 import { account, newCode } from "./game/account";
 import { Game } from "./game/game";
 import { Connection } from "./net/connection";
@@ -22,6 +24,7 @@ const DEMO = import.meta.env.VITE_OFFLINE === "1";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const game = new Game();
 let world: World;
+let cues: Cues;
 let net: Net | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 /** Vừa vào game thì bay camera về tổng đàn đúng một lần */
@@ -156,6 +159,7 @@ const actions: HudActions = {
     if (!d) return;
     set({ panel: null });
     void order({ t: "hanhQuan", doi: c.slot, dich: d.muc === undefined ? c.plan.to : { muc: d.muc }, ...(c.army ? {} : { quan: m ?? c.muster! }) }, `Quân lên đường, ${duration(c.plan.ms)} nữa tới nơi.`);
+    sound.play("xuatQuan");
   },
   recall: (slot) => void order({ t: "rutQuan", doi: slot }, "Đang rút quân về tổng đàn."),
   scout: () => {
@@ -207,6 +211,8 @@ const events: NetEvents = {
   state: (s) => set({ net: s }),
   message: (m) => {
     game.apply(m);
+    if (net) cues.hear(m, net.now());
+    if (m.t === "bao") return toast(m.noiDung);
     if (m.t === "chao" && !m.toi && state.hasCode) set({ hasCode: false });
     if (game.me && !landed) {
       landed = true;
@@ -218,6 +224,7 @@ const events: NetEvents = {
 };
 
 async function start(): Promise<void> {
+  sound.init();
   world = new World($<HTMLCanvasElement>("scene"), $("labels"));
   world.onView = (view) => set({ view });
   world.onStats = (stats) => { state.stats = stats; if (state.showStats) set({}); };
@@ -230,6 +237,7 @@ async function start(): Promise<void> {
   };
   world.onArea = (a) => net?.look(a);
   await world.load();
+  cues = new Cues(game, world);
   world.connect(game, () => net?.now() ?? Date.now());
   set({});
   world.start();
@@ -240,6 +248,7 @@ async function start(): Promise<void> {
   let tick = 0;
   setInterval(() => {
     if (!game.me) return;
+    cues.tick(net!.now());
     if (++tick % 4 === 0 && destination(state.picked)) replan(); else set({});
   }, 500);
   if (import.meta.env.DEV || new URLSearchParams(location.hash.slice(1)).has("do")) Object.assign(window, { world, game, net, now: () => net!.now() });

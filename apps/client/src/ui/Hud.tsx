@@ -11,6 +11,7 @@ import { MusterDialog } from "./Muster";
 import { Reports } from "./Reports";
 import { ResourceBar } from "./ResourceBar";
 import { QuestPill, SectPanel, type SectActions, type SectTab } from "./SectPanel";
+import { SoundSettings } from "./SoundSettings";
 import { duration, num } from "./text";
 
 /** Một cách đi tới nơi đang chọn: đạo quân đang ở ngoài, hoặc đạo mới từ nhà. */
@@ -82,6 +83,7 @@ function netText(n: NetState): string {
     case "online": return `${n.online} người online${n.latency === null ? "" : `, trễ ${n.latency} ms`}`;
     case "lost": return `Mất kết nối, thử lại sau ${n.retryIn} giây`;
     case "outdated": return "Có bản mới, hãy tải lại trang";
+    case "locked": return "Tài khoản này đã bị khóa. Hãy liên hệ chủ máy chủ";
   }
 }
 
@@ -139,6 +141,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
           <button type="button" class="pill" onClick={() => a.openSect("cong_trinh")}>Tổng đàn</button>
           <ArmyPills s={s} a={a} />
           <button type="button" class="pill" onClick={a.openReports}>Báo cáo{unread > 0 && <b class="badge" aria-label={`${unread} báo cáo mới`}>{unread}</b>}</button>
+          <SoundSettings />
           <button type="button" class="pill perf-toggle" aria-pressed={s.showStats} onClick={a.toggleStats}>Hiệu năng</button>
           {s.showStats && <Perf s={s} a={a} />}
         </div>
