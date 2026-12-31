@@ -21,7 +21,7 @@ export interface SectActions {
   open: (tab: SectTab) => void;
   close: () => void;
   upgrade: (ct: BuildingId) => void;
-  /** Hủy việc đang chờ, hoàn đủ tài nguyên */
+  /** Hủy việc đang chờ, trả tài nguyên về kho tới sức chứa */
   cancel: (ct: BuildingId) => void;
   train: (he: TroopId, bac: Tier, soLuong: number) => void;
   heal: (soLuong: number) => void;

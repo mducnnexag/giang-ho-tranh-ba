@@ -33,6 +33,10 @@ export interface Player {
   trai: [ngay: number, dem: number];
   /** Ngày gần nhất nhặt được mảnh võ học ở danh sơn */
   son?: number;
+  /** Mỗi bẫy vừa nổ một mục: tới giờ đó mới đặt được cái thay thế */
+  nap?: number[];
+  /** Tài nguyên bị cướp trong ngày mà chưa tới mức được khiên */
+  mat?: [ngay: number, so: number];
   /** Bẫy của người khác đã do thám ra */
   thay: number[];
   /** Võ học và kinh mạch */
@@ -74,6 +78,10 @@ export interface Ledger {
   doi: Enemy[];
   thuong?: Loot;
   mat?: Loot;
+  /** Hội quân chia phần thưởng theo các số này. Bỏ trống là theo số quân góp */
+  chia?: number[];
+  /** Lời ghi thêm trong báo cáo */
+  chu?: string;
   /** Trận của Đạo Kinh Đêm: quân chỉ bị thương nhẹ */
   nhe?: boolean;
   /** Luận võ trong trận này: chưa có gì, null = đã mời, còn lại là kết quả. Mỗi trận tối đa một lần */
@@ -104,8 +112,9 @@ export interface Army {
   tiep: Next;
   /** Dính bẫy, đi chậm tới giờ này. 0 = không */
   cham: number;
-  /** Vừa thoát trận, chưa ai chặn lại được tới giờ này */
+  /** Vừa thoát trận: tới giờ này chưa đánh lại được, nhưng chỉ với đúng những người vừa thoát khỏi */
   mien: number;
+  thoat?: [nguoi: number, den: number][];
   /** Bại trận, đang chạy về. Không ai đánh, không nhận lệnh */
   thua: boolean;
   /** Phần cộng tốc độ của chuyến này nhờ đi qua cửa ải bang đang giữ */

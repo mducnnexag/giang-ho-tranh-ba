@@ -55,6 +55,10 @@ export const CONFIG = {
     reach: 2,
     /** Rút khỏi trận thì chừng này mili giây chưa ai chặn lại được */
     escapeMs: 15_000,
+    /** Bên thua phải có từ chừng này quân lúc vào trận thì trận đó mới được tính công, tính truy nã. Ít người hơn mức này cũng không cướp nổi tổng đàn */
+    realMen: 100,
+    /** Góp ít hơn phần này của bên thắng thì có phần tài nguyên, nhưng không được tính công */
+    realShare: 0.1,
     /** Tỷ lệ trọng thương và chết: dẹp sơn tặc, giao tranh giữa đường, công thủ. Còn lại là nhẹ, về ngay */
     wounds: [
       { nang: 0.2, chet: 0 },
@@ -64,6 +68,10 @@ export const CONFIG = {
   },
   trap: {
     lifeMs: 8 * 3_600_000,
+    /** Đặt xong chừng này mới có hiệu lực */
+    armMs: 30_000,
+    /** Nổ rồi thì chừng này sau mới đặt lại được cái thay thế */
+    reloadMs: 10 * 60_000,
     radius: 1.5,
     damage: 0.04,
     slow: 0.3,
@@ -103,6 +111,8 @@ export const CONFIG = {
     /** Bị phá thì mất tối đa chừng này phần tài nguyên ngoài kho */
     plunder: 0.25,
     shieldMs: 8 * 3_600_000,
+    /** Có đủ quân giữ mà thua, hoặc trong ngày bị lấy từ chừng này sức chứa kho, thì mới tính là bị phá: được dời nhà và có khiên */
+    realLoss: 0.1,
     /** Bên công cách tâm tổng đàn chừng này là đánh được */
     reach: 5.5,
   },

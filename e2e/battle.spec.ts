@@ -1,4 +1,4 @@
-import { findPath, pathLength, type Point } from "@giang-ho/core";
+import { CONFIG, findPath, pathLength, type Point } from "@giang-ho/core";
 import type { BattleView } from "@giang-ho/protocol";
 import { expect, test } from "@playwright/test";
 import { Bot } from "./bot";
@@ -82,10 +82,12 @@ async function trapSpot(): Promise<{ d: Player; t: Player; at: Point; past: Poin
 }
 
 test("đặt bẫy thì không ai khác nhận được dấu hiệu gì, tới khi có người đi vào", async () => {
+  test.setTimeout(180_000);
   const { d, t, at, past } = await trapSpot(), heard = t.bot.got.length;
   expect(await d.bot.ask({ t: "datBay", dich: at })).toMatchObject({ t: "xong" });
   expect(d.bot.traps).toMatchObject([{ cuaToi: true }]);
-  await new Promise((r) => setTimeout(r, 2500));
+  // Bẫy cần một lúc mới có hiệu lực
+  await new Promise((r) => setTimeout(r, CONFIG.trap.armMs + 1000));
   const news = JSON.stringify(t.bot.got.slice(heard));
   expect(news).not.toContain('"bay"');
   expect(news).not.toContain('"cuaToi"');

@@ -66,6 +66,8 @@
 .guild .seats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .guild .seat { padding: 5px 4px; border: 1.5px dashed #8d9885; border-radius: 6px; font-size: 12.5px; line-height: 1.25; text-align: center; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .guild .seat.full { border: 1.5px solid var(--jade); background: #fffdf4; color: var(--ink); font-weight: 600; }
+.guild .warn { padding-top: 7px; font-size: 14.5px; }
+.card .peace, .card .under { margin-top: 8px; font-size: 14px; }
 .rally-start { margin-top: 10px; }
 .rally-start .row { margin-top: 4px; }
 

@@ -12,6 +12,8 @@ export interface Me {
   /** Tổng đàn được bảo hộ tới giờ này, và bảo hộ người mới (cả quân lẫn nhà) */
   bao: number;
   moi: number;
+  /** Bẫy đã nổ, tới những giờ này mới đặt được cái thay thế */
+  nap: number[];
   /** Thám tử đang đi */
   tham: Scout[];
   /** Võ học và kinh mạch */
@@ -120,8 +122,8 @@ export type ServerMessage =
   | { t: "loi"; n: number | null; ma: ErrorCode };
 
 export const meView = (r: Realm, id: number): Me => {
-  const { name, sect, base, eco, bao, moi, vo, mach } = r.players.get(id)!;
-  return { id, name, sect, base, eco, bao, moi, tham: r.scouts.filter((s) => s.owner === id), vo, mach };
+  const { name, sect, base, eco, bao, moi, nap = [], vo, mach } = r.players.get(id)!;
+  return { id, name, sect, base, eco, bao, moi, nap, tham: r.scouts.filter((s) => s.owner === id), vo, mach };
 };
 
 const costume = (r: Realm, id: number): { mac?: CostumeId } => {

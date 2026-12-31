@@ -15,7 +15,8 @@ export const RESOURCE_IDS = ["luong", "go", "sat"] as const satisfies readonly (
 export const PRODUCER: Record<keyof Resources, BuildingId> = { luong: "nong_trang", go: "lam_truong", sat: "mo_sat" };
 
 export interface QueuedBuild { ct: BuildingId; cap: number }
-export interface BuildJob extends QueuedBuild { t0: number; t1: number }
+/** giup = những ai trong bang đã giúp việc này. Ghi ngay ở đây để rời bang rồi vào lại cũng không giúp lần nữa được */
+export interface BuildJob extends QueuedBuild { t0: number; t1: number; giup?: number[] }
 export interface TrainJob { he: TroopId; bac: Tier; soLuong: number; t0: number; t1: number }
 export interface HealJob { quan: Troops; t0: number; t1: number }
 
@@ -118,7 +119,7 @@ export function safeStock(e: Economy): Resources {
   return { luong: Math.floor(s.luong * k), go: Math.floor(s.go * k), sat: Math.floor(s.sat * k) };
 }
 
-/** Tài nguyên tại một thời điểm. Đầy kho thì ngừng, còn phần vượt kho (do hoàn lại) thì không mất. */
+/** Tài nguyên tại một thời điểm. Đầy kho thì ngừng, còn phần đã vượt kho từ trước thì không mất. */
 export function resourcesAt(e: Economy, now: number): Resources {
   const p = production(e), room = storage(e), hours = Math.max(0, now - e.moc) / HOUR;
   const at = (id: keyof Resources) => Math.max(e.kho[id], Math.min(room[id], e.kho[id] + p[id] * hours));
@@ -377,7 +378,7 @@ export function upgrade(e: Economy, ct: BuildingId, now: number): EconomyError |
 }
 
 /**
- * Hủy việc đang chờ (việc cấp cao nhất) của một công trình, hoàn lại đủ tài nguyên, kể cả khi vượt kho.
+ * Hủy việc đang chờ (việc cấp cao nhất) của một công trình, hoàn lại tài nguyên tới khi đầy kho, để không ai đem hàng chờ ra làm kho kín.
  * Việc chờ khác mà cần tới nó thì hủy theo. Việc đã khởi công thì không hủy được.
  */
 export function cancelUpgrade(e: Economy, ct: BuildingId, now: number): EconomyError | null {
@@ -389,8 +390,8 @@ export function cancelUpgrade(e: Economy, ct: BuildingId, now: number): EconomyE
   e.cho = [];
   old.forEach((j, k) => {
     if (k !== i && plannedLevel(e, j.ct) === j.cap - 1 && !upgradeNeeds(e, j.ct).length) return void e.cho.push(j);
-    const cost = upgradeCost(j.ct, j.cap);
-    for (const id of RESOURCE_IDS) e.kho[id] += cost[id];
+    const cost = upgradeCost(j.ct, j.cap), room = storage(e);
+    for (const id of RESOURCE_IDS) e.kho[id] = Math.max(e.kho[id], Math.min(room[id], e.kho[id] + cost[id]));
   });
   return null;
 }

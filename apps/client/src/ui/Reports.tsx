@@ -36,6 +36,7 @@ function Detail({ r, onGo }: { r: Report; onGo: (o: Point) => void }) {
       {r.manh && <p class="good">Được {r.manh.so} mảnh {MARTIALS[r.manh.mon].ten}. Xem trong Tổng đàn, mục Võ học.</p>}
       {r.thuong && <p class="good">Được {lootText(r.thuong)}.</p>}
       {r.mat && <p class="bad">Mất {lootText(r.mat)}.</p>}
+      {r.chu && r.loai !== "su_kien" && <p class="note">{r.chu}</p>}
       {r.tham && (
         <>
           {r.tham.quan && <p>{countTroops(r.tham.quan) ? TROOP_IDS.filter((h) => r.tham!.quan![h].some(Boolean)).map((h) => `${TROOPS[h].name} ${r.tham!.quan![h].map(num).join(" / ")}`).join("; ") : "Không có quân"}<small> (theo ba bậc)</small></p>}

@@ -1,5 +1,5 @@
 import {
-  COSTUMES, SEASON, SEASON_RULES, SEASON_RULE_IDS, SEASON_TITLES, SEASON_WEEKS, SIDES, SIDE_IDS, seasonTime,
+  CONFIG, COSTUMES, SEASON, SEASON_RULES, SEASON_RULE_IDS, SEASON_TITLES, SEASON_WEEKS, SIDES, SIDE_IDS, seasonTime,
   type CostumeId, type SeasonRuleId, type SeasonView, type SeasonViewRow, type SideId, type TitleId,
 } from "@giang-ho/core";
 import { useState } from "preact/hooks";
@@ -78,7 +78,7 @@ function Calendar({ p }: { p: P }) {
       {v.pha.tuan === 4 && !v.minhChu && (
         <div class="peak">
           <h3>Luận kiếm ở danh sơn trung tâm</h3>
-          <p>{c.luanKiem ? `Đang diễn ra, còn ${span(seasonTime(v, SEASON.finalClose) - p.now)}.` : p.now < final ? `Bắt đầu sau ${span(final - p.now)}.` : "Đã xong."} Ai giữ đỉnh lâu nhất thì bang người đó thắng.</p>
+          <p>{c.luanKiem ? `Đang diễn ra, còn ${span(seasonTime(v, SEASON.finalClose) - p.now)}.` : p.now < final ? `Bắt đầu sau ${span(final - p.now)}.` : "Đã xong."} Bang nào giữ đỉnh lâu nhất thì thắng. Chỉ người đã ở bang từ lúc bắt đầu mới được chọn làm Minh Chủ.</p>
           {v.luanKiem.length > 0 && <ol>{v.luanKiem.slice(0, 5).map((k) => <li key={k.ten}>{k.ten}{k.giu && c.luanKiem && <em> đang giữ</em>}<b>{span(k.ms)}</b></li>)}</ol>}
         </div>
       )}
@@ -146,7 +146,7 @@ function Wanted({ p }: { p: P }) {
           ))}
         </ul>
       ) : <p>Giang hồ đang yên. Chưa ai bị truy nã.</p>}
-      <p class="note">Cướp từ {B.raids} lần trong một ngày thì bị treo thưởng. Hạ được quân của người đó thì lĩnh Danh Vọng, do quan phủ trả, mỗi ngày tối đa {B.daily}. Người cùng bang không được lĩnh.</p>
+      <p class="note">Cướp từ {B.raids} lần trong một ngày thì bị treo thưởng. Hạ được quân của người đó thì lĩnh Danh Vọng, do quan phủ trả, mỗi ngày tối đa {B.daily}. Người cùng bang, hay vừa cùng bang trong 24 giờ qua, không được lĩnh. Đạo quân dưới {CONFIG.combat.realMen} người không tính.</p>
     </>
   );
 }

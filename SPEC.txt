@@ -209,6 +209,8 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   ĐƯỜNG MÔN - đặt bẫy. Mạnh về Ám khí.
      Cơ Quan: đặt tối đa 3 bẫy, mỗi bẫy tồn tại 8 giờ, bán kính 1,5 ô. Kẻ địch đi qua
      mất 4% quân và chậm 30% trong 20 giây. Bẫy tàng hình cho tới khi bị do thám.
+     Đặt xong 30 giây mới có hiệu lực. Bẫy nổ rồi thì 10 phút sau mới đặt được cái thay.
+     Quân đang được bảo hộ đi qua thì bẫy không nổ.
      Tuyệt kỹ: bằng 6 giây đánh thường.
 
   CÔN LÔN - cơ động. Mạnh về Khinh công.
@@ -257,6 +259,11 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   - Y Quán đầy thì phần dư thành nhẹ, không chết. Không ai mất trắng sau một đêm.
   - Tổng đàn bị phá: mất tối đa 25% tài nguyên ngoài kho, dời ngẫu nhiên trong cùng vùng,
     được bảo hộ 8 giờ. Công trình không bao giờ tụt cấp.
+  - Khiên 8 giờ chỉ có khi mất thật: nhà có từ 100 quân giữ mà thua, hoặc trong ngày bị lấy
+    từ 10% sức chứa kho, hoặc mất bí kíp. Chưa tới mức đó thì không dời nhà, không tính là cướp.
+    Kéo tới dưới 100 người thì không lấy được gì.
+  - Tự thoát trận thì 15 giây sau người vừa đánh mới chặn lại được. Người khác vẫn đánh được ngay.
+  - Tự đi đánh người khác, hay đưa quân tới danh sơn và cửa ải, là hết bảo hộ. Dẹp trại thì không.
 
 3.7 TỔNG ĐÀN VÀ PHÁT TRIỂN
 
@@ -287,7 +294,10 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
      Chân truyền 24/12/18, 12 giây, cần Luyện Võ Trường cấp 8.
      Chữa thương tốn 20% giá và 30% thời gian so với luyện mới.
   Dẹp trại cấp C được Lương = Gỗ = 100 x 1,42^(C-1), Sắt = 60% số đó.
-     20 trại đầu trong ngày nhận đủ, từ trại thứ 21 còn 30%.
+     20 trại đầu trong ngày nhận đủ, từ trại thứ 21 còn 30%. Đi hội quân thì tính riêng từng
+     người. Một trại là một lượt, dù một người góp mấy đạo. Góp dưới 10% quân thì không được
+     tính việc Kỳ Nhân, điểm mùa và mảnh võ học.
+  Hủy việc xây đang chờ thì tài nguyên trả về kho, chỉ tới sức chứa kho.
 
   Mô phỏng bằng chính luật trong game (tools/sim/economy.ts), có tính luyện quân, chữa
   thương, dẹp trại, việc Kỳ Nhân và mỗi tối thua một trận:
@@ -387,8 +397,11 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
 3.11 BANG HỘI (GĐ 7)
 
   - Tối đa 25 người. Chức: bang chủ, 3 phó bang chủ, đường chủ, bang chúng.
-  - Giúp nhau: mỗi lượt giúp giảm 1% thời gian xây, tối thiểu 1 phút, tối đa 10 lượt.
-  - Hội quân: tối đa 5 đạo quân gộp đánh một mục tiêu.
+  - Giúp nhau: mỗi lượt giúp giảm 1% thời gian xây, tối thiểu 1 phút, tối đa 10 lượt. Mỗi người
+    giúp một việc một lần, rời bang rồi vào lại cũng không giúp thêm được.
+  - Hội quân: tối đa 5 đạo quân gộp đánh một mục tiêu. Chủ xướng đổi hướng, hoặc ai đó không còn
+    cùng bang, thì phần của người góp tự về nhà. Người góp rút phần mình lúc nào cũng được, trừ
+    lúc đang đánh. Đánh người chơi, danh sơn, cửa ải thì lúc lên đường mọi người góp đều hết bảo hộ.
   - 7 danh sơn: bang giữ được thì nhận thưởng cho cả bang và thu 5-15% từ quân khai thác
     trong vùng. Phần thu do hệ thống tạo thêm, người bị thu không mất tài nguyên.
   - Đạo Kinh Đêm, 21:00 ba tối mỗi tuần: chọn 2 bang làm mục tiêu. Người ngoài đột nhập
@@ -421,7 +434,14 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
 
   - Chính/Tà: cứu viện, dẹp trại nghiêng về Chính; cướp tài nguyên nghiêng về Tà. Mỗi bên
     mở 3 kỹ năng riêng, sức mạnh tương đương.
-  - Lệnh truy nã: ai cướp nhiều trong 24 giờ thì bị treo thưởng, thưởng do hệ thống trả.
+  - Lệnh truy nã: ai cướp nhiều trong 24 giờ thì bị treo thưởng, thưởng do hệ thống trả, mỗi người
+    lĩnh tối đa 300 Danh Vọng một ngày. Phải hạ đạo quân từ 100 người. Người cùng bang, hay vừa cùng
+    bang trong 24 giờ qua, không lĩnh được.
+  - Điểm mùa: mỗi loại việc có hạn mức trong ngày, quá thì không được điểm. Cùng một đối thủ chỉ
+    tính 3 lần mỗi ngày cho mỗi loại việc. Bên thua phải có từ 100 quân, bên thắng phải góp từ 10%
+    quân. Mỗi danh sơn mỗi bang chỉ được điểm chiếm một lần một ngày.
+  - Minh Chủ là người nhiều điểm nhất của bang giữ đỉnh lâu nhất, chỉ xét người đã ở bang từ lúc
+    mở luận kiếm.
   - Chiến trường Nam - Bắc: 20 phút, hai phe, dùng quân mượn nên không mất gì. Bot lấp chỗ.
   - Hết mùa: reset công trình và quân. Giữ lại hiệp khách (về cấp 1), danh hiệu, trang phục.
   - Minh Chủ chọn 1 luật cho mùa sau trong danh sách có sẵn.

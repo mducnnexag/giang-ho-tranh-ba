@@ -119,7 +119,7 @@ describe("võ học và kinh mạch theo quân ra trận", () => {
     p.mach = { cong: 0, thu: 0, hanh: 12, tay: null };
     p.eco.thuong = troopsOf("quyen", [0, 0, 0]);
     const from = near(d.base, 5), army = stand(r, p, from, 5000), goal = near(from, 18, 2);
-    r.setTrap(d.id, [(from[0] + goal[0]) / 2, (from[1] + goal[1]) / 2], NOON);
+    r.setTrap(d.id, [(from[0] + goal[0]) / 2, (from[1] + goal[1]) / 2], NOON - CONFIG.trap.armMs);
     r.march(p.id, 0, goal, NOON);
     r.advance(NOON + 17_000);
     expect(r.traps).toEqual([]);

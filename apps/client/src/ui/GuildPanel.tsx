@@ -1,5 +1,5 @@
 import {
-  GUILD, GUILD_ROLES, NIGHT, RALLY, ROLE_NAMES, SITE, SITE_BONUS, SITE_LIST, inWarHours, nextWarEnd, nextWarStart, nightEnd, rallyLeader, roleCan, roleRank, vnTime,
+  CONFIG, GUILD, GUILD_ROLES, NIGHT, RALLY, ROLE_NAMES, SITE, SITE_BONUS, SITE_LIST, inWarHours, kindOf, nextWarEnd, nextWarStart, nightEnd, rallyLeader, roleCan, roleRank, vnTime,
   type Guild, type GuildBrief, type GuildHaul, type GuildMember, type GuildRole, type HelpJob, type NightView, type Point, type Rally, type SectId, type SitesState,
 } from "@giang-ho/core";
 import type { ComponentChildren } from "preact";
@@ -28,6 +28,8 @@ export interface GuildPanelProps {
   targetName: (muc: number) => string;
   /** Đạo quân của mình đang rảnh ở nhà, để góp vào hội quân */
   freeSlots: readonly number[];
+  /** Mình được bảo hộ tới giờ này. 0 = không */
+  safe: number;
   sites: SitesState;
   /** Tuần này của mùa giải đã mở tranh danh sơn chưa */
   sitesOpen: boolean;
@@ -280,6 +282,7 @@ function Rallies({ p }: { p: P }) {
   return (
     <div class="body">
       {p.rallies.length === 0 && <p class="note">Chưa ai mở hội quân. Chạm một mục tiêu trên bản đồ rồi chọn thời gian tập kết để gom quân cùng đánh.</p>}
+      {p.rallies.length > 0 && <p class="note">Góp từ {CONFIG.combat.realShare * 100}% quân trở lên mới được tính công. Đang đi mà muốn rút thì chạm đạo hội quân trên bản đồ.</p>}
       <ul>{p.rallies.map((r) => {
         const boss = rallyLeader(r), inIt = r.members.some((m) => m.id === p.me);
         return (
@@ -295,6 +298,7 @@ function Rallies({ p }: { p: P }) {
                 <span key={i} class={m ? "seat full" : "seat"}>{m ? nameOf(p, m.id) : "Còn trống"}</span>
               ))}
             </p>
+            {p.safe > p.now && kindOf(r.muc) !== "trai" && <p class="bad warn">Hội quân này đi đánh {kindOf(r.muc) === "diem" ? "danh sơn, cửa ải" : "người chơi"}. {inIt ? "Lên đường là bạn hết bảo hộ. Muốn giữ thì rút quân trước." : "Góp quân thì lúc lên đường bạn hết bảo hộ."}</p>}
           </li>
         );
       })}</ul>
