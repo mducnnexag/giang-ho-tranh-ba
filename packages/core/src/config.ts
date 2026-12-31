@@ -29,6 +29,8 @@ export const CONFIG = {
   },
   world: {
     maxPlayers: 200,
+    /** Người mới được bảo hộ chừng này, trừ khi tự đi đánh người khác trước */
+    newbieMs: 24 * 3_600_000,
   },
   combat: {
     /** Một nhịp trận đánh, mili giây */
@@ -96,11 +98,6 @@ export const CONFIG = {
     /** Từ trại thứ mấy trong ngày thì thưởng giảm, và còn bao nhiêu */
     fullPerDay: 20,
     afterThat: 0.3,
-    /** Thưởng cấp 1, mỗi cấp nhân thêm */
-    loot: { luong: 160, go: 160, sat: 95 },
-    lootGrowth: 1.5,
-    prestige: 3,
-    exp: 40,
   },
   siege: {
     /** Bị phá thì mất tối đa chừng này phần tài nguyên ngoài kho */

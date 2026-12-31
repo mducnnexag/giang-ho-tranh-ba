@@ -1,8 +1,9 @@
 import { CAMP_SLOTS, campTroops, placeCamp } from "./camps";
 import { NO_MODS, casualties, countTroops, defeated, makeFighter, share, tick, troopsOf, type Fighter, type Ground, type Mods, type Part, type Tiers, type Troops } from "./combat";
 import { CONFIG, SECTS, TROOPS, TROOP_IDS, marchSpeed, type SectId, type TroopId } from "./config";
-import { addWounded, advanceEconomy, armyCapacity, banditReward, grant, loseTroops, maxArmies, newEconomy, noteQuest, plunder, returnTroops, takeTroops, type QuestEvent } from "./economy";
-import { heroMods, heroSpells, type OwnedHero } from "./heroes";
+import { addWounded, advanceEconomy, armyCapacity, armySlots, grant, loseTroops, newEconomy, noteQuest, plunder, resourcesAt, returnTroops, takeTroops, type QuestEvent } from "./economy";
+import { banditReward } from "./economy-config";
+import { heroMods, heroSpells, type HeroId, type OwnedHero } from "./heroes";
 import { inWarHours, vnDay } from "./hours";
 import { MAP, cellAt } from "./map";
 import { arrivalTime, contactTime, pathLength, positionAt, restOfPath, travelTime } from "./march";
@@ -27,7 +28,7 @@ export type Destination = Point | { muc: number };
 export interface Muster {
   he: TroopId;
   quan: Tiers;
-  tuong: [string | null, string | null];
+  tuong: [HeroId | null, HeroId | null];
 }
 
 const PLAYER_ROWS = 16, ARMY_ROWS = 4, REPORT_ROWS = 8;
@@ -324,14 +325,14 @@ export class Realm {
   /** Người chơi không chọn thì lấy hệ đông nhất, bậc cao trước, và những hiệp khách đang rảnh. */
   autoMuster(owner: number, he?: TroopId): Muster {
     const p = this.players.get(owner)!, h = he ?? this.autoTroop(p);
-    let room = armyCapacity(p.eco, p.sect);
+    let room = armyCapacity(p.eco);
     const quan: Tiers = [0, 0, 0];
     for (const i of [2, 1, 0] as const) { quan[i] = Math.min(room, p.eco.quan[h][i]); room -= quan[i]; }
-    const free = p.eco.hiepKhach.filter((x) => !this.heroBusy(owner, x.id)).sort((a, b) => b.cap - a.cap).map((x) => x.id as string);
+    const free = p.eco.hiepKhach.filter((x) => !this.heroBusy(owner, x.id)).sort((a, b) => b.cap - a.cap).map((x) => x.id);
     return { he: h, quan, tuong: [free[0] ?? null, free[1] ?? null] };
   }
 
-  private heroBusy(owner: number, id: string): boolean {
+  private heroBusy(owner: number, id: HeroId): boolean {
     for (const a of this.armies.values()) for (const part of a.phan) if (part.owner === owner && part.tuong.includes(id)) return true;
     return false;
   }
@@ -339,11 +340,11 @@ export class Realm {
   /** Gọi quân ở nhà thành một đạo quân, đứng ngay ở tổng đàn. */
   private raise(p: Player, slot: number, muster: Muster | undefined, now: number): Army | RealmError {
     const e = this.eco(p, now);
-    if (slot >= maxArmies(e)) return "het_dao_quan";
+    if (slot >= armySlots(e)) return "het_dao_quan";
     if (this.stands.has(BASE_ID + p.id)) return "dang_bi_cong";
     const m = muster ?? this.autoMuster(p.id), total = m.quan[0] + m.quan[1] + m.quan[2];
     if (!total) return "khong_du_quan";
-    if (total > armyCapacity(e, p.sect)) return "so_quan_sai";
+    if (total > armyCapacity(e)) return "so_quan_sai";
     const heroes = m.tuong.map((id) => e.hiepKhach.find((h) => h.id === id) ?? null) as [OwnedHero | null, OwnedHero | null];
     if (m.tuong.some((id, i) => id !== null && (!heroes[i] || this.heroBusy(p.id, id))) || (m.tuong[0] !== null && m.tuong[0] === m.tuong[1])) return "hiep_khach_ban";
     if (takeTroops(e, troopsOf(m.he, m.quan))) return "khong_du_quan";
@@ -640,7 +641,7 @@ export class Realm {
       addWounded(e, c.nang);
       const cut = (l: Loot | undefined): Loot | undefined => l && (a.phan.length === 1 ? l : (Object.fromEntries(Object.entries(l).map(([k, v]) => [k, share(v, weights)[i]!])) as unknown as Loot));
       const thuong = cut(book.thuong);
-      if (thuong) grant(e, thuong, t, part.tuong);
+      if (thuong) grant(e, { ...thuong, hiepKhach: part.tuong.filter((h) => h !== null) }, t);
       this.touchPlayer(p);
       this.report(part.owner, { luc: t, loai: book.loai, o: a.path[0]!, thang: won, ta: { n0, con, nhe: c.nhe, nang: countTroops(c.nang), chet: countTroops(c.chet), giay: Math.round((t - book.tu) / 1000) }, doi: book.doi, ...(thuong && { thuong }) });
     }
@@ -833,8 +834,8 @@ export class Realm {
       for (const part of army.phan) part.quan.forEach((n, i) => (quan[part.he][i]! += n));
       tham = { ten: `Quân của ${o.name}`, phai: o.sect, quan, bay: found.length };
     } else if (s.muc !== null && kindOf(s.muc) === "nha") {
-      const o = this.players.get(s.muc - BASE_ID)!, e = this.eco(o, t);
-      tham = { ten: `Tổng đàn ${o.name}`, phai: o.sect, cap: e.congTrinh.tong_dan, quan: structuredCloneTroops(e.quan), bay: found.length, taiNguyen: { luong: Math.floor(e.luong), go: Math.floor(e.go), sat: Math.floor(e.sat) } };
+      const o = this.players.get(s.muc - BASE_ID)!, e = this.eco(o, t), kho = resourcesAt(e, t);
+      tham = { ten: `Tổng đàn ${o.name}`, phai: o.sect, cap: e.cap.tong_dan, quan: structuredCloneTroops(e.quan), bay: found.length, taiNguyen: { luong: Math.floor(kho.luong), go: Math.floor(kho.go), sat: Math.floor(kho.sat) } };
     } else if (s.muc !== null && kindOf(s.muc) === "trai") {
       const c = this.camps.get(s.muc)!;
       tham = { ten: "Trại sơn tặc", phai: null, cap: c.cap, quan: campTroops(c), bay: found.length };

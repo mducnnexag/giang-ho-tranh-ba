@@ -1,6 +1,7 @@
 import type { Fighter, Mods, Tiers, Troops } from "./combat";
 import type { SectId, TroopId } from "./config";
 import type { Economy } from "./economy";
+import type { HeroId } from "./heroes";
 import type { Point } from "./path";
 
 /**
@@ -43,7 +44,7 @@ export interface ArmyPart {
   he: TroopId;
   quan: Tiers;
   /** Chủ tướng và người đồng hành */
-  tuong: [string | null, string | null];
+  tuong: [HeroId | null, HeroId | null];
   mods: Mods;
 }
 
