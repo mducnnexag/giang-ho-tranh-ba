@@ -55,8 +55,14 @@ export class Models {
 
   private constructor(readonly men: Record<Soldier, Man>) {}
 
-  /** Gọi một lần, trước khi dựng Armies. */
-  static async load(): Promise<Models> {
+  private static loading: Promise<Models> | null = null;
+
+  /** Tải quân của mọi phái. Gọi nhiều lần cũng chỉ tải một lần, bản đồ và chiến trường dùng chung. */
+  static load(): Promise<Models> {
+    return (Models.loading ??= Models.read());
+  }
+
+  private static async read(): Promise<Models> {
     const men = await Promise.all(SOLDIERS.map(async (kind) => {
       const { scene } = await parse(kind);
       const part = (name: string) => {
