@@ -70,7 +70,8 @@ export type ErrorCode =
   | "chua_mo"
   | "chua_vao"
   | "qua_nhanh"
-  | "qua_nhieu_tai_khoan";
+  | "qua_nhieu_tai_khoan"
+  | "bi_khoa";
 
 export type ServerMessage = Message;
 

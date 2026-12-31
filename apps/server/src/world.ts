@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import { REALM_ROWS, Realm, type Area } from "@giang-ho/core";
 import { PING, PONG, PROTOCOL_VERSION, applyOrder, meView, parseClientMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
-import { Bucket, savePeriod, today, type DayCount } from "./guard";
+import { createAdmin, isAdminPath, type AdminHost } from "./admin";
+import { Bucket, FREE_WRITES, savePeriod, today, type DayCount } from "./guard";
 import type { Env } from "./index";
 
 /** Những gì nhớ theo từng kết nối. Nằm trong WebSocket nên máy chủ ngủ dậy vẫn còn. */
@@ -18,6 +19,8 @@ interface Meta {
   muoi: string;
   dem?: DayCount;
   ghi?: { ngay: number; dong: number };
+  /** Những người đang bị khóa */
+  khoa?: number[];
 }
 
 const MAX_SOCKETS = 400;
@@ -37,7 +40,7 @@ async function sha256(text: string): Promise<string> {
  * Không ai ra lệnh thì máy chủ ngủ (Hibernation API) mà kết nối vẫn giữ.
  */
 export class World extends DurableObject<Env> {
-  private readonly realm = new Realm();
+  private realm = new Realm();
   private meta: Meta = { muoi: crypto.randomUUID() };
   private metaDirty = false;
   private readonly born = Date.now();
@@ -65,6 +68,7 @@ export class World extends DurableObject<Env> {
   }
 
   override async fetch(request: Request): Promise<Response> {
+    if (isAdminPath(new URL(request.url).pathname)) return this.admin(request, this.env.KHOA_QUAN_TRI);
     if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response("Máy chủ đã đầy", { status: 503 });
     // Chỉ giữ bản băm có muối của IP, đủ để đếm mà không biết IP thật
     const ip = (await sha256(this.meta.muoi + (request.headers.get("CF-Connecting-IP") ?? ""))).slice(0, 16);
@@ -104,6 +108,48 @@ export class World extends DurableObject<Env> {
     this.settle();
   }
 
+  private readonly admin = createAdmin({
+    exportRows: () => {
+      this.save();
+      return [...this.ctx.storage.sql.exec<{ id: number; data: string }>("SELECT id, data FROM kho ORDER BY id")];
+    },
+    importRows: (rows) => {
+      // Đọc thử hết vào một thế giới mới, có dòng hỏng thì dừng ở đây và chưa đụng gì tới dữ liệu cũ
+      const next = new Realm();
+      for (const r of rows) if (r.id !== META_ROW) next.load(r.id, r.data);
+      next.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
+      next.advance(Date.now());
+      const saved = rows.find((r) => r.id === META_ROW), ghi = this.written();
+      // Hạn mức ghi tính theo hôm nay chứ không theo ngày sao lưu
+      const meta: Meta = { ...this.meta, ...(saved && (JSON.parse(saved.data) as Meta)), ghi: { ...ghi, dong: ghi.dong + rows.length * 2 } };
+      this.ctx.storage.transactionSync(() => {
+        this.ctx.storage.sql.exec("DELETE FROM kho");
+        for (const r of rows) this.ctx.storage.sql.exec("INSERT INTO kho (id, data) VALUES (?, ?)", r.id, r.id === META_ROW ? JSON.stringify(meta) : r.data);
+      });
+      this.realm = next;
+      this.meta = meta;
+      clearTimeout(this.saveTimer ?? null);
+      clearTimeout(this.beatTimer ?? null);
+      this.saveTimer = this.beatTimer = undefined;
+      // Mọi người đang cầm dữ liệu cũ. Đóng kết nối thì client tự nối lại và nhận bản mới
+      for (const ws of this.ctx.getWebSockets()) ws.close(1012, "nap lai");
+      this.settle();
+    },
+    stats: () => ({
+      online: this.online(), daGhi: this.written().dong, hanMuc: FREE_WRITES, thucTu: this.born,
+      nguoi: [...this.realm.players.values()].map((p) => ({ id: p.id, ten: p.name, khoa: !!this.meta.khoa?.includes(p.id) })),
+    }),
+    ban: (id, khoa) => {
+      if (!this.realm.players.has(id)) return false;
+      this.meta.khoa = [...(this.meta.khoa ?? []).filter((k) => k !== id), ...(khoa ? [id] : [])];
+      this.metaDirty = true;
+      this.save();
+      if (khoa) for (const ws of this.ctx.getWebSockets()) if ((ws.deserializeAttachment() as Session | null)?.id === id) ws.close(1008, "bi khoa");
+      return true;
+    },
+    announce: (text) => { for (const ws of this.ctx.getWebSockets()) this.send(ws, { t: "bao", noiDung: text }); },
+  } satisfies AdminHost);
+
   private async hello(ws: WebSocket, s: Session, m: ClientMessage & { t: "hello" }): Promise<void> {
     if (m.phienBan !== PROTOCOL_VERSION) return this.fail(ws, m.n, "sai_phien_ban");
     const player = m.ma && this.realm.findByKey(await sha256(m.ma));
@@ -141,6 +187,7 @@ export class World extends DurableObject<Env> {
 
   /** Gắn kết nối với người chơi rồi chào. */
   private enter(ws: WebSocket, s: Session, n: number): void {
+    if (s.id !== undefined && this.meta.khoa?.includes(s.id)) return this.fail(ws, n, "bi_khoa");
     ws.serializeAttachment(s);
     this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: this.online(), thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id) });
     if (s.id !== undefined) this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });

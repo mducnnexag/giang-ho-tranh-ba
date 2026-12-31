@@ -6,7 +6,8 @@ export type NetState =
   | { status: "connecting" }
   | { status: "online"; latency: number | null; online: number }
   | { status: "lost"; retryIn: number }
-  | { status: "outdated" };
+  | { status: "outdated" }
+  | { status: "locked" };
 
 type Unsent<T> = T extends unknown ? Omit<T, "n"> : never;
 /** Một lệnh trong game, chưa đánh số thứ tự */
@@ -39,6 +40,7 @@ const TEXT: Record<ErrorCode, string> = {
   chua_vao: "Bạn chưa vào game. Hãy tải lại trang.",
   qua_nhanh: "Bạn ra lệnh nhanh quá. Đợi một giây rồi thử lại.",
   qua_nhieu_tai_khoan: "Mạng này đã tạo hoặc thử quá nhiều lần hôm nay. Hãy quay lại vào ngày mai.",
+  bi_khoa: "Môn phái này đang bị người quản trị khóa.",
   ten_khong_hop_le: "Tên cần 2 đến 16 ký tự, chỉ gồm chữ, số và dấu cách.",
   trung_ten: "Tên này đã có người dùng. Hãy chọn tên khác.",
   het_cho: "Thế giới đã đủ người. Chưa có chỗ cho môn phái mới.",

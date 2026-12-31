@@ -4,7 +4,7 @@ import {
 } from "@giang-ho/core";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import { duration } from "./Hud";
+import { duration } from "./text";
 import { SectMark } from "./Join";
 import "./guild.css";
 
