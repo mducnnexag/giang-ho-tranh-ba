@@ -1,0 +1,799 @@
+GIANG HỒ TRANH BÁ - BẢN ĐẶC TẢ (SPEC) v1
+Game chiến thuật online trên web: khung chơi của Rise of Kingdoms (ROK), linh hồn võ lâm
+Ngày viết: 31/12/2026. Tên game là tên tạm.
+
+
+MỤC LỤC
+  0. Tóm tắt và các quyết định đã chốt
+  1. Ràng buộc của dự án
+  2. Nghiên cứu: ROK có gì hay, võ lâm có gì hay, chuyển đổi ra sao
+  3. Thiết kế game
+  4. Kiến trúc tổng thể
+  5. Backend
+  6. Client Three.js
+  7. Model nhân vật và bản đồ với OpenCV
+  8. Lộ trình làm từng bước
+  9. Phân việc: bạn và AI
+ 10. Kiểm thử
+ 11. Rủi ro
+ 12. Những điều bạn có thể đổi
+ 13. Nguồn tham khảo
+
+
+================================================================================
+0. TÓM TẮT VÀ CÁC QUYẾT ĐỊNH ĐÃ CHỐT
+================================================================================
+
+Người chơi làm chưởng môn: xây tổng đàn, luyện đệ tử, điều quân tự do theo thời gian
+thực trên một bản đồ chung, chiếm danh sơn và tranh đoạt bí kíp với người chơi khác.
+
+  Hạng mục        Quyết định
+  --------------  ----------------------------------------------------------------
+  Client          Three.js + TypeScript + Vite. Giao diện bằng HTML/CSS (Preact).
+  Backend         Cloudflare Workers + 1 Durable Object có SQLite, viết bằng TypeScript.
+  Online          WebSocket. Máy chủ quyết định mọi kết quả, client chỉ gửi lệnh.
+  Model           OpenCV đo và kiểm tra ảnh vẽ, Blender dựng khối, xuất ra file .glb.
+  Chi phí         0 đồng. Không tên miền riêng, không máy chủ thuê, không mua model.
+  Quy mô v1       1 thế giới, 50 người online cùng lúc, 200 tài khoản, có bot lấp chỗ.
+  Mùa giải        4 tuần.
+  Bản đầu tiên    3 phái: Thiếu Lâm, Đường Môn, Côn Lôn.
+
+Thay đổi so với ý tưởng ban đầu:
+  - Mùa 8 tuần rút còn 4 tuần, vì server nhỏ ít người thì 8 tuần sẽ loãng.
+  - Thêm bot, để bản đồ không trống khi chỉ có vài người chơi.
+  - Kim Cang của Thiếu Lâm giảm còn 12%. Mô phỏng cho thấy mức cao hơn làm Thiếu Lâm
+    thắng luôn cả phái khắc mình.
+
+
+================================================================================
+1. RÀNG BUỘC CỦA DỰ ÁN
+================================================================================
+
+  R1. Client dùng Three.js.
+  R2. Chơi online được, nhiều người chung một thế giới.
+  R3. Chỉ có bạn và AI làm. Mỗi bước phải đủ nhỏ để làm xong và chơi thử được ngay.
+  R4. Không mua gì: phần mềm, model, âm thanh, máy chủ, tên miền.
+  R5. Model nhân vật có OpenCV hỗ trợ.
+  R6. Làm từ từ: hết mỗi giai đoạn đều có một bản chạy được.
+
+Vì R4, chỉ dùng thư viện mã nguồn mở và tài nguyên CC0 hoặc tự tạo. Mỗi tài nguyên lấy
+từ ngoài phải ghi nguồn và giấy phép vào file CREDITS.txt.
+
+
+================================================================================
+2. NGHIÊN CỨU
+================================================================================
+
+Cách làm: tìm trên web và đọc phần trích trong kết quả tìm kiếm, không chơi thử từng game.
+Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết chung về game, chưa tìm
+được nguồn xác nhận.
+
+2.1 ROK: ĐIỀU GÌ LÀM NGƯỜI CHƠI Ở LẠI
+
+  1. Điều quân tự do theo thời gian thực. Có thể đổi hướng hoặc chặn quân giữa đường.
+     Đây là bước tiến lớn nhất của ROK so với các game cùng loại đời trước, vốn tính
+     trận đánh ngay lập tức. [1][2]
+  2. Ít bị "xóa sổ". Thiết kế dễ sống sót hơn nên giữ được nhiều người chơi lâu hơn. [2]
+     Thương binh được chữa thay vì chết hẳn. (HB)
+  3. Liên minh. Chính trị giữa các liên minh và sự kiện đều đặn là điểm được khen, và
+     game luôn đẩy bạn vào liên minh. [1][3]
+  4. Tướng có chiều sâu. Mỗi tướng có 1 kỹ năng chủ động, 4 bị động và cây thiên phú;
+     nộ đầy thì tung chiêu. [4] Ghép tướng chính với tướng phụ. (HB)
+  5. Nhiệm vụ cho cả mục tiêu ngắn hạn lẫn dài hạn. [5]
+  6. Thánh địa và cửa ải. Chiếm được thì cả liên minh hưởng lợi, cửa ải mở đường sang
+     vùng mới. [6][7]
+  7. Lost Kingdom (KvK) và Ark of Osiris: đánh lớn theo giai đoạn, tính điểm. [7][8]
+  8. Khám phá dần bản đồ, lộ ra tài nguyên và trại man rợ. [1]
+  9. Một bản đồ liền mạch, zoom từ trong thành ra toàn thế giới. (HB)
+
+2.2 ROK: ĐIỀU GÌ LÀM NGƯỜI CHƠI BỎ, VÀ TA TRÁNH RA SAO
+
+  Phàn nàn                                       Cách tránh trong game này
+  ---------------------------------------------  --------------------------------------
+  Nạp tiền là thắng: lý do hàng đầu [5][9]       Không có cửa hàng tiền thật, không gacha.
+  Tướng mới dồn dập, không theo kịp [10][11]     Hiệp khách nhận bằng cách chơi, mỗi mùa
+                                                 thêm tối đa 2 người.
+  Chiến tranh dài, bắt online theo giờ cố định,  Đánh lớn chỉ trong khung 20:00-22:00 giờ
+  bất chấp múi giờ [10]                          Việt Nam. Ngoài khung giờ có bảo hộ.
+  Nâng cấp quá lâu [11]                          Tổng đàn tối đa cấp 10, đạt trong khoảng
+                                                 5-6 ngày với 4 lần ghé mỗi ngày.
+  Giật, chậm [9]                                 Đặt giới hạn hiệu năng, đo mỗi giai đoạn.
+
+2.3 GAME VÕ LÂM: ĐIỀU GÌ ĐÁNG HỌC
+
+  Age of Wushu - trộm bí kíp [12][13]
+     Sự kiện theo giờ, mỗi đêm chọn 2 phái làm mục tiêu. Lấy sách từ giá sách, mang về
+     phái mình. Đang mang sách thì chạy chậm; bị hạ thì rơi sách, người hạ được nhặt.
+     => Đây là ý tưởng hợp nhất với bản đồ kiểu ROK. Lấy làm sự kiện "Đạo Kinh Đêm" và
+        làm nền cho cơ chế tranh bí kíp.
+
+  Võ Lâm Truyền Kỳ
+     - Tống Kim: chiến trường hai phe vào giờ cố định, 3 trận mỗi ngày. [14]
+     - Thất Thành Đại Chiến: bang chiếm thành thì thu thuế, tối đa 15%. [15]
+     - Dã Tẩu: chuỗi nhiệm vụ ngắn, có thể cộng dồn khi nghỉ vài ngày. [16][17]
+     - Boss Hoàng Kim: boss thế giới. [16]
+     - Ngũ hành tương khắc giữa các môn phái. [18]
+
+  Hero's Adventure: Road to Passion (Đại Hiệp Lập Chí Truyện)
+     - Mỗi lúc chỉ vận 1 nội công; nội công chia Âm, Dương, Hòa. [19]
+     - Ghép 2 bí kíp cùng loại ra bí kíp bậc cao hơn. [20]
+
+  Quần Hiệp Truyện: Survivors
+     - "Cộng hưởng võ học": ghép ngoại công, nội công, thân pháp cùng phái thì có
+       thưởng. [21]
+
+  Tale of Wuxia
+     - Danh tiếng và đạo đức ảnh hưởng tới sức mạnh. [22]
+
+  Moonlight Blade
+     - Truy nã và ám sát, kẻ bị bắt phải ngồi tù. [23]
+
+  Eastern Era, Vô Danh Giang Hồ
+     - Người chơi làm chưởng môn, thu nhận và đào tạo đệ tử. [24][25] Tức là vai
+       "chưởng môn" đã có người làm và có người chơi. Kết quả tìm kiếm không cho thấy
+       game nào ghép vai này với bản đồ điều quân tự do kiểu ROK, nhưng tôi chưa rà hết
+       thị trường.
+
+2.4 BẢNG CHUYỂN ĐỔI (GĐ = giai đoạn ở mục 8)
+
+  ROK                      Yếu tố võ lâm           Trong game này             GĐ
+  -----------------------  ----------------------  -------------------------  ----
+  Bản đồ liền, zoom xa     Giang hồ                Bản đồ 10 vùng             1
+  Điều quân tự do          Đệ tử hành tẩu          Đạo quân, chặn đường       2
+  Nền văn minh             Môn phái                3 phái, sau thêm dần       3
+  Bộ / kỵ / cung           Quyền / khinh / ám khí  Vòng khắc chế 3 hệ         3
+  Nộ khí, kỹ năng          Nội lực, tuyệt kỹ       Đầy nội lực tự tung chiêu  3
+  Bệnh viện                Y Quán                  Trọng thương được chữa     3
+  Man rợ                   Sơn tặc                 Trại cấp 1-10              3
+  Tòa thị chính            Tổng đàn                Cấp 1-10                   4
+  Nhiệm vụ ngày            Dã Tẩu                  Kỳ Nhân giao việc          4
+  Tướng chính + phụ        Hiệp khách              Song hành 2 người          4
+  (không có)               Trộm sách, bí kíp       Tranh đoạt bí kíp          6
+  Liên minh                Bang hội                Giúp nhau, hội quân        7
+  Thánh địa, cửa ải        Danh sơn, Thất Thành    7 danh sơn, 15 cửa ải      7
+  (không có)               Trộm sách ban đêm       Đạo Kinh Đêm               7
+  Cây thiên phú            Kinh mạch               Cây 3 nhánh                8
+  (không có)               Ghép võ học             Âm/Dương/Hòa, cộng hưởng   8
+  (không có)               Tỉ võ                   Luận võ giữa trận          8
+  KvK                      Chính - Tà              Chính Tà Đại Chiến         9
+  Ark of Osiris            Tống Kim                Chiến trường Nam - Bắc     9
+  (không có)               Truy nã                 Lệnh truy nã               9
+
+2.5 CỐ Ý KHÔNG LÀM
+
+  - Ngũ hành: đã có vòng khắc chế 3 hệ. Thêm vòng thứ hai sẽ khó hiểu. Thay bằng
+    Âm/Dương/Hòa trong phần ghép võ học.
+  - Bắt cóc nhân vật khi người chơi offline: gây ức chế, trái mục tiêu "dễ sống sót".
+  - Điểm thể lực giới hạn lượt chơi: thay bằng thưởng giảm dần sau 20 trại mỗi ngày.
+  - Giao dịch giữa người chơi: dễ sinh gian lận và tài khoản phụ.
+
+
+================================================================================
+3. THIẾT KẾ GAME
+================================================================================
+
+3.1 VÒNG CHƠI CHÍNH
+
+  Một lần ghé 5 phút: thu tài nguyên, xếp việc xây, cử quân dẹp sơn tặc, làm việc của
+  Kỳ Nhân. Một buổi tối 30-60 phút: cùng bang chiếm danh sơn, chặn đường, cướp bí kíp.
+  Một mùa: từ môn phái vô danh tới Võ Lâm Minh Chủ.
+
+3.2 BẢN ĐỒ
+
+  - Kích thước 256 x 256 ô, tọa độ là số thực, quân không bị khóa vào ô.
+  - 10 vùng: 6 vùng ngoài (nơi bắt đầu), 3 vùng trong, 1 vùng trung tâm.
+  - Núi và sông chặn đường. 15 cửa ải nối các vùng:
+      6 nối các vùng ngoài thành vòng, 6 từ ngoài vào trong, 3 từ trong vào trung tâm.
+  - 7 danh sơn: mỗi vùng trong có 2, trung tâm có 1.
+  - Tốc độ cơ bản 0,5 ô/giây. Đi 60 ô mất 2 phút, 128 ô mất 4,3 phút.
+
+3.3 QUÂN
+
+  Hệ           Khắc         Công  Thủ  Máu   Tốc độ
+  -----------  -----------  ----  ---  ----  ------
+  Quyền cước   Khinh công   100   110  105   x1,0
+  Khinh công   Ám khí       108   100  100   x1,2
+  Ám khí       Quyền cước   112   97   98    x1,0
+
+  - Đánh hệ mình khắc: sát thương x1,15. Đánh hệ khắc mình: x0,90.
+  - 3 bậc đệ tử: Ngoại môn, Nội môn, Chân truyền. Mỗi bậc +20% công/thủ/máu.
+  - Mỗi đạo quân chỉ có 1 hệ trong v1, để dễ hiểu và dễ cân bằng.
+  - Số đạo quân cùng lúc: 1 (tổng đàn cấp 1), 2 (cấp 4), 3 (cấp 8).
+
+3.4 BA PHÁI ĐẦU TIÊN
+
+  THIẾU LÂM - chịu đòn. Mạnh về Quyền cước.
+     Kim Cang: càng mất quân càng ít nhận sát thương, tối đa giảm 12% khi mất từ 50%.
+     Tuyệt kỹ: gây sát thương bằng 4,5 giây đánh thường.
+
+  ĐƯỜNG MÔN - đặt bẫy. Mạnh về Ám khí.
+     Cơ Quan: đặt tối đa 3 bẫy, mỗi bẫy tồn tại 8 giờ, bán kính 1,5 ô. Kẻ địch đi qua
+     mất 4% quân và chậm 30% trong 20 giây. Bẫy tàng hình cho tới khi bị do thám.
+     Tuyệt kỹ: bằng 6 giây đánh thường.
+
+  CÔN LÔN - cơ động. Mạnh về Khinh công.
+     Đạp Tuyết: đi thẳng qua núi, không cần cửa ải. Đổi lại sức chứa quân giảm 8%.
+     Tuyệt kỹ: bằng 5,5 giây đánh thường.
+
+  Phái thêm sau, mỗi mùa 1-2 phái: Võ Đang (phản đòn), Nga Mi (chữa thương), Cái Bang
+  (đánh hội đồng), Ngũ Độc (độc lây), Hoa Sơn (kiếm tông / khí tông), Minh Giáo (liều).
+
+3.5 CÔNG THỨC TRẬN ĐÁNH
+
+  Máy chủ tính mỗi giây một nhịp. Trong mỗi nhịp, quân bên B mất:
+
+     mất = 0,20 x (quân A)^0,75 x (công A / thủ B) x (100 / máu B)
+           x khắc_chế x (1 - giảm_sát_thương B) x (1 + thưởng A)
+
+  Nội lực: mỗi nhịp +30. Đủ 1000 thì tuyệt kỹ tự tung, khoảng 34 giây một lần.
+  Công thức dùng phép tính cố định và số ngẫu nhiên có hạt giống, nên cùng dữ liệu đầu vào
+  luôn cho cùng kết quả. Điều này cần cho việc tính bù ở mục 5.2.
+
+  Kết quả mô phỏng công thức trên (đã chạy):
+
+     Tình huống                                     Thời gian   Bên thắng còn lại
+     ---------------------------------------------  ----------  -----------------
+     Ngang sức, 1.000 quân                          75 giây     gần như hòa
+     Ngang sức, 5.000 quân                          113 giây    gần như hòa
+     Ngang sức, 20.000 quân                         161 giây    gần như hòa
+     5.000 gặp 4.000                                47 giây     51%
+     5.000 gặp 2.500                                27 giây     81%
+     Thiếu Lâm 5.000 gặp Côn Lôn 4.600              39 giây     Thiếu Lâm 57%
+     Côn Lôn 4.600 gặp Đường Môn 5.000              51 giây     Côn Lôn 26%
+     Côn Lôn dính 1 bẫy rồi gặp Đường Môn           63 giây     Côn Lôn 14%
+     Đường Môn 5.000 gặp Thiếu Lâm 5.000            64 giây     Đường Môn 25%
+
+  Vòng khắc chế chạy đúng: mỗi phái thắng một phái và thua một phái. Thiếu Lâm thắng Côn
+  Lôn hơi đậm; Côn Lôn bù lại bằng khả năng né trận qua núi. Theo dõi khi chơi thật.
+
+3.6 THƯƠNG VONG
+
+  Nơi đánh                     Nhẹ (về ngay)   Trọng thương (chữa)   Chết
+  ---------------------------  --------------  --------------------  ------
+  Dẹp sơn tặc                  80%             20%                   0%
+  Đánh giữa đường              55%             40%                   5%
+  Công thủ danh sơn, tổng đàn  45%             45%                   10%
+
+  - Y Quán đầy thì phần dư thành nhẹ, không chết. Không ai mất trắng sau một đêm.
+  - Tổng đàn bị phá: mất tối đa 25% tài nguyên ngoài kho, dời ngẫu nhiên trong cùng vùng,
+    được bảo hộ 8 giờ. Công trình không bao giờ tụt cấp.
+
+3.7 TỔNG ĐÀN VÀ PHÁT TRIỂN
+
+  Tài nguyên: Lương, Gỗ, Sắt. Có thêm Danh Vọng, chỉ nhận qua hoạt động.
+
+  Công trình (cấp 1-10)   Tác dụng
+  ----------------------  --------------------------------------------------
+  Tổng Đàn                Trần cấp cho công trình khác, số đạo quân
+  Nông Trang              Lương
+  Lâm Trường              Gỗ
+  Mỏ Sắt                  Sắt
+  Luyện Võ Trường         Luyện đệ tử, mở bậc
+  Y Quán                  Chỗ chữa trọng thương
+  Tàng Kinh Các           Nghiên cứu, giữ bí kíp, học võ học
+  Tửu Quán                Chiêu mộ hiệp khách
+
+  Lên cấp L (L từ 2 tới 10), với hệ số h: Tổng Đàn 1,6; ba nhà sản xuất 0,7; còn lại 1,0
+     Lương = Gỗ = 120 x h x 1,78^(L-2)      Sắt = 60% số đó
+     Thời gian  = 1,2 phút x h x 2,4^(L-2)
+     Sản lượng mỗi giờ của nhà cấp L = 180 x 1,42^(L-1)
+     Kho chứa tối đa = 14 giờ sản lượng + 3.000.  Khởi đầu: 800 Lương, 800 Gỗ, 500 Sắt
+
+  - Hai thợ xây, thêm 2 việc xếp hàng chờ để không phải canh giờ.
+  - Tổng Đàn lên cấp cần Luyện Võ Trường, Tàng Kinh Các và Nông Trang bằng cấp hiện tại.
+
+  Mô phỏng chỉ tính xây nhà, chưa trừ tiền luyện quân và nghiên cứu:
+
+     Người chơi                         Tổng Đàn 5    Tổng Đàn 7    Tổng Đàn 10
+     ---------------------------------  ------------  ------------  ------------
+     4 lần/ngày, khoảng 1 giờ 45 phút   0,8 ngày      1,9 ngày      6,2 ngày
+     6 giờ/ngày                         0,7 ngày      1,8 ngày      6,1 ngày
+     4 lần/ngày, có thêm thu từ sơn tặc 0,5 ngày      1,5 ngày      5,5 ngày
+
+  Người chơi ít gần như không bị bỏ lại, đúng mục tiêu. Cấp 10 của Tổng Đàn mất khoảng
+  35 giờ, dài nhất trong game. Phải mô phỏng lại khi thêm chi phí luyện quân ở GĐ 4.
+
+3.8 HIỆP KHÁCH
+
+  - Mỗi đạo quân có 1 chủ tướng và 1 người đồng hành.
+  - Chủ tướng cho 100% kỹ năng, người đồng hành cho kỹ năng chủ động và 50% bị động.
+  - v1: mỗi hiệp khách có 1 tuyệt kỹ và 2 bị động. Cấp 1-30, lên cấp bằng dẹp sơn tặc.
+  - Chiêu mộ bằng Danh Vọng, chọn đích danh. Không quay ngẫu nhiên.
+  - 8 người đầu tiên (tên tạm, tự đặt, tra trùng lại trước khi công bố):
+      Thiếu Lâm: Thạch Tâm, Mộc An          Đường Môn: Đường Lạc Vũ, Đường Tiểu Mạch
+      Côn Lôn: Bạch Lộ, Hàn Phong           Tự do: Lữ khách A Tửu, Nữ y Tô Diệp
+
+3.9 KỲ NHÂN GIAO VIỆC (theo tinh thần Dã Tẩu)
+
+  Mỗi ngày 10 việc ngắn, cộng dồn tối đa 30 nên nghỉ 2 ngày không mất gì. Ví dụ: dẹp
+  1 trại sơn tặc cấp 3, luyện 100 đệ tử, do thám 1 danh sơn. Cứ 10 việc nhận thưởng lớn.
+  Đây cũng là hướng dẫn cho người mới.
+
+3.10 TRANH ĐOẠT BÍ KÍP (điểm khác biệt chính)
+
+  1. Bí kíp xuất hiện ở vùng trung tâm vào giờ báo trước, trong khung 20:00-22:00.
+  2. Đạo quân nào tới đầu tiên và đứng yên 60 giây thì nhặt được.
+  3. Đang mang: cả bản đồ thấy vị trí, chậm 20%, công +10%, không bật được bảo hộ,
+     Côn Lôn không vượt núi được.
+  4. Thua trận thì rơi sách, bên thắng nhặt.
+  5. Mang về Tàng Kinh Các thì bang được 1 điểm mỗi phút giữ. Mỗi người giữ tối đa 2 giờ
+     tính điểm (một buổi tối), sau đó sách tự về trung tâm. Tổng đàn đang giữ sách có thể bị công.
+     Từ 22:00 tới 20:00 hôm sau sách được bảo hộ và không tính điểm.
+  6. Bang đầu tiên đạt 480 điểm (8 giờ giữ trong khung giờ, tức ít nhất 4 tối) học được
+     võ công trong sách tới hết mùa.
+  Trước khi có bang hội (GĐ 6), điểm tính cho cá nhân và ngưỡng là 60 để dễ chơi thử.
+
+3.11 BANG HỘI (GĐ 7)
+
+  - Tối đa 25 người. Chức: bang chủ, 3 phó bang chủ, đường chủ, bang chúng.
+  - Giúp nhau: mỗi lượt giúp giảm 1% thời gian xây, tối thiểu 1 phút, tối đa 10 lượt.
+  - Hội quân: tối đa 5 đạo quân gộp đánh một mục tiêu.
+  - 7 danh sơn: bang giữ được thì nhận thưởng cho cả bang và thu 5-15% từ quân khai thác
+    trong vùng. Phần thu do hệ thống tạo thêm, người bị thu không mất tài nguyên.
+  - Đạo Kinh Đêm, 21:00 ba tối mỗi tuần: chọn 2 bang làm mục tiêu. Người ngoài đột nhập
+    lấy "tàn quyển" mang về; bị hạ thì rơi. Người của bang mục tiêu chỉ được phòng thủ.
+    Quân trong sự kiện chỉ bị thương nhẹ.
+  - Bot lập 3 bang nhỏ, nên một nhóm 3-5 người bạn vẫn có đối thủ.
+
+3.12 VÕ HỌC, KINH MẠCH, LUẬN VÕ (GĐ 8)
+
+  Võ học: mỗi hiệp khách có 4 ô: 1 nội công, 2 chiêu thức, 1 khinh công.
+     - Mỗi món mang tính Âm, Dương hoặc Hòa, và thuộc một phái.
+     - 3 món cùng phái: cộng hưởng, +10% sát thương tuyệt kỹ.
+     - Nội công Hòa: ghép được với mọi thứ, không có thưởng thuộc tính.
+     - Nội công Âm (hoặc Dương) với 2 chiêu cùng tính: +8% công.
+     - Nội công trái tính với cả 2 chiêu: tẩu hỏa nhập ma, mỗi lần tung tuyệt kỹ có 15%
+       tự mất 3% quân. Giao diện báo trước, không bẫy người chơi.
+  Kinh mạch: 3 nhánh Công, Thủ, Hành. 20 điểm, tẩy điểm miễn phí mỗi tuần một lần.
+  Luận võ: khi hai quân gặp nhau, bên yếu hơn được thách đấu. Hai bên chọn 3 thế trong
+     Cương / Nhu / Xảo trong 15 giây. Thắng thì +5% công cho trận đó.
+     Offline hoặc hết giờ thì hệ thống chọn thay.
+
+3.13 MÙA GIẢI (GĐ 9)
+
+  Tuần 1  Lập phái        Phát triển, dẹp sơn tặc. Chưa cho đánh tổng đàn người khác.
+  Tuần 2  Đoạt bảo        Mở cửa ải vùng trong, bí kíp xuất hiện, tranh danh sơn.
+  Tuần 3  Chính Tà        Mỗi bang chọn Chính hoặc Tà. Hai phe tranh cửa ải trung tâm.
+  Tuần 4  Luận kiếm       Trận cuối ở danh sơn trung tâm, chọn Võ Lâm Minh Chủ.
+
+  - Chính/Tà: cứu viện, dẹp trại nghiêng về Chính; cướp tài nguyên nghiêng về Tà. Mỗi bên
+    mở 3 kỹ năng riêng, sức mạnh tương đương.
+  - Lệnh truy nã: ai cướp nhiều trong 24 giờ thì bị treo thưởng, thưởng do hệ thống trả.
+  - Chiến trường Nam - Bắc: 20 phút, hai phe, dùng quân mượn nên không mất gì. Bot lấp chỗ.
+  - Hết mùa: reset công trình và quân. Giữ lại hiệp khách (về cấp 1), danh hiệu, trang phục.
+  - Minh Chủ chọn 1 luật cho mùa sau trong danh sách có sẵn.
+  - Người vào trễ được nhân tốc độ xây tới x3 cho tới khi bằng mức trung vị server.
+
+
+================================================================================
+4. KIẾN TRÚC TỔNG THỂ
+================================================================================
+
+    Trình duyệt                              Cloudflare (gói miễn phí)
+  +-----------------------+               +--------------------------------------+
+  | Three.js: bản đồ, quân|    HTTPS      | Static Assets: HTML, JS, .glb, ảnh    |
+  | Preact: giao diện     | <-----------> |                                      |
+  | net: WebSocket        |  WebSocket    | Worker: kiểm tra cửa vào, chuyển tiếp |
+  +-----------------------+ <-----------> |    |                                 |
+             |                            |    v                                 |
+             |                            | Durable Object "World" (chỉ 1 cái)   |
+             |                            |   - mô phỏng thế giới                |
+             +---- dùng chung ----------> |   - SQLite                           |
+                   gói "core"             +--------------------------------------+
+
+    Máy làm việc (không gửi tới người chơi)
+  +----------------------------------------------------------------------+
+  | OpenCV + Blender (Python): ảnh vẽ -> .glb ; ảnh bản đồ -> dữ liệu     |
+  +----------------------------------------------------------------------+
+
+4.1 CẤU TRÚC THƯ MỤC
+
+  giang-ho/
+    packages/core/      Luật chơi thuần TypeScript, không gọi mạng, không đọc đồng hồ
+      combat.ts  march.ts  economy.ts  sects.ts  scroll.ts  rng.ts  config.ts
+    packages/protocol/  Kiểu dữ liệu và bộ kiểm tra lệnh (zod)
+    apps/client/        Three.js + Preact + Vite
+    apps/server/        Worker + Durable Object
+    tools/art/          Python: OpenCV + Blender
+      concept/          Ảnh vẽ đầu vào
+      out/              .glb và ảnh chân dung đầu ra
+    tools/sim/          Script mô phỏng cân bằng, chạy bằng Node
+    CREDITS.txt         Nguồn và giấy phép từng tài nguyên
+
+  Mọi con số ở mục 3 nằm trong một file config.ts, để chỉnh mà không sửa luật.
+
+4.2 CÔNG CỤ (phiên bản có trên npm/PyPI ngày 31/12/2026)
+
+  three 0.188 (MIT)            vite 8.4 (MIT)              typescript 7.1 (Apache-2.0)
+  wrangler 4.177 (MIT/Apache)  zod 4.6 (MIT)               vitest 5.1 (MIT)
+  playwright 1.66 (Apache-2.0) @gltf-transform/cli 4.5 (MIT)
+  opencv-python-headless 5.1   bpy 5.3 (Blender, cần Python 3.13)
+  Ghim đúng phiên bản trong package-lock và requirements.txt. Three.js hay đổi API giữa
+  các bản, chỉ nâng khi có lý do.
+
+
+================================================================================
+5. BACKEND
+================================================================================
+
+5.1 VÌ SAO CHỌN CLOUDFLARE DURABLE OBJECTS
+
+  Lựa chọn miễn phí       Vướng ở đâu
+  ----------------------  -----------------------------------------------------------
+  Render                  Ngủ sau 15 phút, thức dậy mất khoảng 1 phút, mất dữ liệu trên
+                          đĩa, database miễn phí hết hạn sau 30 ngày. [26]
+  Oracle Cloud            Tháng 8/2026 giảm còn một nửa (2 OCPU, 12 GB), nhiều nơi báo
+                          hết máy, và phải tự quản trị máy chủ. [27]
+  Máy ở nhà               Phải bật 24/7, địa chỉ ổn định thường cần tên miền riêng.
+  Cloudflare (CHỌN)       Không phải quản trị, có sẵn địa chỉ *.workers.dev, có HTTPS,
+                          WebSocket và SQLite, dùng TypeScript chung với client.
+
+  Hạn mức miễn phí của Cloudflare, đọc từ tài liệu chính thức [28][29][30]:
+
+     Hạn mức mỗi ngày                 Cho phép     Ước tính dùng   Tỷ lệ
+     -------------------------------  -----------  --------------  -----
+     Thời gian chạy (GB-giây)         13.000       11.059          85%
+     Dòng ghi SQLite                  100.000      41.000          41%
+     Lượt yêu cầu                     100.000      8.500           9%
+     Dòng đọc SQLite                  5.000.000    276.000         6%
+
+  Giả định: chạy suốt 24 giờ, 50 người online trong 4 giờ cao điểm, mỗi người 1 lệnh mỗi
+  10 giây, mỗi lần ghi 20 dòng lúc cao điểm và 4 dòng lúc vắng.
+  20 tin WebSocket gửi lên tính 1 yêu cầu; tin gửi xuống không tính.
+
+  HỆ QUẢ BẮT BUỘC:
+   - Chỉ 1 Durable Object cho cả thế giới, tài khoản và chat. Thêm một cái chạy 24/7 nữa
+     là vượt hạn mức.
+   - Worker ở cửa vào chỉ có 10 mili giây CPU mỗi yêu cầu, nên chỉ chuyển tiếp. Mọi tính toán
+     nằm trong Durable Object (30 giây CPU, đếm lại sau mỗi yêu cầu hoặc tin nhắn).
+   - Vượt hạn mức dòng đọc/ghi thì Durable Object không khởi động được tới 00:00 UTC
+     (7 giờ sáng Việt Nam). Vì vậy phải có bộ đếm và chế độ tiết kiệm (mục 5.3).
+
+5.2 THẾ GIỚI CHẠY THẾ NÀO
+
+  Nguyên tắc: lưu "cái gì xảy ra lúc nào", không cập nhật mọi thứ liên tục.
+   - Hành quân lưu đường đi, giờ xuất phát, tốc độ. Vị trí tính ra khi cần, client tự vẽ.
+   - Tài nguyên lưu số lượng tại một mốc và tốc độ sản xuất.
+   - Xây dựng, luyện quân, bẫy lưu giờ kết thúc.
+
+  Hai chế độ:
+   YÊN    Không có trận nào. Đặt báo thức (alarm) cho sự kiện gần nhất rồi ngủ. Người chơi
+          vẫn giữ kết nối, máy chủ gần như không tốn gì.
+   CHIẾN  Có trận hoặc có quân đang đuổi nhau. Chạy 1 nhịp mỗi giây.
+
+  Điểm dễ sai: Durable Object chỉ chạy bằng setTimeout, không có yêu cầu mới, sẽ bị đẩy
+  khỏi bộ nhớ sau 70-140 giây. [31] Vì vậy chế độ CHIẾN phải đặt thêm alarm mỗi 30 giây.
+
+  Tính bù: khi thức dậy, đọc bản lưu cuối rồi chạy nhanh các nhịp còn thiếu. Kết quả phải
+  giống hệt như chưa từng ngủ, và có kiểm thử riêng cho việc này.
+
+  Tìm đường: A* trên lưới 128 x 128, vùng nối với nhau qua cửa ải. Côn Lôn đi thẳng.
+
+5.3 LƯU TRỮ
+
+  Cả thế giới gói trong khoảng 32 dòng SQLite dạng JSON:
+     16 dòng người chơi (chia nhóm theo id), 4 hành quân, 8 thư báo cáo trận,
+     và 4 dòng cho thế giới, bang, chat, bộ đếm.
+  Gói như vậy vì hạn mức tính theo số dòng, không tính theo dung lượng.
+
+   - Ghi các nhóm có thay đổi mỗi 15 giây, trong cùng một giao dịch. Sự cố thì mất tối đa
+     15 giây và dữ liệu không bao giờ lệch nhau.
+   - Ghi ngay khi: tạo tài khoản, bí kíp đổi chủ, danh sơn đổi chủ.
+   - Khóa chính kiểu INTEGER, không tạo chỉ mục phụ, vì chỉ mục cũng tính là dòng ghi.
+   - Bộ đếm: dùng quá 70% hạn mức ghi thì chuyển sang 30 giây/lần, quá 90% thì 60 giây/lần.
+   - Sao lưu: trang quản trị tải toàn bộ dữ liệu về một file JSON.
+
+5.4 GIAO THỨC (JSON qua WebSocket)
+
+  Client gửi lên. Mỗi lệnh có số thứ tự để gửi lại không bị thực hiện hai lần:
+     hello {ma, phien, phienBan}           lapPhai {ten, phai, maMoi, ma}
+     xem {o}                               hanhQuan {doi, dich}        rutQuan {doi}
+     (quân đang ở ngoài thì hanhQuan là đổi hướng; đánh, chiếm thêm trường "loai" ở GĐ 3)
+     xay {congTrinh}                       luyen {he, bac, soLuong}    chua {soLuong}
+     datBay {x, y}                         doTham {dich}               chat {kenh, noiDung}
+     nhanViec / traViec {id}               (bang hội, võ học: thêm ở GĐ 7-8)
+
+  Máy chủ gửi xuống:
+     chao {gioMayChu, toi, online}         khuVuc {nha, quan}          thayDoi {nha, quan, xoa}
+     xong {n}
+     toi {phanThayDoi}                     tranDanh {nhip, quanA, quanB, noiLuc}
+     baoCao {id}                           bao {loai, noiDung}         loi {ma, lenh}
+
+   - Client chỉ nhận dữ liệu trong khu vực đang nhìn, chia ô 32 x 32, tối đa 1 lần/giây.
+     Một đạo quân thuộc khu vực khi ĐƯỜNG ĐI cắt qua khu vực đó, nên máy chủ không phải canh
+     từng giây. Zoom xa thì nhận cả bản đồ; danh sách rút gọn làm khi có dữ liệu trận (GĐ 3).
+   - Tin giữ kết nối dùng setWebSocketAutoResponse, không đánh thức và không tính phí.
+   - Mất mạng: tự nối lại sau 1, 2, 4, 8 giây, rồi nhận lại toàn bộ khu vực.
+
+5.5 TÀI KHOẢN VÀ CHỐNG GIAN LẬN
+
+  - Vào chơi: đặt tên, chọn phái, nhận một MÃ KHÔI PHỤC ngẫu nhiên 130 bit (26 ký tự). Không hỏi
+    email, không mật khẩu. Mã tạo trên máy người chơi, máy chủ chỉ lưu bản băm SHA-256, nên rớt
+    mạng lúc lập phái rồi gửi lại cũng không tạo hai tài khoản.
+    Mất mã là mất tài khoản, nên giao diện bắt lưu hoặc chép mã trước khi chơi.
+  - Có MÃ MỜI cho cả server, để người lạ không dùng hết hạn mức miễn phí.
+  - Máy chủ tự tính mọi thứ. Client gửi kết quả hay thời gian thì bỏ qua.
+  - Không gửi cho client điều nó không được biết: bẫy của địch, số quân chính xác của địch
+    chưa do thám (chỉ gửi khoảng, ví dụ 1.000-5.000).
+  - Giới hạn 5 lệnh/giây mỗi người, tối đa 5 tài khoản mới mỗi IP mỗi ngày.
+  - Tên và chat luôn hiển thị dạng văn bản thuần, không chèn HTML.
+
+
+================================================================================
+6. CLIENT THREE.JS
+================================================================================
+
+6.1 CẢNH 3D
+
+  - WebGLRenderer, camera phối cảnh nghiêng khoảng 50 độ, điều khiển bằng MapControls.
+  - Ba mức zoom:
+      Gần   thấy từng đệ tử, cờ hiệu, công trình tổng đàn
+      Vừa   mỗi đạo quân còn 3 người và một lá cờ
+      Xa    chỉ còn biểu tượng, đường hành quân và màu lãnh thổ
+  - Địa hình chia 64 mảnh, chỉ vẽ mảnh trong tầm nhìn.
+  - Cây, đá, lính, nhà dùng InstancedMesh.
+  - Vị trí quân tính từ giờ máy chủ, nên mọi người thấy như nhau dù mạng chậm.
+
+6.2 PHONG CÁCH HÌNH ẢNH
+
+  Low-poly đầu to thân nhỏ (chibi), màu phẳng, viền nhẹ, sương mù kiểu tranh thủy mặc ở rìa
+  bản đồ. Lý do: hợp với cách dựng khối từ ảnh, nhẹ cho điện thoại, che được chi tiết thô.
+  Chữ: Be Vietnam Pro (giấy phép OFL), có đủ dấu tiếng Việt, lưu kèm trong game.
+  Âm thanh: tạo bằng WebAudio hoặc lấy nguồn CC0.
+
+6.3 GIỚI HẠN HIỆU NĂNG
+
+  Khung hình       60/giây trên máy tính thường, 30/giây trên điện thoại tầm trung
+  Lệnh vẽ          tối đa 150 mỗi khung
+  Tam giác         tối đa 300.000 mỗi khung
+  Tải lần đầu      tối đa 8 MB
+  Một đệ tử        300 tam giác ở gần, 80 ở mức vừa; tối đa 40 đạo quân vẽ ở mức gần
+  Một hiệp khách   tối đa 3.000 tam giác
+  Một công trình   tối đa 1.500 tam giác
+
+6.4 GIAO DIỆN
+
+  Màn hình chính: thanh tài nguyên trên cùng, danh sách đạo quân bên phải, nút Tổng đàn /
+  Hiệp khách / Bang / Việc ở dưới, chat thu gọn góc trái.
+  Điện thoại dùng màn hình ngang. Nút tối thiểu 44 px. Chạm một lần để chọn, chạm lần hai để
+  ra lệnh, tránh gửi quân nhầm.
+  Màu phe luôn đi kèm ký hiệu, để người mù màu phân biệt được.
+
+
+================================================================================
+7. MODEL NHÂN VẬT VÀ BẢN ĐỒ VỚI OPENCV
+================================================================================
+
+7.1 OPENCV LÀM ĐƯỢC GÌ VÀ KHÔNG LÀM ĐƯỢC GÌ
+
+  Làm được:   tách nền, tìm đường viền, đo tỷ lệ cơ thể, rút bảng màu, so model với ảnh gốc,
+              cắt và viền ảnh chân dung, biến ảnh bản đồ thành dữ liệu.
+  Không làm:  tự sinh ra model 3D, tự gắn xương, tự tạo chuyển động.
+  Vì vậy ghép với Blender (miễn phí, điều khiển bằng Python) để dựng khối và gắn xương.
+  OpenCV chỉ chạy lúc làm game. Người chơi không phải tải nó.
+
+7.2 QUY TRÌNH TỪ ẢNH TỚI NHÂN VẬT
+
+  B1. ẢNH VẼ      2 ảnh: chính diện và nghiêng 90 độ.
+                  Nguồn: bạn vẽ tay, AI viết code vẽ hình, hoặc mô hình tạo ảnh miễn phí có
+                  giấy phép cho phép dùng (ghi vào CREDITS.txt).
+                  Yêu cầu: nền trơn một màu, hai tay dang xéo và tách khỏi thân, hai ảnh
+                  cùng chiều cao, cao ít nhất 1024 px, không cầm vũ khí.
+
+  B2. OPENCV ĐO   - Đổi sang màu LAB, so với màu nền để tách nhân vật (nền khó: GrabCut)
+                  - findContours lấy đường viền lớn nhất
+                  - Quét từng hàng ngang: bề rộng thân, tay, chân; ảnh nghiêng cho độ dày
+                  - K-means rút 6-8 màu chính
+                  Kết quả: ho-so.json (số đo) và bảng màu
+
+  B3. BLENDER     - Dựng khối tròn theo số đo, chia riêng đầu thân, tay, chân
+                  - Tô màu theo đỉnh, không cần ảnh texture
+                  - Ghép phụ kiện từ kho dùng chung: gậy, kiếm, nón, áo choàng, cờ
+                  - Hiệp khách: gắn 15 xương, 4 động tác (đứng, chạy, đánh, tuyệt kỹ)
+                  - Đệ tử: không xương, tay chân cử động bằng shader để vẽ được số lượng lớn
+
+  B4. NÉN         gltf-transform giảm dung lượng .glb
+
+  B5. OPENCV CHẤM - Chiếu model lên mặt phẳng, so bóng với ảnh gốc
+                  - Đạt khi độ trùng (IoU) từ 0,90 chính diện và 0,85 nghiêng
+                  - Không đạt thì báo lỗi kèm ảnh tô đỏ chỗ lệch
+
+  B6. ẢNH 2D      Blender chụp chân dung, OpenCV cắt, thêm viền mực, gom thành một tấm ảnh.
+
+7.3 ĐÃ THỬ
+
+  Đã chạy thử B1, B2, B3 (phần khối và màu) và B5 với một nhân vật mẫu áo cam:
+     Độ trùng chính diện 0,972, nghiêng 0,944. 1.460 tam giác. File .glb 101 KB chưa nén.
+     Toàn bộ mất khoảng 2 giây.
+  Chưa thử: ảnh vẽ thật nhiều chi tiết, tà áo và tóc dài, gắn xương, động tác, B4, B6.
+  Ảnh mẫu là hình khối đơn giản nên điểm cao; ảnh thật sẽ thấp hơn.
+  Lỗi đã thấy: màu da cổ lem xuống vai. Sửa bằng cách thêm vòng cắt ở chỗ đổi màu.
+
+  Phương án dự phòng nếu ảnh thật không đạt: dùng một thân mẫu chung, OpenCV chỉ lấy tỷ lệ và
+  bảng màu, khác biệt giữa nhân vật nằm ở phụ kiện. Vẫn đủ nhận ra từng phái.
+
+7.4 BẢN ĐỒ TỪ ẢNH TÔ MÀU
+
+  Bạn hoặc AI tô một ảnh 1024 x 1024: xanh lá là đất, xám là núi, xanh dương là sông, đỏ là cửa
+  ải, vàng là danh sơn. OpenCV chuyển thành:
+     - Độ cao: núi cao dần vào giữa (distanceTransform), làm mịn bằng blur
+     - Lưới đi được / không đi được 128 x 128
+     - Đánh số vùng (connectedComponents)
+     - Tự kiểm tra: đủ 10 vùng, 15 cửa ải, vùng nào cũng có đường tới trung tâm
+  Muốn sửa bản đồ chỉ cần tô lại ảnh.
+
+
+================================================================================
+8. LỘ TRÌNH LÀM TỪNG BƯỚC
+================================================================================
+
+Quy tắc: làm lần lượt, xong tiêu chí của giai đoạn này mới sang giai đoạn sau. Sau mỗi giai
+đoạn bạn chơi thử và góp ý. Cỡ việc: N = nhỏ, V = vừa, L = lớn.
+
+GĐ 0 - KHUNG DỰ ÁN (N)   [CODE XONG]
+  Làm:   Cấu trúc thư mục, kiểm thử tự động, tự triển khai qua GitHub Actions.
+  Xong khi: mở địa chỉ *.workers.dev thấy một trang Three.js, và WebSocket trả lời.
+
+GĐ 1 - BẢN ĐỒ (V)   [CODE XONG]
+  Làm:   Ảnh tô màu -> OpenCV -> địa hình. Kéo, zoom 3 mức, cây và núi.
+  Xong khi: kéo bản đồ mượt trên điện thoại của bạn, đạt giới hạn ở mục 6.3.
+
+GĐ 2 - ONLINE SỚM (L)   [CODE XONG]
+  Làm:   Tài khoản, mã mời, tổng đàn đặt trên bản đồ, điều một đạo quân, đổi hướng giữa đường.
+         Quân là khối đơn giản.
+  Xong khi: hai trình duyệt thấy quân của nhau đi cùng một chỗ; tắt mở lại không mất gì; máy chủ
+         ngủ rồi thức vẫn đúng vị trí.
+  Làm online từ sớm vì ghép online vào một game chơi đơn đã xong thường phải viết lại.
+
+GĐ 3 - ĐÁNH NHAU (L)
+  Làm:   Công thức trận, 3 hệ, 3 phái với kỹ năng riêng, sơn tặc cấp 1-10, thương binh, báo cáo.
+  Xong khi: kết quả máy chủ khớp bảng ở mục 3.5; người thứ ba nhảy vào trận đang đánh được;
+         bẫy Đường Môn không lộ trong dữ liệu gửi cho đối thủ.
+
+GĐ 4 - PHÁT TRIỂN (V)
+  Làm:   8 công trình, tài nguyên, luyện quân, hiệp khách cơ bản, Kỳ Nhân giao việc.
+  Xong khi: người mới tự chơi 15 phút đầu không cần ai chỉ; mô phỏng lại tốc độ có tính cả chi
+         phí luyện quân.
+
+GĐ 5 - MODEL THẬT (L)
+  Làm:   Quy trình mục 7 cho 3 loại đệ tử, 8 hiệp khách, tổng đàn 3 phái, trại sơn tặc.
+         Làm trọn 1 nhân vật Thiếu Lâm trước, bạn duyệt rồi mới làm tiếp.
+  Xong khi: mọi khối tạm được thay, qua bước chấm B5, vẫn đạt giới hạn hiệu năng.
+
+GĐ 6 - BÍ KÍP VÀ BOT (V)          <<< BẢN CHƠI ĐƯỢC ĐẦU TIÊN, MỜI BẠN BÈ >>>
+  Làm:   Tranh đoạt bí kíp, 10 bot môn phái biết xây, dẹp trại, đi cướp sách. Bảo hộ người mới.
+  Xong khi: 5-10 người chơi thật trong 1 tuần; có ít nhất một trận cướp sách qua lại; đo hạn mức
+         thật so với bảng ở mục 5.1.
+
+  --- Dừng lại đánh giá: có vui không? Sửa phần lõi trước khi thêm tính năng. ---
+
+GĐ 7 - BANG HỘI (L)
+  Làm:   Bang, chat bang, giúp nhau, hội quân, cửa ải, 7 danh sơn, Đạo Kinh Đêm.
+  Xong khi: hai bang tranh được một danh sơn trong một buổi tối.
+
+GĐ 8 - VÕ HỌC (V)
+  Làm:   Ghép võ học, kinh mạch, luận võ. 24 món võ học.
+  Xong khi: mô phỏng mọi cách ghép, không cách nào mạnh hơn mức trung bình quá 15%.
+
+GĐ 9 - MÙA GIẢI (L)
+  Làm:   Lịch 4 tuần, Chính - Tà, truy nã, chiến trường Nam - Bắc, reset, danh hiệu.
+  Xong khi: chạy trọn một mùa tua nhanh (4 tuần nén còn 1 giờ) không lỗi.
+
+GĐ 10 - MỞ RỘNG (lặp lại mỗi mùa)
+  Thêm 1-2 phái, 2 hiệp khách, một luật mùa mới. Theo góp ý của người chơi.
+
+
+================================================================================
+9. PHÂN VIỆC: BẠN VÀ AI
+================================================================================
+
+  Bạn làm                                      AI làm
+  -------------------------------------------  ----------------------------------------
+  Tạo tài khoản GitHub và Cloudflare           Viết toàn bộ code, kiểm thử, triển khai
+    (gói miễn phí), dán khóa vào GitHub        Script OpenCV và Blender
+  Chọn phong cách, duyệt từng nhân vật         Tạo ảnh vẽ nháp bằng code
+  Chơi thử trên điện thoại thật                Mô phỏng cân bằng, chỉnh số
+  Quyết định vui hay không vui                 Tìm và sửa lỗi từ mô tả của bạn
+  Mời bạn bè, thu góp ý                        Viết nội dung nhiệm vụ, hiệp khách
+
+  AI không tự biết game có vui hay không, và không cầm được điện thoại thật để thử. Hai việc này
+  phụ thuộc vào bạn.
+
+  Mẹo: mỗi phiên làm việc chỉ giao một phần của một giai đoạn, và dẫn file spec này.
+
+
+================================================================================
+10. KIỂM THỬ
+================================================================================
+
+  Luật chơi     Kiểm thử tự động cho core: trận đánh khớp mục 3.5, tài nguyên không bao giờ âm.
+  Tính bù       Chạy liên tục 1 giờ và chạy ngắt quãng 1 giờ phải ra kết quả giống hệt.
+  Mạng          Playwright mở 2 trình duyệt, hành quân, đánh nhau, ngắt mạng, nối lại.
+  Gian lận      Gửi lệnh sai, lệnh trùng, lệnh của người khác: máy chủ phải từ chối.
+  Tải           50 client giả lập trong 30 phút, trên máy làm việc (wrangler dev), không bắn vào
+                server thật để khỏi cháy hạn mức.
+  Hình ảnh      Bước chấm B5 cho mọi model, đo khung hình trong một cảnh mẫu có 150 đạo quân.
+
+
+================================================================================
+11. RỦI RO
+================================================================================
+
+  Rủi ro                                      Xử lý
+  ------------------------------------------  ----------------------------------------------
+  Cloudflare đổi gói miễn phí                 Luật chơi nằm riêng trong core, chỉ phần vỏ máy
+                                              chủ phụ thuộc Cloudflare. Có sao lưu JSON.
+  Cloudflare đòi thẻ khi đăng ký              Nhiều nguồn nói gói miễn phí không cần thẻ, nhưng
+                                              chưa xác nhận ở trang đăng ký. Thử ngay ở GĐ 0.
+  Thời gian chạy đã ở mức 85% nếu chạy 24/7   Chế độ YÊN cho máy chủ ngủ. Chỉ 1 thế giới.
+                                              Đo thật ở GĐ 6.
+  50 người có thể quá tải                     Con số này là mục tiêu tính toán, chưa đo. Kiểm
+                                              thử tải trước khi mời đông người.
+  Model từ ảnh thật không đẹp                 Phương án dự phòng ở mục 7.3.
+  Ôm quá nhiều tính năng                      Dừng đánh giá sau GĐ 6. GĐ 7-10 có thể bỏ bớt.
+  Vắng người chơi                             Bot, mùa ngắn, khung giờ đánh cố định.
+  Bản quyền                                   Lấy ý tưởng luật chơi, không chép tên riêng, hình,
+                                              nhạc, chữ của ROK hay Võ Lâm Truyền Kỳ. Không dùng
+                                              nhân vật và võ công do Kim Dung sáng tạo. Nếu sau
+                                              này kinh doanh thì hỏi người có chuyên môn luật.
+
+
+================================================================================
+12. NHỮNG ĐIỀU BẠN CÓ THỂ ĐỔI
+================================================================================
+
+Tôi đã chọn sẵn để không phải dừng chờ. Đổi sớm thì rẻ, nhất là 3 dòng đầu.
+
+  Điều               Đang chọn                    Đổi sau GĐ nào thì tốn công
+  -----------------  ---------------------------  ---------------------------
+  Phong cách hình    Chibi low-poly               GĐ 5
+  Kích thước bản đồ  256 x 256, 10 vùng           GĐ 1
+  Số người           50 online, 200 tài khoản     GĐ 2
+  Độ dài mùa         4 tuần                       Lúc nào cũng được
+  Khung giờ đánh     20:00-22:00 giờ Việt Nam     Lúc nào cũng được
+  Ba phái đầu        Thiếu Lâm, Đường Môn,        GĐ 3
+                     Côn Lôn
+  Tên game           Giang Hồ Tranh Bá            Trước khi mời người ngoài
+
+
+================================================================================
+13. NGUỒN THAM KHẢO
+================================================================================
+
+[1]-[27] đọc qua phần trích của kết quả tìm kiếm. Nhiều trang là blog hoặc trang người hâm mộ,
+nên dùng để lấy ý tưởng, không coi là số liệu chắc chắn. [28]-[31] là tài liệu chính thức, đọc
+trực tiếp từ kho mã nguồn tài liệu của Cloudflare ngày 31/12/2026.
+
+  [1]  https://www.blog.udonis.co/mobile-marketing/mobile-games/rise-of-kingdoms-monetization
+  [2]  https://www.gamedeveloper.com/business/10-lessons-from-the-history-of-mobile-4x-strategy
+  [3]  https://www.scribd.com/document/893278285/BS1
+  [4]  https://riseofkingdoms.fandom.com/wiki/Commander_Guide
+  [5]  https://repository.library.northeastern.edu/files/neu:bz61dv70z/fulltext.pdf
+  [6]  https://riseofkingdoms.fandom.com/wiki/Holy_Sites
+  [7]  https://theriagames.com/rise-of-kingdoms/guides/lost-kingdom
+  [8]  https://www.appgamer.com/rise-of-kingdoms/strategy-guide/ark-of-osiris
+  [9]  https://glotier.com/games/rise-of-kingdoms
+  [10] https://eternal-kingdom.net/why-players-quit-rise-of-kingdoms
+  [11] https://riseofkingdomsguides.com/is-rise-of-kingdoms-a-dead-game-is-it-dying/
+  [12] https://ageofwushu.fandom.com/wiki/Script_Stealing
+  [13] https://guidescroll.com/2013/08/age-of-wushu-script-stealing-guide/
+  [14] https://vltk20.vnggames.com/tin-tuc/tinh-nang/tinh-nang-tong-kim.html
+  [15] https://volam.vnggames.com/tin-tuc/tin-nong/vltk-phien-ban-that-thanh-dai-chien.html
+  [16] https://download.com.vn/vo-lam-truyen-ky-1-mobile-cho-android-154380
+  [17] https://vtcpay.vn/blog/huong-dan-choi-vo-lam-truyen-ky-pc.html
+  [18] https://gamemoira.org/huong-dan-choi-game/jx-vltk-vo-lam-truyen-ky/
+  [19] https://steamcommunity.com/app/1948980/discussions/0/7342617747183633498/
+  [20] https://steamcommunity.com/app/1948980/discussions/0/4637113788886200485/
+  [21] https://store.steampowered.com/app/4957110/
+  [22] https://steamcommunity.com/sharedfiles/filedetails/?id=714058739
+  [23] https://baike.baidu.com/en/item/Moonlight%20Blade/951741
+  [24] https://store.steampowered.com/app/3446240/Eastern_Era/
+  [25] https://apps.apple.com/app/id6746827282
+  [26] https://render.com/docs/free
+  [27] https://infoq.com/news/2026/07/oracle-cloud-free-tier-limits/
+  [28] https://developers.cloudflare.com/durable-objects/platform/pricing/
+  [29] https://developers.cloudflare.com/durable-objects/platform/limits/
+  [30] https://developers.cloudflare.com/workers/platform/limits/
+  [31] https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/
+
+HẾT

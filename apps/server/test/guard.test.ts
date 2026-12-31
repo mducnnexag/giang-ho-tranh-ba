@@ -1,0 +1,22 @@
+import { expect, it } from "vitest";
+import { Bucket, savePeriod, today } from "../src/guard";
+
+it("cho dồn lệnh một chút rồi giữ đúng 5 lệnh mỗi giây", () => {
+  const b = new Bucket(5, 10, 0);
+  expect(Array.from({ length: 12 }, () => b.take(0)).filter(Boolean)).toHaveLength(10);
+  let ok = 0;
+  for (let t = 1; t <= 10_000; t += 20) if (b.take(t)) ok++;
+  expect(ok).toBeGreaterThanOrEqual(49);
+  expect(ok).toBeLessThanOrEqual(51);
+});
+
+it("bộ đếm IP tự xóa khi sang ngày mới", () => {
+  const c = today(undefined, 0);
+  c.tao.x = 5;
+  expect(today(c, 86_399_999).tao.x).toBe(5);
+  expect(today(c, 86_400_000).tao.x).toBeUndefined();
+});
+
+it("gần hết hạn mức ghi thì ghi thưa lại", () => {
+  expect([0, 70_001, 90_001].map((w) => savePeriod(15, w))).toEqual([15, 30, 60]);
+});

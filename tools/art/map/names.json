@@ -1,0 +1,10 @@
+{
+  "regions": {
+    "outer": ["Hắc Thủy", "Trúc Hải", "Hồng Phong", "Bạch Thạch", "Vân Lĩnh", "Thanh Khê"],
+    "inner": ["Long Cốc", "Hổ Lĩnh", "Phượng Nguyên"],
+    "center": ["Thiên Tâm"]
+  },
+  "passes": ["Nhạn Môn", "Hàn Thạch", "Thanh Tùng", "Lạc Nhật", "Phong Lôi", "Bích Ba", "Thiết Tỏa", "Vọng Nguyệt",
+             "Cô Vân", "Tử Trúc", "Long Tu", "Bạch Hạc", "Kiếm Các", "Thiên Môn", "Huyền Quan"],
+  "sites": ["Thiên Trụ Phong", "Kiếm Trủng Sơn", "Tàng Long Sơn", "Bách Thảo Sơn", "Minh Nguyệt Sơn", "Lôi Âm Sơn", "Ngọc Tuyền Sơn"]
+}

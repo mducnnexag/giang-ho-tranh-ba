@@ -1,0 +1,25 @@
+{
+  "name": "giang-ho",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "dev": "npm run dev -w @giang-ho/client",
+    "dev:server": "npm run dev -w @giang-ho/server",
+    "build": "npm run build -w @giang-ho/client",
+    "preview": "npm run build && npm run dev:server",
+    "typecheck": "tsc -p packages/core && tsc -p packages/protocol && tsc -p apps/client && tsc -p apps/server",
+    "test": "vitest run",
+    "e2e": "playwright test --trace off",
+    "check": "npm run typecheck && npm test && npm run build && npm run e2e",
+    "deploy": "npm run build && npm run deploy -w @giang-ho/server --",
+    "map": "python3 tools/art/map/build_map.py"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "@giang-ho/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8787 --var MA_MOI:giangho",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@giang-ho/core": "0.1.0",
+    "@giang-ho/protocol": "0.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261229.1",
+    "wrangler": "4.177.0"
+  }
+}
