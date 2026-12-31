@@ -1,3 +1,5 @@
+import type { RealmOptions } from "@giang-ho/core";
+
 /** Các rào chắn chống phá: nhịp lệnh, số tài khoản mỗi IP, số lần đoán mã mời. */
 
 /** Xô thẻ: trung bình rate lệnh mỗi giây, cho dồn tối đa burst lệnh. */
@@ -38,4 +40,10 @@ export function savePeriod(base: number, writtenToday: number): number {
   if (writtenToday > FREE_WRITES * 0.9) return Math.max(base, 60);
   if (writtenToday > FREE_WRITES * 0.7) return Math.max(base, 30);
   return base;
+}
+
+/** MUA_TOC_DO: bỏ trống là mùa thật 4 tuần, 0 là mở hết ngay (bắt đầu từ tuần 3), 672 là nén 4 tuần còn 1 giờ. */
+export function seasonOptions(text: string | undefined): RealmOptions {
+  const n = Number(text?.trim() || 1);
+  return { mua: n === 0 ? { tuan: 3 } : { tocDo: n >= 1 && n <= 5000 ? n : 1 } };
 }

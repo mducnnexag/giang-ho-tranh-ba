@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Bucket, savePeriod, today } from "../src/guard";
+import { Bucket, savePeriod, seasonOptions, today } from "../src/guard";
 
 it("cho dồn lệnh một chút rồi giữ đúng 5 lệnh mỗi giây", () => {
   const b = new Bucket(5, 10, 0);
@@ -19,4 +19,9 @@ it("bộ đếm IP tự xóa khi sang ngày mới", () => {
 
 it("gần hết hạn mức ghi thì ghi thưa lại", () => {
   expect([0, 70_001, 90_001].map((w) => savePeriod(15, w))).toEqual([15, 30, 60]);
+});
+
+it("tốc độ mùa: gõ sai thì chạy mùa thật, 0 là mở hết ngay", () => {
+  expect([undefined, "", "1", "abc", "-5", "0.5", "999999"].map((t) => seasonOptions(t))).toEqual(Array(7).fill({ mua: { tocDo: 1 } }));
+  expect([seasonOptions("672"), seasonOptions("0")]).toEqual([{ mua: { tocDo: 672 } }, { mua: { tuan: 3 } }]);
 });

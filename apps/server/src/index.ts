@@ -14,6 +14,8 @@ export interface Env {
   NHIP_LUU?: string;
   /** Số tài khoản mới tối đa mỗi IP mỗi ngày. Mặc định 5 */
   GIOI_HAN_IP?: string;
+  /** Tua nhanh mùa giải để thử: 672 là 4 tuần nén còn 1 giờ, 0 là mở hết ngay. Mặc định 1 */
+  MUA_TOC_DO?: string;
 }
 
 /** Cửa vào. Chỉ có 10 mili giây CPU mỗi yêu cầu nên chỉ kiểm tra rồi chuyển tiếp. */

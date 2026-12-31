@@ -1,8 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
-import { REALM_ROWS, Realm, type Area } from "@giang-ho/core";
-import { PING, PONG, PROTOCOL_VERSION, applyOrder, meView, parseClientMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
+import { META_ROW, Realm, nextArenaEvent, type Area } from "@giang-ho/core";
+import { PING, PONG, PROTOCOL_VERSION, applyOrder, arenaMessage, meView, parseClientMessage, seasonMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
 import { createAdmin, isAdminPath, type AdminHost } from "./admin";
-import { Bucket, FREE_WRITES, savePeriod, today, type DayCount } from "./guard";
+import { Bucket, FREE_WRITES, savePeriod, seasonOptions, today, type DayCount } from "./guard";
 import type { Env } from "./index";
 
 /** Những gì nhớ theo từng kết nối. Nằm trong WebSocket nên máy chủ ngủ dậy vẫn còn. */
@@ -11,10 +11,10 @@ interface Session {
   id?: number;
   phien?: string;
   o?: Area;
+  /** Đang mở màn chiến trường Nam - Bắc */
+  san?: boolean;
 }
 
-/** Dòng lưu trữ riêng của máy chủ, ngay sau các dòng của Realm */
-const META_ROW = REALM_ROWS;
 interface Meta {
   muoi: string;
   dem?: DayCount;
@@ -40,7 +40,7 @@ async function sha256(text: string): Promise<string> {
  * Không ai ra lệnh thì máy chủ ngủ (Hibernation API) mà kết nối vẫn giữ.
  */
 export class World extends DurableObject<Env> {
-  private realm = new Realm();
+  private realm: Realm;
   private meta: Meta = { muoi: crypto.randomUUID() };
   private metaDirty = false;
   private readonly born = Date.now();
@@ -53,6 +53,7 @@ export class World extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    this.realm = new Realm(seasonOptions(env.MUA_TOC_DO));
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     void ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS kho (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
@@ -96,13 +97,25 @@ export class World extends DurableObject<Env> {
       this.send(ws, snapshot(this.realm, s.id, s.o));
       return this.settle();
     }
+    if (m.t === "xemMua") {
+      this.realm.advance(now);
+      for (const u of seasonMessage(this.realm, s.id, now)) this.send(ws, u);
+      return this.settle();
+    }
+    if (m.t === "xemSan") {
+      s.san = m.mo;
+      ws.serializeAttachment(s);
+      this.realm.advance(now);
+      if (m.mo) this.send(ws, arenaMessage(this.realm, s.id));
+      return this.settle();
+    }
     if (s.phien && this.realm.isRepeat(s.id, s.phien, m.n)) return this.send(ws, { t: "xong", n: m.n });
     const error = applyOrder(this.realm, s.id, m, now);
     if (error) this.fail(ws, m.n, error);
     else {
       if (s.phien) this.realm.markDone(s.id, s.phien, m.n);
       // Người ra lệnh thấy quân mình đi ngay, không chờ nhịp gửi chung cho mọi người
-      for (const u of updates(this.realm, s.id, s.o ?? null)) this.send(ws, u);
+      for (const u of updates(this.realm, s.id, s.o ?? null, s.san)) this.send(ws, u);
       this.send(ws, { t: "xong", n: m.n });
     }
     this.settle();
@@ -115,7 +128,7 @@ export class World extends DurableObject<Env> {
     },
     importRows: (rows) => {
       // Đọc thử hết vào một thế giới mới, có dòng hỏng thì dừng ở đây và chưa đụng gì tới dữ liệu cũ
-      const next = new Realm();
+      const next = new Realm(seasonOptions(this.env.MUA_TOC_DO));
       for (const r of rows) if (r.id !== META_ROW) next.load(r.id, r.data);
       next.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
       next.advance(Date.now());
@@ -190,7 +203,7 @@ export class World extends DurableObject<Env> {
     if (s.id !== undefined && this.meta.khoa?.includes(s.id)) return this.fail(ws, n, "bi_khoa");
     ws.serializeAttachment(s);
     this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: this.online(), thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id) });
-    if (s.id !== undefined) this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });
+    if (s.id !== undefined) for (const m of [{ t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] } as const, ...seasonMessage(this.realm, s.id, Date.now()), arenaMessage(this.realm, s.id)]) this.send(ws, m);
     this.castOnline(ws);
   }
 
@@ -226,7 +239,9 @@ export class World extends DurableObject<Env> {
     const base = Number(this.env.NHIP_LUU ?? 15), period = savePeriod(base, this.written().dong);
     if ((this.realm.dirty.size || this.metaDirty) && !this.saveTimer) this.saveTimer = setTimeout(() => this.save(), period * 1000);
     let next = this.realm.nextEvent();
-    if (this.realm.fighting) {
+    const arena = this.arenaWatched() ? nextArenaEvent(this.realm.arena) : null;
+    if (arena !== null) next = Math.min(next ?? Infinity, arena);
+    if (this.realm.fighting || arena !== null) {
       if (!this.beatTimer && this.ctx.getWebSockets().length) this.beatTimer = setTimeout(() => this.beat(), Math.max(0, next! - Date.now()));
       next = Date.now() + BATTLE_ALARM_MS;
     }
@@ -238,6 +253,15 @@ export class World extends DurableObject<Env> {
       this.written().dong++;
       void this.ctx.storage.setAlarm(next);
     }
+  }
+
+  /** Đang có trận Nam - Bắc mà có người trong trận hoặc người xem đang nối. Không ai xem thì để báo thức tính bù. */
+  private arenaWatched(): boolean {
+    const m = this.realm.arena.tran;
+    return !!m && this.ctx.getWebSockets().some((ws) => {
+      const s = ws.deserializeAttachment() as Session | null;
+      return s?.id !== undefined && (s.san || m.quan.some((u) => u.nguoi === s.id));
+    });
   }
 
   private written(): { ngay: number; dong: number } {
@@ -271,7 +295,7 @@ export class World extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) {
       const s = ws.deserializeAttachment() as Session | null;
       if (s?.id === undefined) continue;
-      for (const m of updates(this.realm, s.id, s.o ?? null)) this.send(ws, m);
+      for (const m of updates(this.realm, s.id, s.o ?? null, s.san)) this.send(ws, m);
     }
     this.realm.news.clear();
   }

@@ -7,7 +7,7 @@ export const INVITE = "ma-moi-thu";
 
 const dir = (name: string) => resolve(import.meta.dirname, "../apps/server/.wrangler", name);
 const args = (port: number, store: string, vars: Record<string, string>) =>
-  ["dev", "-c", resolve(import.meta.dirname, "../apps/server/wrangler.jsonc"), "--port", String(port), "--inspector-port", String(port + 1000), "--persist-to", dir(store), ...Object.entries({ MA_MOI: INVITE, ...vars }).flatMap(([k, v]) => ["--var", `${k}:${v}`])];
+  ["dev", "-c", resolve(import.meta.dirname, "../apps/server/wrangler.jsonc"), "--port", String(port), "--inspector-port", String(port + 1000), "--persist-to", dir(store), ...Object.entries({ MA_MOI: INVITE, MUA_TOC_DO: "0", ...vars }).flatMap(([k, v]) => ["--var", `${k}:${v}`])];
 
 /** Xóa dữ liệu cũ nằm trong chính lệnh khởi động, vì mỗi tiến trình kiểm thử đều nạp lại tệp cấu hình này. */
 export const serverCommand = (port: number, store: string, vars: Record<string, string>): string => {
