@@ -5,7 +5,7 @@ import "@fontsource/be-vietnam-pro/latin-600.css";
 import "@fontsource/charm/vietnamese-700.css";
 import "@fontsource/charm/latin-700.css";
 import "./style.css";
-import { BASE_ID, CONFIG, MAP, autoMuster, type Point } from "@giang-ho/core";
+import { BASE_ID, CONFIG, HEROES, MAP, autoMuster, type Point } from "@giang-ho/core";
 import type { ErrorCode } from "@giang-ho/protocol";
 import { render } from "preact";
 import { account, newCode } from "./game/account";
@@ -33,7 +33,7 @@ const invite = new URLSearchParams(location.hash.slice(1)).get("moi") ?? "";
 const state: HudState = {
   net: DEMO ? { status: "demo" } : { status: "connecting" },
   game, now: Date.now(), view: null, stats: null, showStats: false, measuring: false, bench: null,
-  picked: null, choices: [], nobody: null, panel: null, sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code,
+  picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code,
 };
 const set = (patch: Partial<HudState>) => {
   Object.assign(state, patch, { now: net?.now() ?? Date.now() });
@@ -85,6 +85,15 @@ function replan(): void {
   }
   world.preview(choices[0]?.plan ?? null);
   set({ choices, nobody });
+}
+
+/** Lệnh trong tổng đàn: giữ nguyên bảng đang mở, chỉ báo khi có lỗi. */
+async function manage(o: Order, done?: string): Promise<void> {
+  if (!net || state.sending) return;
+  set({ sending: true });
+  const e = await net.order(o);
+  set({ sending: false });
+  if (e) toast(errorText(e), true); else if (done) toast(done);
 }
 
 async function order(o: Order, done: string, keep = false): Promise<void> {
@@ -159,7 +168,30 @@ const actions: HudActions = {
   },
   openMuster: () => set({ panel: "chon_quan" }),
   openReports: () => set({ panel: state.panel === "bao_cao" ? null : "bao_cao" }),
-  openSect: () => {},
+  openSect: (tab) => {
+    world.pick(null);
+    set({ panel: "mon_phai", tab });
+  },
+  sect: {
+    open: (tab) => set({ tab }),
+    close: () => set({ panel: null }),
+    upgrade: (ct) => void manage({ t: "xay", ct }),
+    cancel: (ct) => void manage({ t: "huyXay", ct }, "Đã hủy, tài nguyên hoàn đủ."),
+    train: (he, bac, so) => void manage({ t: "luyen", he, bac, so }),
+    heal: (so) => void manage({ t: "chua", so }),
+    recruit: (id) => void manage({ t: "chieuMo", id }, `${HEROES[id].name} đã theo bạn.`),
+    claim: () => void manage({ t: "nhanThuong" }, "Đã nhận thưởng."),
+    swap: () => void manage({ t: "doiViec" }),
+    toMap: (viec) => {
+      set({ panel: null });
+      const [x, z] = game.me!.base, now = net!.now();
+      if (viec === "hanh_quan") return world.rig.goTo("near", x, z + 12);
+      const near = [...game.camps.values()].filter((c) => c.tu <= now).sort((a, b) => a.cap - b.cap || Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+      if (!near) return world.rig.goTo("mid", x, z);
+      world.rig.goTo("near", near.x, near.z);
+      world.pick({ type: "camp", id: near.id });
+    },
+  },
   closePanel: () => {
     if (state.panel === "bao_cao") game.readUpTo = game.reports[0]?.id ?? 0;
     set({ panel: null });

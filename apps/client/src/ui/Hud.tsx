@@ -9,6 +9,8 @@ import { Alarm, Card } from "./Card";
 import { Join, SaveCode, SectMark, type JoinProps } from "./Join";
 import { MusterDialog } from "./Muster";
 import { Reports } from "./Reports";
+import { ResourceBar } from "./ResourceBar";
+import { QuestPill, SectPanel, type SectActions, type SectTab } from "./SectPanel";
 import { duration, num } from "./text";
 
 /** Một cách đi tới nơi đang chọn: đạo quân đang ở ngoài, hoặc đạo mới từ nhà. */
@@ -19,7 +21,7 @@ export interface Choice {
   muster: Muster | null;
   plan: Plan;
 }
-export type Panel = "bao_cao" | "chon_quan" | null;
+export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | null;
 
 export interface HudState {
   net: NetState;
@@ -37,6 +39,7 @@ export interface HudState {
   /** Vì sao không ai đi được */
   nobody: string | null;
   panel: Panel;
+  tab: SectTab;
   sending: boolean;
   toast: { text: string; bad: boolean } | null;
   /** Đang hiện mã khôi phục: first = bắt buộc lưu trước khi chơi */
@@ -63,7 +66,8 @@ export interface HudActions {
   trap: () => void;
   openMuster: () => void;
   openReports: () => void;
-  openSect: (tab: string) => void;
+  openSect: (tab: SectTab) => void;
+  sect: SectActions;
   closePanel: () => void;
   openCode: () => void;
   closeCode: () => void;
@@ -125,19 +129,22 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
   const unread = s.game.reports.filter((r) => r.id > s.game.readUpTo).length, fresh = s.choices.find((c) => !c.army);
   return (
     <>
+      {me && !busy && <ResourceBar economy={me.eco} now={s.now} />}
       <div class={`top${busy ? " behind" : ""}`}>
         <h1>{me ? <><SectMark sect={me.sect} />{me.name}</> : "Giang Hồ Tranh Bá"}</h1>
         <p class={`net ${s.net.status}`} role="status">{netText(s.net)}</p>
       </div>
       {!busy && (
         <div class={`side${s.showStats ? " open" : ""}`}>
-          <button type="button" class="pill" onClick={a.goHome}>Tổng đàn</button>
+          <button type="button" class="pill" onClick={() => a.openSect("cong_trinh")}>Tổng đàn</button>
           <ArmyPills s={s} a={a} />
           <button type="button" class="pill" onClick={a.openReports}>Báo cáo{unread > 0 && <b class="badge" aria-label={`${unread} báo cáo mới`}>{unread}</b>}</button>
           <button type="button" class="pill perf-toggle" aria-pressed={s.showStats} onClick={a.toggleStats}>Hiệu năng</button>
           {s.showStats && <Perf s={s} a={a} />}
         </div>
       )}
+      {me && !busy && !s.panel && !s.picked && !s.showStats && <div class="quest-slot"><QuestPill economy={me.eco} now={s.now} onOpen={() => a.openSect("ky_nhan")} /></div>}
+      {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} sending={s.sending} a={a.sect} />}
       {!busy && <Alarm s={s} a={a} />}
       {!busy && s.picked && !s.panel && <Card s={s} a={a} place={s.picked} />}
       {!busy && s.panel === "bao_cao" && <Reports list={s.game.reports} readUpTo={s.game.readUpTo} now={s.now} onClose={a.closePanel} onGo={a.goPoint} />}
