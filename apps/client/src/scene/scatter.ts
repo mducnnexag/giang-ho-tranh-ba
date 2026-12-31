@@ -43,6 +43,9 @@ interface Bucket {
   count: number;
 }
 
+/** Một chỗ không có cây */
+export interface Clearing { x: number; z: number; r: number }
+
 /** Cây và đá trên cả bản đồ. Chỉ các mảnh trong khung nhìn được đưa vào bộ vẽ, mỗi loại một lệnh vẽ. */
 export class Scatter {
   readonly group = new THREE.Group();
@@ -123,20 +126,20 @@ export class Scatter {
   }
 
   /** Dọn cây quanh những điểm này (tổng đàn), chỗ khác mọc lại như cũ. */
-  clear(points: { x: number; z: number }[], radius: number): void {
+  clear(points: Clearing[]): void {
     // Mỗi mảnh chỉ xét những điểm chạm tới nó, và mảnh nào không đổi thì giữ nguyên
     const near = Array.from({ length: PER_SIDE ** 2 }, (_, i) => {
       const x = (i % PER_SIDE) * CHUNK, z = Math.floor(i / PER_SIDE) * CHUNK;
-      return points.filter((p) => p.x > x - radius && p.x < x + CHUNK + radius && p.z > z - radius && p.z < z + CHUNK + radius);
+      return points.filter((p) => p.x > x - p.r && p.x < x + CHUNK + p.r && p.z > z - p.r && p.z < z + CHUNK + p.r);
     });
-    const keys = near.map((l) => l.map((p) => `${p.x},${p.z}`).sort().join(" "));
+    const keys = near.map((l) => l.map((p) => `${p.x},${p.z},${p.r}`).sort().join(" "));
     const old = this.cleared;
     this.cleared = keys;
     if (keys.every((k, i) => k === old[i])) return;
     this.buckets = Object.fromEntries(TYPES.map((t) => [t, this.all[t].map((b, c) => {
       if (keys[c] === old[c]) return this.buckets[t][c]!;
       const ok: number[] = [];
-      for (let i = 0; i < b.count; i++) if (near[c]!.every((p) => (p.x - b.matrices[i * 16 + 12]!) ** 2 + (p.z - b.matrices[i * 16 + 14]!) ** 2 > radius ** 2)) ok.push(i);
+      for (let i = 0; i < b.count; i++) if (near[c]!.every((p) => (p.x - b.matrices[i * 16 + 12]!) ** 2 + (p.z - b.matrices[i * 16 + 14]!) ** 2 > p.r ** 2)) ok.push(i);
       if (ok.length === b.count) return b;
       const out: Bucket = { matrices: new Float32Array(ok.length * 16), colors: new Float32Array(ok.length * 3), count: ok.length };
       ok.forEach((i, k) => {

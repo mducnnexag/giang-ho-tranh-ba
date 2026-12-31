@@ -6,10 +6,11 @@ import { Armies } from "./armies";
 import { MIST, env, initAtmosphere } from "./atmosphere";
 import { Bases } from "./bases";
 import { CameraRig, type ZoomLevel } from "./camera";
+import { Camps } from "./camps";
 import { Ground } from "./ground";
 import { Labels, type Place } from "./labels";
 import { createLandmarks } from "./landmarks";
-import { Scatter } from "./scatter";
+import { Scatter, type Clearing } from "./scatter";
 import { Terrain } from "./terrain";
 import { createWater } from "./water";
 
@@ -37,9 +38,6 @@ export interface BenchResult {
   pixelRatio: number;
 }
 
-/** Khoảng trống quanh tổng đàn, không có cây */
-const BASE_CLEAR = 4.2;
-
 export function placeName(x: number, z: number): string | null {
   const id = cellAt(x, z);
   return MAP.passes.find((p) => p.id === id)?.name ?? regionAt(x, z)?.name ?? null;
@@ -59,6 +57,7 @@ export class World {
   private now: () => number = Date.now;
   private armies!: Armies;
   private bases!: Bases;
+  private camps!: Camps;
   private ground!: Ground;
   private areaKey = "";
   private readonly renderer: THREE.WebGLRenderer;
@@ -105,9 +104,13 @@ export class World {
   connect(game: Game, now: () => number): void {
     this.game = game;
     this.now = now;
-    this.bases = new Bases(this.ground, this.labels, (points) => this.scatter.clear(points, BASE_CLEAR));
+    // Chặt cây ở chỗ có nhà và có trại
+    const open: Record<"nha" | "trai", Clearing[]> = { nha: [], trai: [] };
+    const clear = (k: keyof typeof open) => (points: Clearing[]) => { open[k] = points; this.scatter.clear([...open.nha, ...open.trai]); };
+    this.bases = new Bases(this.ground, this.labels, clear("nha"));
+    this.camps = new Camps(this.ground, this.labels, clear("trai"));
     this.armies = new Armies(this.ground, this.labels, now());
-    this.scene.add(this.bases.group, this.armies.group);
+    this.scene.add(this.bases.group, this.camps.group, this.armies.group);
   }
 
   preview(plan: Plan | null): void {
@@ -135,8 +138,8 @@ export class World {
     if (p.type === "region") {
       const r = MAP.regions.find((k) => k.id === p.id)!;
       if (this.rig.level === "far") this.rig.goTo("mid", r.x, r.z);
-    } else if (p.type === "base" || p.type === "army") {
-      const at = p.type === "base" ? this.game?.bases.get(p.id) : this.armyPosition(p.id);
+    } else if (p.type === "base" || p.type === "army" || p.type === "camp") {
+      const at = p.type === "base" ? this.game?.bases.get(p.id) : p.type === "camp" ? this.game?.camps.get(p.id) : this.armyPosition(p.id);
       if (at && this.rig.level === "far") this.rig.goTo("near", at.x, at.z);
     } else {
       const k = (p.type === "pass" ? MAP.passes : MAP.sites).find((q) => q.id === p.id)!;
@@ -170,7 +173,8 @@ export class World {
     this.terrain.update(near, this.frustum);
     if (this.game) {
       this.bases.update(this.game, this.rig, this.frustum);
-      this.armies.update(this.game, this.now(), ms / 1000, this.rig, this.frustum);
+      this.camps.update(this.game, this.now(), this.rig, this.frustum);
+      this.armies.update(this.game, this.now(), ms / 1000, this.rig, this.frustum, this.canvas.clientWidth, this.canvas.clientHeight);
       this.reportArea();
     }
     this.scatter.update(this.rig.distance < FULL_TREES ? "full" : "lite", near, this.frustum);
@@ -268,6 +272,8 @@ export class World {
     }
     if (best) return best;
     for (const b of this.game?.bases.values() ?? []) if (!far || b.id === me) look({ type: "base", id: b.id }, b.x, b.z, Math.max(3.4, small));
+    if (best) return best;
+    if (!far) for (const c of this.game?.camps.values() ?? []) if (c.tu <= this.now()) look({ type: "camp", id: c.id }, c.x, c.z, Math.max(2.4, small));
     if (best) return best;
     if (far) {
       const region = regionAt(x, z);
