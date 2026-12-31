@@ -98,7 +98,9 @@ test.describe("điện thoại", () => {
     await touch("touchEnd", []);
     await page.waitForTimeout(1200);
     const now = await ground(page, 490, 248);
-    expect(Math.hypot(now.x - grabbed.x, now.z - grabbed.z)).toBeLessThan(7);
+    // Bài này từng trượt một lần trên GitHub mà không tái hiện được, nên ghi lại camera để lần sau biết vì sao
+    const cam = await page.evaluate(() => { const { rig } = (window as any).world, g = (window as any).game; return { dich: rig.target.toArray(), xa: rig.distance, bay: rig.flight, nha: g.me?.base }; });
+    expect(Math.hypot(now.x - grabbed.x, now.z - grabbed.z), JSON.stringify({ grabbed, now, cam })).toBeLessThan(7);
 
     const before = await page.evaluate(() => (window as any).world.rig.distance);
     await touch("touchStart", [[380, 200], [460, 200]]);

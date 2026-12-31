@@ -42,7 +42,7 @@ export const HEROES: Record<HeroId, HeroInfo> = {
   duong_lac_vu: {
     name: "Đường Lạc Vũ", sect: "duong_mon", style: "Dồn sát thương vào một đòn lớn.",
     skill: skill("Mưa Kim Rơi", "Phóng một trận mưa ám khí.", { danh: 2.2 }),
-    passives: [{ name: "Tay Không Run", about: "Ra đòn chắc và chuẩn.", mods: { cong: 0.035 } }, { name: "Kim Tẩm Dược", about: "Tuyệt kỹ của phái ngấm đau hơn.", mods: { tuyetKy: 0.2 } }],
+    passives: [{ name: "Tay Không Run", about: "Ra đòn chắc và chuẩn.", mods: { cong: 0.035 } }, { name: "Kim Tẩm Dược", about: "Tuyệt kỹ của phái ngấm đau hơn.", mods: { tuyetKy: 0.6 } }],
   },
   duong_tieu_mach: {
     name: "Đường Tiểu Mạch", sect: "duong_mon", style: "Quấy rối, làm quân địch đánh trượt.",

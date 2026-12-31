@@ -1,0 +1,32 @@
+{
+  "nguoi": 50,
+  "phut": 1,
+  "giaoThuc": 3,
+  "online": 50,
+  "tinMoiGiayMoiNguoi": 1.31,
+  "kbMoiGiayMoiNguoi": 0.36,
+  "tre": {
+    "p50": 3,
+    "p95": 7,
+    "p99": 13,
+    "caoNhat": 13
+  },
+  "ping": {
+    "p50": 1,
+    "p95": 4
+  },
+  "cpuPhanTram": 3.4,
+  "boNhoMb": 341,
+  "dongGhiMoiGio": 5262,
+  "lenh": 167,
+  "rot": 0,
+  "loi": {
+    "khong_toi_duoc": 1,
+    "khong_co_quan": 5
+  },
+  "tinTranDanh": 125,
+  "boNhoDauCuoi": [
+    341,
+    341
+  ]
+}

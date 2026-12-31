@@ -1,5 +1,5 @@
-import { BASE_ID, CONFIG, SECTS, advanceEconomy, armySlots, arrivalTime, findPath, kindOf, marchSpeed, pathLength, positionAt, shorten, travelTime, type Camp, type Economy, type Point, type HeroId, type Report, type TroopId } from "@giang-ho/core";
-import type { ArmyView, BaseView, BattleView, Me, ServerMessage, TrapView } from "@giang-ho/protocol";
+import { BASE_ID, CONFIG, SECTS, advanceEconomy, armySlots, arrivalTime, findPath, kindOf, leadPower, marchSpeed, pathLength, positionAt, shorten, travelTime, type Camp, type Economy, type Point, type HeroId, type Muster, type Report } from "@giang-ho/core";
+import type { ArmyView, BaseView, BattleView, LuanView, Me, ServerMessage, TrapView } from "@giang-ho/protocol";
 
 export interface Plan {
   /** Điểm sẽ gửi lên máy chủ */
@@ -18,6 +18,8 @@ export class Game {
   /** Đổi mỗi khi có thêm một nhịp đánh */
   battleBeat: unknown = null;
   traps: TrapView[] = [];
+  /** Các lần luận võ mình đang có phần */
+  luan: LuanView[] = [];
   /** Mới nhất đứng đầu */
   reports: Report[] = [];
   /** Báo cáo có mã lớn hơn số này là chưa đọc */
@@ -31,6 +33,10 @@ export class Game {
     switch (m.t) {
       case "chao":
         this.setMe(m.toi);
+        this.luan = [];
+        break;
+      case "luanVo":
+        this.luan = m.luan;
         break;
       case "toi":
         this.setMe(m.toi);
@@ -103,6 +109,12 @@ export class Game {
     return out;
   }
 
+  /** Phần mạnh thêm nếu cặp này dẫn quân: hiệp khách, võ học, kinh mạch. */
+  power(tuong: readonly [HeroId | null, HeroId | null]): ReturnType<typeof leadPower> {
+    const [chu, dong] = tuong.map((id) => this.me!.eco.hiepKhach.find((h) => h.id === id) ?? null);
+    return leadPower(this.me!, chu!, dong!);
+  }
+
   /** Quân địch đang kéo tới đánh mình. */
   incoming(): ArmyView[] {
     const me = this.me?.id;
@@ -116,12 +128,12 @@ export class Game {
   }
 
   /** Tính trước đường đi và thời gian, bằng đúng luật của máy chủ. from = đạo quân đang ở ngoài, hoặc từ nhà. gap = dừng cách đích bao xa. */
-  plan(target: Point, gap: number, now: number, from?: ArmyView, he?: TroopId): Plan | null {
+  plan(target: Point, gap: number, now: number, from?: ArmyView, m?: Muster): Plan | null {
     if (!this.me) return null;
     const at = from && positionAt(from, now);
     let path = findPath(at ? [at.x, at.z] : this.me.base, target, SECTS[this.me.sect].crossesMountains);
     if (path && gap) path = shorten(path, gap);
     if (!path || pathLength(path) < CONFIG.march.minDistance) return null;
-    return { to: path.at(-1)!, path, ms: travelTime(path, from?.speed || marchSpeed(from?.he ?? he ?? SECTS[this.me.sect].troop)) };
+    return { to: path.at(-1)!, path, ms: travelTime(path, from?.speed || marchSpeed(from?.he ?? m?.he ?? SECTS[this.me.sect].troop) * (m ? 1 + this.power(m.tuong).mods.toc : 1)) };
   }
 }
