@@ -67,7 +67,7 @@ for (const id of MARTIAL_IDS) {
   te = Math.max(te, best);
   console.log(`  ${MARTIALS[id].ten.padEnd(24)} tốp ${(best * 100).toFixed(1).replace(".", ",").padStart(4)}%   trung bình ${pct(avg.reduce((s, x) => s + x, 0) / avg.length)}`);
 }
-check(te <= 0.15, `món nào cũng có mặt trong tốp 15% ở ít nhất một tình huống (tệ nhất: tốp ${(te * 100).toFixed(1)}%)`);
+check(te <= 0.15, `món nào cũng có mặt trong tốp 15% ở ít nhất một tình huống (tệ nhất: tốp ${(te * 100).toFixed(1).replace(".", ",")}%)`);
 
 const mer = allMeridians(), merMods = mer.map((m) => meridianEffect(m).mods);
 const pick = (e: readonly number[]) => { const o = e.map((_, i) => i).sort((a, b) => e[a]! - e[b]!); return [o[0]!, o[Math.floor(o.length / 2)]!, o.at(-1)!]; };

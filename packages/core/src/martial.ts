@@ -118,6 +118,10 @@ export function martialEffect(slots: Readonly<MartialSlots>): MartialEffect {
   const lech = noi === "am" || noi === "duong" ? noi : null, trai = lech === "am" ? "duong" : "am";
   const thuanTinh = !!lech && c1 === lech && c2 === lech, tauHoa = !!lech && c1 === trai && c2 === trai;
   const ghiChu: string[] = [];
+  if (tauHoa) {
+    const b = CONFIG.combat.backfire;
+    ghiChu.push(`Tẩu hỏa nhập ma: nội công ${NATURE_NAMES[lech]} trái với cả hai chiêu ${NATURE_NAMES[trai]}. Mỗi lần tung tuyệt kỹ có ${pct(b.chance)} khả năng tự mất ${pct(b.loss)} quân.`);
+  }
   if (congHuong) {
     mods.tuyetKy += MARTIAL.resonance;
     ghiChu.push(`Cộng hưởng ${SECTS[congHuong].name}: tuyệt kỹ mạnh thêm ${pct(MARTIAL.resonance)}.`);
@@ -125,10 +129,6 @@ export function martialEffect(slots: Readonly<MartialSlots>): MartialEffect {
   if (thuanTinh) {
     mods.cong += MARTIAL.harmony;
     ghiChu.push(`Thuận tính ${NATURE_NAMES[lech]}: công thêm ${pct(MARTIAL.harmony)}.`);
-  }
-  if (tauHoa) {
-    const b = CONFIG.combat.backfire;
-    ghiChu.push(`Tẩu hỏa nhập ma: nội công ${NATURE_NAMES[lech]} trái với cả hai chiêu ${NATURE_NAMES[trai]}. Mỗi lần tung tuyệt kỹ có ${pct(b.chance)} khả năng tự mất ${pct(b.loss)} quân.`);
   }
   if (noi === "hoa") ghiChu.push("Nội công Hòa ghép được với mọi chiêu, không có thưởng thuộc tính.");
   return { mods, congHuong, thuanTinh, tauHoa, ghiChu };
