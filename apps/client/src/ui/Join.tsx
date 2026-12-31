@@ -1,15 +1,14 @@
-import { SECTS, SECT_IDS, cleanName, type SectId } from "@giang-ho/core";
+import { HEROES, HERO_IDS, SECTS, SECT_IDS, cleanName, type SectId } from "@giang-ho/core";
 import { normalizeCode, type ErrorCode } from "@giang-ho/protocol";
 import { Fragment } from "preact";
 import { useState } from "preact/hooks";
 import { prettyCode } from "../game/account";
 import { errorText } from "../net/net";
+import { Bang, HE, Mat } from "./Bang";
+import { Icon } from "./Icon";
+import "./panels.css";
 
-const hex = (c: number) => `#${c.toString(16).padStart(6, "0")}`;
-
-export function SectMark({ sect }: { sect: SectId }) {
-  return <span class="mark" style={{ background: hex(SECTS[sect].color) }} aria-hidden="true">{SECTS[sect].name[0]}</span>;
-}
+export { SectMark } from "./Bang";
 
 export interface JoinProps {
   demo: boolean;
@@ -43,44 +42,36 @@ export function Join({ demo, ready, invite, onJoin, onLogin }: JoinProps) {
   };
 
   return (
-    <form class="join" onSubmit={submit} aria-label={mode === "new" ? "Lập môn phái" : "Vào lại bằng mã khôi phục"}>
-      {/* key khác nhau để hai màn không dùng chung ô nhập, nếu không ô mã sẽ giữ giới hạn độ dài của ô tên */}
-      {mode === "new" ? (
-        <Fragment key="new">
-          <h2>Lập môn phái</h2>
-          <div class="fields">
-            <label>Tên chưởng môn<input value={name} onInput={(e) => setName(e.currentTarget.value)} maxLength={24} autocomplete="off" required /></label>
-            {!demo && <label>Mã mời<input value={moi} onInput={(e) => setMoi(e.currentTarget.value)} maxLength={64} autocomplete="off" autocapitalize="none" required /></label>}
+    <Bang ten={mode === "new" ? "Lập môn phái" : "Vào lại môn phái"} lop="join vua">
+      <form class="lap" onSubmit={submit} aria-label={mode === "new" ? "Lập môn phái" : "Vào lại bằng mã khôi phục"}>
+        {/* key khác nhau để hai màn không dùng chung ô nhập, nếu không ô mã sẽ giữ giới hạn độ dài của ô tên */}
+        {mode === "new" ? (
+          <Fragment key="new">
+            <div class="nhap">
+              <label class="dai-ten-nhap"><span class="sr">Tên chưởng môn</span><input value={name} placeholder="Đặt tên chưởng môn" onInput={(e) => setName(e.currentTarget.value)} maxLength={24} autocomplete="off" required /></label>
+              {!demo && <label class="dai-ten-nhap"><span class="sr">Mã mời</span><input value={moi} placeholder="Mã mời" onInput={(e) => setMoi(e.currentTarget.value)} maxLength={64} autocomplete="off" autocapitalize="none" required /></label>}
+            </div>
+            <div class="phai" role="radiogroup" aria-label="Chọn phái">
+              {SECT_IDS.map((id) => (
+                <label key={id}>
+                  <input type="radio" name="sect" value={id} checked={sect === id} onChange={() => setSect(id)} />
+                  <span class="doi">{HERO_IDS.filter((h) => HEROES[h].sect === id).map((h) => <Mat key={h} id={h} />)}<Icon ten={HE[SECTS[id].troop]} co={28} /></span><span class="co">{SECTS[id].name}</span><span class="nhat nho-chu">{SECTS[id].style}</span>
+                </label>
+              ))}
+            </div>
+          </Fragment>
+        ) : (
+          <div class="nhap" key="code">
+            <label class="dai-ten-nhap rong-ma"><span class="sr">Mã khôi phục</span><input class="code" value={code} onInput={(e) => setCode(e.currentTarget.value)} autocomplete="off" autocapitalize="characters" spellcheck={false} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX" maxLength={60} required /></label>
           </div>
-          <fieldset>
-            <legend>Chọn phái</legend>
-            {SECT_IDS.map((id) => (
-              <label key={id} class="sect">
-                <input type="radio" name="sect" value={id} checked={sect === id} onChange={() => setSect(id)} />
-                <SectMark sect={id} />
-                <strong>{SECTS[id].name}</strong>
-                <span>{SECTS[id].style}</span>
-              </label>
-            ))}
-          </fieldset>
-        </Fragment>
-      ) : (
-        <Fragment key="code">
-          <h2>Vào lại môn phái cũ</h2>
-          <div class="fields">
-            <label>Mã khôi phục<input class="code" value={code} onInput={(e) => setCode(e.currentTarget.value)} autocomplete="off" autocapitalize="characters" spellcheck={false} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XX" maxLength={60} required /></label>
-          </div>
-        </Fragment>
-      )}
-      {demo && <p class="note">Bản xem thử chạy riêng trên máy bạn và không lưu lại. Các môn phái khác do máy điều khiển.</p>}
-      {error && <p class="bad" role="alert">{error}</p>}
-      <button type="submit" class="solid" disabled={busy || !ready}>{!ready ? "Đang nối máy chủ…" : busy ? "Đang vào…" : mode === "new" ? "Lập phái" : "Vào game"}</button>
-      {!demo && (
-        <button type="button" class="link" onClick={() => { setMode(mode === "new" ? "code" : "new"); setError(null); }}>
-          {mode === "new" ? "Tôi đã có môn phái và mã khôi phục" : "Lập môn phái mới"}
-        </button>
-      )}
-    </form>
+        )}
+        {error ? <p class="thieu" role="alert">{error}</p> : demo && <p class="nhat">Bản chơi thử chạy trên máy bạn, tải lại là chơi từ đầu.</p>}
+        <div class="hang giua">
+          <button type="submit" class="nut" disabled={busy || !ready}>{!ready ? "Đang nối máy chủ…" : busy ? "Đang vào…" : mode === "new" ? "Lập phái" : "Vào game"}</button>
+          {!demo && <button type="button" class="chu-nut" aria-label={mode === "new" ? "Tôi đã có môn phái và mã khôi phục" : "Lập môn phái mới"} onClick={() => { setMode(mode === "new" ? "code" : "new"); setError(null); }}>{mode === "new" ? "Tôi đã có môn phái" : "Lập môn phái mới"}</button>}
+        </div>
+      </form>
+    </Bang>
   );
 }
 
@@ -107,17 +98,18 @@ export function SaveCode({ code, first, onDone }: { code: string; first: boolean
     setNote("Đã lưu tệp ma-khoi-phuc-giang-ho.txt.");
   };
   return (
-    <section class="join" aria-label="Mã khôi phục">
-      <h2>Mã khôi phục</h2>
-      <p>Dùng mã này để vào lại môn phái trên máy khác, hoặc khi trình duyệt xóa dữ liệu. Mất mã thì không ai lấy lại giúp được. Đừng gửi mã cho ai.</p>
-      <p class="code big">{prettyCode(code)}</p>
-      <div class="row">
-        <button type="button" class="ghost" onClick={copy}>Chép mã</button>
-        <button type="button" class="ghost" onClick={save}>Lưu thành tệp</button>
-        {first && <button type="button" class="ghost" onClick={() => { setKept(true); setNote("Hãy đối chiếu lại từng ký tự với bản bạn ghi."); }}>Tôi đã ghi ra giấy</button>}
+    <Bang ten="Mã khôi phục" lop="join vua" onClose={first ? undefined : onDone}>
+      <div class="lap">
+        <p class="canh-giua">Mã này là chìa khóa của môn phái. Mất mã thì không ai lấy lại giúp được, và đừng gửi cho ai.</p>
+        <p class="code big">{prettyCode(code)}</p>
+        <div class="hang giua">
+          <button type="button" class="nut kim hep" onClick={copy}>Chép mã</button>
+          <button type="button" class="nut kim hep" onClick={save}>Lưu thành tệp</button>
+          {first && <button type="button" class="nut kim hep" onClick={() => { setKept(true); setNote("Hãy đối chiếu lại từng ký tự với bản bạn ghi."); }}>Tôi đã ghi ra giấy</button>}
+        </div>
+        <p role="status" class="nhat canh-giua cho-tin">{note}</p>
+        <button type="button" class="nut giua" disabled={!kept} onClick={onDone}>{first ? "Vào giang hồ" : "Đóng"}</button>
       </div>
-      <p role="status" class="note">{note}</p>
-      <button type="button" class="solid" disabled={!kept} onClick={onDone}>{first ? "Vào giang hồ" : "Đóng"}</button>
-    </section>
+    </Bang>
   );
 }

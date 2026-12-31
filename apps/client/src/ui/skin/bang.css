@@ -1,0 +1,150 @@
+/* ===== THANH PHONG: phần của các bảng lớn =====
+   Khung và mảnh dùng chung cho Bang.tsx. Mọi màu và hình của bảng nằm ở đây hoặc trong kit.css; tệp .css của từng bảng chỉ xếp chỗ. */
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Khung phủ kín màn. Mép trên chừa dải tài nguyên. Màn to thì phóng cả bảng cho vừa mắt. */
+.khung{position:absolute;inset:0;z-index:2;pointer-events:auto;display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);place-items:center;overflow:hidden;--dem-2:#3a5262;
+  padding:calc(42px + env(safe-area-inset-top)) max(40px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(40px,env(safe-area-inset-left))}
+.khung.cao{z-index:4}
+#hud .khung :is(h1,h2,h3,h4,p,dl,dd,ul,ol,blockquote,fieldset){margin:0;padding:0;border:0;list-style:none;font:inherit;min-width:0}
+.khung>.man{animation:hien-man .16s ease-out}
+/* Reset mọi luật cũ trùng tên lớp (.join, .dialog, .guild...) rồi mới dựng khung */
+#hud .khung>.bang{position:relative;inset:auto;transform:none;z-index:auto;width:min(100%,800px);height:min(100%,390px);max-width:none;max-height:none;overflow:visible;background:none;border-radius:0;gap:0;font-size:14px;line-height:1.3;
+  display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr);padding:34px 22px 16px;animation:bung .16s cubic-bezier(.2,.8,.3,1)}
+#hud .khung>.bang.co-the{grid-template-columns:142px minmax(0,1fr);padding-left:0}
+#hud .khung>.bang.vua{width:min(100%,640px)} #hud .khung>.bang.nho{width:min(100%,520px)}
+#hud .khung>.bang.gon{height:auto;max-height:100%}
+@keyframes bung{from{opacity:0;transform:scale(.94) translateY(8px)}}
+@keyframes hien-man{from{opacity:0}}
+@media (min-width:601px){.co-the>.long{padding-left:18px}}
+.canh{right:8px;bottom:8px;width:min(470px,60%);aspect-ratio:470/193;background:url(./hinh/may-gio.webp) 100% 100%/contain no-repeat;opacity:.42}
+.bang>header{position:absolute;left:0;right:0;top:-27px;display:flex;justify-content:center;align-items:center;pointer-events:none;z-index:1}
+#hud .bang>header>.ten{position:relative;min-width:280px;max-width:calc(100% - 60px);padding:0 78px 5px;font:700 20px/24px var(--ten)}
+#hud .bang>header>.ten.dai-chu{font-size:17px;padding-inline:70px}
+#hud .bang>header>.phu{position:absolute;left:50%;top:48px;transform:translateX(-50%);color:var(--dem-2);font-size:13px;line-height:16px;white-space:nowrap}
+.bang>.dong{right:-9px;top:-10px;z-index:1;background:url(./hinh/dau-x.webp) 8px 8px/20px 20px no-repeat,url(./hinh/tron-nga.webp) center top/100% auto no-repeat}
+#hud .bang>.close{margin:0;width:36px;height:38px;border:0}
+.bang>nav{display:flex;flex-direction:column;padding-left:12px;min-height:0;overflow:visible}
+.the-bai{flex:0 1 45px;min-height:44px}
+.the-bai .bao{left:30px;top:1px}
+.bao.cham-bao{min-width:10px;width:10px;height:10px;padding:0;border-radius:50%} .the-bai .cham-bao{left:33px;top:5px}
+.the-bai img{filter:drop-shadow(0 1px 1.5px rgba(39,95,139,.4))}
+
+/* Vùng nội dung. .cuon: dài thì cuộn, mép dưới tan dần để biết là còn nữa */
+.long{min-width:0;min-height:0;display:grid;align-content:stretch;position:relative}
+.cuon{overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;min-height:0;padding-bottom:14px;-webkit-mask-image:linear-gradient(#000 calc(100% - 16px),transparent);mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}
+.cuon::-webkit-scrollbar{display:none}
+
+.thanh{display:block}
+/* Hình chưa có tệp thì để trống, không hiện khung ảnh hỏng */
+.bang img:not([src]){visibility:hidden}
+.bang .cap{font-family:var(--chu)}
+
+/* Chữ */
+.nhat{color:var(--dem-2)} .thieu,.res.thieu{color:var(--son-3)} .tot{color:var(--lam-3)}
+.to{font:700 20px/24px var(--ten)} .vua-chu{font:700 16px/20px var(--ten)}
+#hud .khung li{margin:0;padding:0;border:0}
+#hud .khung :is(.to,h2.to,h3.to){font:700 20px/24px var(--ten)} #hud .khung :is(.vua-chu,h3.vua-chu,h4.vua-chu){font:700 16px/20px var(--ten)}
+#hud .khung .so-to{font:800 20px/24px var(--chu)}
+.nho-chu,.bang small{font-size:13px;line-height:16px;font-weight:700}
+.canh-giua{text-align:center}
+
+/* Tài nguyên */
+.res{display:inline-flex;align-items:center;gap:3px;font-size:15px;line-height:20px;white-space:nowrap}
+.res b{font-weight:800} .res small{margin-left:2px}
+#hud .khung .res-hang{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px}
+
+/* Nút */
+.bang .nut{height:44px;flex:none}
+.bang .nut:disabled{cursor:default;color:var(--dem-2);text-shadow:0 1px 0 rgba(255,255,255,.6)}
+.bang .nut:disabled::before{border-image-source:url(./hinh/nut-tat.webp)}
+.bang .nut:disabled:active{transform:none;filter:none}
+.bang .nut.hep{min-width:74px;padding-inline:15px} .bang .nut.hep::before{border-width:0 20px;border-image-width:0 20px}
+.bang .nut:not(:disabled):active::after,.the-bai:active::after{content:"";position:absolute;inset:-16px -18px;z-index:-2;border-style:solid;border-width:0 42px;border-image:url(./hinh/quang-nut.webp) 0 84 fill/0 42px stretch}
+/* Nút chữ: việc ít dùng. Gạch chân mảnh, vùng chạm vẫn 44 */
+#hud .khung .chu-nut{min-height:44px;padding:0 6px;color:var(--lam-3);font-weight:800;font-size:14px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+#hud .khung .chu-nut.son{color:var(--son-3)}
+#hud .khung .chu-nut:disabled{color:var(--dem-2);text-decoration:none;cursor:default}
+.tp :focus-visible{outline:2px solid var(--lam-3);outline-offset:2px;border-radius:6px}
+
+/* Món được chọn mang lá cờ lam, như thẻ đang mở */
+.co{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:26px;padding:0 16px 1px 8px;color:var(--dem-2);font-size:14px;white-space:nowrap;isolation:isolate}
+:is(.chon,[aria-pressed="true"],[aria-selected="true"],:has(>input:checked))>.co,.co:is(.chon,[aria-pressed="true"],[aria-selected="true"]){color:#fff;text-shadow:0 1px 2px rgba(16,52,76,.75)}
+:is(.chon,[aria-pressed="true"],[aria-selected="true"],:has(>input:checked))>.co::before,.co:is(.chon,[aria-pressed="true"],[aria-selected="true"])::before{content:"";position:absolute;inset:0;z-index:-1;border-style:solid;border-width:0 16px 0 6px;border-image:url(./hinh/the-chon.webp) 0 48 0 12 fill/0 16px 0 6px stretch}
+.co small{font-size:12px;opacity:1}
+button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+
+/* Hình đứng trên mây */
+.de{position:relative;display:block;flex:none;width:84px;height:68px;background:url(./hinh/de-may.webp) 50% 100%/84px 26px no-repeat}
+.de>img{position:absolute;left:14px;top:0;filter:drop-shadow(0 1px 1.5px rgba(39,95,139,.4)) drop-shadow(0 0 4px rgba(63,132,184,.42))}
+.de112{width:180px;height:130px;background-size:180px 56px} .de112>img{left:34px}
+/* Vệt nước lam: chỉ cho việc đang chạy */
+.chay{position:relative;isolation:isolate}
+.chay::before{content:"";position:absolute;inset:-14px -20px;z-index:-1;background:url(./hinh/vet-lam.webp) 0 0/100% 100% no-repeat;pointer-events:none}
+
+/* Mặt hiệp khách */
+.bang .cd{position:relative;display:block}
+.cd>i.vong{background:url(./hinh/vong-chan-dung.webp) 0 0/100% 100% no-repeat}
+.cd>.cap{position:absolute;left:19px;top:41px}
+.cd.mo>.mat{filter:grayscale(.85) opacity(.6)}
+.cd.trong>.mat{background:var(--nga-3)}
+.cd.trong>.mat::after{content:"";position:absolute;left:13px;top:13px;width:18px;height:18px;background:linear-gradient(var(--dem-2),var(--dem-2)) 50%/100% 2.5px no-repeat,linear-gradient(var(--dem-2),var(--dem-2)) 50%/2.5px 100% no-repeat}
+
+/* Thanh kéo: rãnh giấy, phần đã chọn màu lam, núm tròn ngà */
+.keo{position:relative;display:block;height:44px;flex:1;min-width:0}
+.keo::before,.keo>i{content:"";position:absolute;left:0;top:17px;height:10px;border-style:solid;border-width:0 7px;pointer-events:none}
+.keo::before{right:0;border-image:url(./hinh/thanh-nen.webp) 0 14 fill/0 7px stretch}
+.keo>i{display:var(--an,block);width:calc(14px + (100% - 28px)*var(--n));border-image:url(./hinh/thanh-lam.webp) 0 14 fill/0 7px stretch}
+.keo>input{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:44px;margin:0;background:none;cursor:pointer;touch-action:none}
+.keo>input::-webkit-slider-runnable-track{height:44px;background:none}
+.keo>input::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:29px;margin-top:7px;border:0;background:url(./hinh/tron-nga.webp) center/100% auto no-repeat}
+.keo>input::-moz-range-thumb{width:28px;height:29px;border:0;border-radius:0;background:url(./hinh/tron-nga.webp) center/100% auto no-repeat}
+.keo>input:disabled{opacity:.55;cursor:default}
+
+/* Ô nhập: một vệt nước nhạt và nét lam ở chân, không đóng hộp */
+#hud .khung :is(input[type="text"],input:not([type]),textarea){font:700 16px/20px var(--chu);width:100%;min-width:0;min-height:44px;padding:0 10px;border:0;border-bottom:2px solid var(--lam);border-radius:6px 6px 0 0;background:rgba(147,196,227,.2);color:var(--dem);user-select:text}
+#hud .khung input::placeholder{color:var(--dem-2);opacity:1}
+
+/* Dải giấy để viết tên: hai đầu vàng, chữ khắc giữa */
+#hud .khung .dai-ten-nhap{position:relative;display:block;width:min(100%,320px);height:44px;isolation:isolate}
+.dai-ten-nhap::before{content:"";position:absolute;inset:-1px 0 -2px;z-index:-1;border-style:solid;border-width:0 24px;border-image:url(./hinh/nut-tat.webp) 0 48 fill/0 24px stretch;filter:brightness(1.07)}
+#hud .khung .dai-ten-nhap>input{height:44px;padding:0 30px 3px;border:0;background:none;text-align:center;font:700 18px/24px var(--ten)}
+#hud .khung .dai-ten-nhap>input.code{font:800 15px/20px var(--chu);padding-inline:26px}
+#hud .khung .dai-ten-nhap>input:focus-visible{outline:0} .dai-ten-nhap:has(:focus-visible)::before{border-image-source:url(./hinh/nut-kim.webp);filter:brightness(1.12) saturate(.75)}
+
+/* Thợ, dấu tích, mũi tên: hình nhỏ trong chữ */
+.bua,.dau-dung,.dau-x{display:inline-block;flex:none;width:20px;height:20px;background:url(./hinh/bua.webp) center/contain no-repeat}
+.dau-dung{background-image:url(./hinh/dau-dung.webp)} .dau-x{background-image:url(./hinh/dau-x.webp)} .bua.ban{opacity:.35}
+.mui{display:inline-block;width:8px;height:8px;margin:0 4px 3px;border:solid currentcolor;border-width:0 2px 2px 0;transform:rotate(45deg)} .mui.len{transform:rotate(225deg);margin-bottom:-2px} .mui.phai{transform:rotate(-45deg);margin:0 2px}
+
+@media (max-width:600px){
+  .khung{padding:calc(76px + env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom))}
+  #hud .khung>.bang{width:100%;height:min(100%,720px);padding:36px 16px 18px}
+  #hud .khung>.bang.co-the{grid-template:auto minmax(0,1fr)/minmax(0,1fr);padding-left:16px;gap:10px}
+  .bang>.dong{right:-6px;top:-14px}
+  #hud .bang>header>.ten{min-width:0;padding-inline:80px;font-size:19px;max-width:calc(100% - 44px)}
+  #hud .bang>header>.ten.dai-chu{padding-inline:58px;font-size:15px}
+  .bang>nav{flex-direction:row;padding:0;margin:0 -8px;justify-content:space-between}
+  .the-bai{flex:1 1 0;min-width:0;width:auto;height:54px;padding:0;flex-direction:column;justify-content:center;gap:2px;font-size:12px;line-height:14px}
+  .the-bai.chon{color:var(--dem);text-shadow:none} .the-bai.chon::before{left:50%;top:-1px;width:26px;height:36px;margin-left:-29px;border-width:0 16px;border-image:url(./hinh/nut-lam.webp) 0 48 fill/0 16px stretch}
+  .the-bai .bao{left:calc(50% + 6px);top:-3px} .the-bai .cham-bao{left:calc(50% + 9px);top:0} .canh{width:80%}
+}
+/* Máy tính: phóng cả khung, hình ở mật độ 2x nên vẫn nét */
+@media (min-width:1000px) and (min-height:560px){.khung{zoom:1.3}}
+@media (min-width:1500px) and (min-height:800px){.khung{zoom:1.6}}
+@media (prefers-reduced-motion:reduce){.khung>.man,#hud .khung>.bang{animation:none}}
+/* Chấm đếm việc: đầy thì lam, ô cuối vàng vì có thưởng lớn */
+.cham-hang li{width:14px;height:14px;border-radius:50%;background:var(--nga-3)} .cham-hang li.lon{background:var(--kim)} .cham-hang li.on{background:var(--lam)}
+/* Mặt đang chọn: quầng vàng */
+.mat-hang [aria-pressed="true"] .cd{isolation:isolate;transform:scale(1.14)}
+.mat-hang [aria-pressed="true"] .cd::before{content:"";position:absolute;inset:-9px;z-index:-1;background:url(./hinh/hao-quang.webp) center/100% 100% no-repeat;filter:saturate(1.6) brightness(.86)}
+/* Quân còn, trọng thương, mất: lam, vàng, son, luôn có chữ và số đi kèm */
+.con{background:var(--lam)} .nang{background:var(--kim)} .chet{background:var(--son)}
+.quan-so i:first-child{border-radius:6px 0 0 6px} .quan-so i:last-child{border-radius:0 6px 6px 0} .quan-so i:only-child{border-radius:6px} .ba-so dt i{border-radius:50%} .ba-so dt{color:var(--dem-2)}
+/* Dòng trong danh sách: dòng đang mở mang cờ lam */
+#hud .khung .dong-tin{display:grid;grid-template-columns:28px minmax(0,1fr) 20px;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 22px 4px 12px;text-align:left;font-weight:700;isolation:isolate} .dong-tin small{color:var(--dem-2)}
+.dong-tin.chon{color:#fff;text-shadow:0 1px 2px rgba(16,52,76,.75)} .dong-tin.chon small{color:#fff}
+.dong-tin.chon::before{content:"";position:absolute;inset:1px 0;z-index:-1;border-style:solid;border-width:0 24px 0 6px;border-image:url(./hinh/the-chon.webp) 0 48 0 12 fill/0 24px 0 6px stretch}
+.dong-tin.chon :is(.dau-dung,.dau-x){filter:brightness(0) invert(1)}
+#hud .khung .code.big{font:800 21px/34px var(--chu);letter-spacing:.03em;padding:6px 10px;background:rgba(147,196,227,.2);border-bottom:2px solid var(--lam);border-radius:6px 6px 0 0;color:var(--dem);user-select:all}
+.phai label:has(:focus-visible){outline:2px solid var(--lam-3);outline-offset:4px;border-radius:6px}

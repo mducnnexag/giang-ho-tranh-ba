@@ -1,16 +1,17 @@
 import {
   BUILDINGS, BUILDING_IDS, CONFIG, ECONOMY, HEROES, HERO_IDS, HERO_MAX_LEVEL, MARTIAL, PRODUCER, RESOURCE_IDS, SECTS, TIERS, TIER_NAMES, TROOPS, TROOP_IDS,
   affordableIn, armyCapacity, armySlots, checkRecruit, checkTrain, checkHeal, checkUpgrade, countTroops, expToNext, healPlan, heroPrice, heroSeats, infirmaryBeds, isBigQuest, isQuestDone, isTierOpen,
-  nextQuestDay, passivesAt, plannedLevel, questCredits, questGoal, questProgress, questReward, resourcesAt, spellAt, startsNow, storage, trainBatch, trainCost, trainTime, upgradeCost, upgradeNeeds, upgradeTime,
+  nextQuestDay, outputAt, passivesAt, plannedLevel, questCredits, questGoal, questProgress, questReward, resourcesAt, spellAt, startsNow, storage, trainBatch, trainCost, trainTime, upgradeCost, upgradeNeeds, upgradeTime,
   woundedCount,
-  type BuildingId, type Economy, type HeroId, type Resources, type Tier, type TroopId, type Troops,
+  type BuildingId, type Economy, type HeroId, type Tier, type TroopId,
 } from "@giang-ho/core";
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
-import { SectMark } from "./Join";
-import { Portrait } from "./Portrait";
-import { ResIcon } from "./ResourceBar";
-import { ECONOMY_ERRORS, RESOURCE_NAMES, economyAt, effectAt, modsText, num, questTalk, questTitle, span, spellText, useClock } from "./economy-text";
+import { Bang, De, HE, Keo, Mat, Res, ResRow, SectMark, Thanh, type The } from "./Bang";
+import { Icon } from "./Icon";
+import { ECONOMY_ERRORS, RESOURCE_NAMES, economyAt, effectAt, modsText, num, percent, questTalk, questTitle, span, spellText, useClock } from "./economy-text";
+import { sum } from "./text";
+import { clock } from "./time";
 import "./panels.css";
 
 export type SectTab = "cong_trinh" | "luyen_quan" | "y_quan" | "hiep_khach" | "ky_nhan";
@@ -39,11 +40,13 @@ export interface SectPanelProps {
   /** Giờ máy chủ lúc vẽ. Đếm ngược tự chạy tiếp từ giờ này */
   now: number;
   tab: SectTab;
-  /** Vừa mở bảng thì cuộn tới nhà này */
+  /** Vừa mở bảng thì chọn sẵn nhà này */
   look?: BuildingId | null;
   /** Đang gửi một lệnh: khóa mọi nút ra lệnh */
   sending: boolean;
   a: SectActions;
+  /** Nhờ cả bang giúp xây. Chưa vào bang thì để trống */
+  help?: { asked: readonly BuildingId[]; ask: (ct: BuildingId) => void };
 }
 
 interface TabProps {
@@ -51,54 +54,256 @@ interface TabProps {
   now: number;
   sending: boolean;
   a: SectActions;
-  /** Mở thẻ Công trình và cuộn tới nhà này */
+  help?: SectPanelProps["help"];
+  /** Mở thẻ Công trình và chọn nhà này */
   toBuild: (ct: BuildingId) => void;
 }
 
-const TABS: [SectTab, string][] = [["cong_trinh", "Công trình"], ["luyen_quan", "Luyện quân"], ["y_quan", "Y Quán"], ["hiep_khach", "Hiệp khách"], ["ky_nhan", "Kỳ Nhân"]];
+/** Đếm ngược: dưới một giờ thì chạy từng giây, lâu hơn thì nói bằng chữ. */
+const left = (ms: number) => (ms < 3_600_000 ? clock(ms) : span(ms));
 
-// ---------------------------------------------------------------- Mảnh dùng chung
-
-const Bar = ({ value, max, label }: { value: number; max: number; label: string }) => (
-  <div class="bar" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}><i style={{ width: `${max ? Math.min(100, (100 * value) / max) : 0}%` }} /></div>
-);
-
-/** Việc đang chạy: tên, đếm ngược và thanh tiến độ. */
+/** Việc đang chạy: vệt nước lam, thanh tiến độ và đếm ngược. */
 const Job = ({ name, t0, t1, now }: { name: string; t0: number; t1: number; now: number }) => (
-  <div class="job">
-    <p><strong>{name}</strong><span>còn {span(t1 - now)}</span></p>
-    <Bar value={Math.max(0, now - t0)} max={t1 - t0} label={name} />
-  </div>
+  <div class="viec"><Thanh value={Math.max(0, now - t0)} max={t1 - t0} nhan={name} /><time>{left(t1 - now)}</time></div>
 );
 
-/** Giá. Thứ nào thiếu thì tô đỏ và ghi rõ thiếu bao nhiêu. */
-function Cost({ cost, have }: { cost: Resources; have: Resources }) {
+// ---------------------------------------------------------------- Công trình
+
+/** Nên nâng gì trước: theo việc Kỳ Nhân, không thì thứ Tổng Đàn đang cần. */
+function advice(e: Economy): BuildingId {
+  const q = e.viec.dang;
+  return q.loai === "khoi_cong" && !isQuestDone(e) ? q.ct : (upgradeNeeds(e, "tong_dan")[0]?.ct ?? "tong_dan");
+}
+
+interface Step { nut?: string; nhan?: string; lam?: () => void; kim?: boolean; ly?: ComponentChildren; cho?: number }
+
+/** Bước tiếp theo của một công trình: nút gì, và nếu chưa làm được thì vì sao. */
+function step({ e, now, a, toBuild }: TabProps, ct: BuildingId): Step {
+  const cap = plannedLevel(e, ct) + 1, bad = checkUpgrade(e, ct, now), nhan = `Nâng lên cấp ${cap}: ${BUILDINGS[ct].name}`;
+  if (bad === "cap_toi_da") return { ly: <span class="nhat">Cấp cao nhất</span> };
+  if (bad === "thieu_dieu_kien") {
+    const need = upgradeNeeds(e, ct)[0]!, name = BUILDINGS[need.ct].name;
+    return { nut: "Đi nâng", nhan: `Cần ${name} cấp ${need.cap}, đi nâng`, lam: () => toBuild(need.ct), kim: true, ly: <>Cần {name} {need.cap}</> };
+  }
+  if (bad === "hang_cho_day") return { nut: "Nâng", nhan, ly: "Thợ bận" };
+  if (bad === "thieu_tai_nguyen") {
+    const cost = upgradeCost(ct, cap), have = resourcesAt(e, now), wait = affordableIn(e, cost, now), id = RESOURCE_IDS.find((r) => (wait === null ? cost[r] > storage(e)[r] : cost[r] > have[r]))!;
+    if (wait === null) return { nut: "Nâng kho", nhan: `Kho ${RESOURCE_NAMES[id]} quá nhỏ, nâng ${BUILDINGS[PRODUCER[id]].name}`, lam: () => toBuild(PRODUCER[id]), kim: true, ly: <><Icon ten={`res-${id}`} co={20} />Kho {RESOURCE_NAMES[id]} nhỏ</> };
+    return { nut: "Nâng", nhan, ly: <><Icon ten={`res-${id}`} co={20} />Thiếu {RESOURCE_NAMES[id]}</>, cho: wait };
+  }
+  return { nut: startsNow(e, ct) ? "Nâng" : "Xếp chờ", nhan: startsNow(e, ct) ? nhan : `Xếp chờ, ${nhan[0]!.toLowerCase()}${nhan.slice(1)}`, lam: () => a.upgrade(ct) };
+}
+
+const StepButton = ({ s, sending, goi }: { s: Step; sending: boolean; goi?: boolean }) =>
+  s.nut ? <button type="button" class={`nut${s.kim ? " kim" : ""}${goi && s.lam ? " goi" : ""}`} aria-label={s.nhan} disabled={!s.lam || sending} onClick={s.lam}>{s.nut}</button> : null;
+
+/** Đang chờ thợ tới cấp nào. Lệnh hủy luôn bỏ việc cấp cao nhất của nhà đó. */
+const queued = (e: Economy, ct: BuildingId) => e.cho.find((j) => j.ct === ct && j.cap === plannedLevel(e, ct));
+
+const HelpButton = ({ p, ct }: { p: TabProps; ct: BuildingId }) => {
+  if (!p.help) return null;
+  const asked = p.help.asked.includes(ct);
+  return <button type="button" class="nut kim" disabled={asked || p.sending} aria-label={asked ? undefined : `Nhờ giúp xây ${BUILDINGS[ct].name}`} onClick={() => p.help!.ask(ct)}>{asked ? "Đang nhờ" : "Nhờ giúp"}</button>;
+};
+
+/** Lên cấp thì được thêm gì, chỉ bằng số. */
+function Gain({ e, ct, cap }: { e: Economy; ct: BuildingId; cap: number }) {
+  const at = (n: number): Economy => ({ ...e, cap: { ...e.cap, [ct]: n } }), now = e.cap[ct];
+  const res = RESOURCE_IDS.find((id) => PRODUCER[id] === ct);
+  const [f, unit]: [(n: number) => string, string] = res ? [(n) => num(outputAt(n)), "mỗi giờ"]
+    : ct === "tong_dan" ? [(n) => num(armyCapacity(at(n))), "quân mỗi đạo"]
+    : ct === "luyen_vo" ? [(n) => num(trainBatch(at(n))), "người mỗi đợt"]
+    : ct === "y_quan" ? [(n) => num(infirmaryBeds(at(n))), "chỗ nằm"]
+    : ct === "tang_kinh" ? [(n) => `+${percent(ECONOMY.hero.studyPerLevel * (n - 1))}`, "kinh nghiệm"]
+    : [(n) => String(heroSeats(at(n))), "chỗ hiệp khách"];
+  const [x, y] = [f(now), f(cap)];
+  return <p class="loi">{res && <Icon ten={`res-${res}`} co={20} />}<b>{x}</b>{x !== y && <><i class="mui phai" /><b class="tot">{y}</b></>}<span class="nhat">{unit}</span></p>;
+}
+
+function MainBuild(p: TabProps & { ct: BuildingId }) {
+  const { e, now, sending, a, ct } = p, s = step(p, ct), job = e.xay.find((j) => j.ct === ct), wait = queued(e, ct), cap = plannedLevel(e, ct) + 1, more = cap <= ECONOMY.build.maxLevel;
+  const [read, setRead] = useState(false), q = e.viec.dang, wanted = q.loai === "khoi_cong" && q.ct === ct && !isQuestDone(e);
   return (
-    <ul class="cost">
-      {RESOURCE_IDS.filter((id) => cost[id] > 0).map((id) => {
-        const lack = Math.ceil(cost[id] - have[id]);
-        return <li key={id} class={lack > 0 ? "lack" : undefined}><ResIcon id={id} /><span class="sr">{RESOURCE_NAMES[id]}</span>{num(cost[id])}{lack > 0 && <small>thiếu {num(lack)}</small>}</li>;
-      })}
-    </ul>
+    <div class={`chinh${job ? " dang" : ""}`}>
+      <button type="button" class="hinh-lon" aria-expanded={read} aria-label={`${BUILDINGS[ct].name} dùng làm gì`} onClick={() => setRead(!read)}>
+        <De ten={`ct-${ct}`} co={112} /><span class="to hang"><span class="cap">{e.cap[ct]}</span>{BUILDINGS[ct].name}<i class={`mui${read ? " len" : ""}`} /></span>
+      </button>
+      {read ? <p class="doc">{BUILDINGS[ct].use} Hiện có {effectAt(e, ct, e.cap[ct])}.{more && ` Cấp ${cap}: ${effectAt(e, ct, cap)}.`}</p> : (
+        <>
+          {job && <div class="chay rong"><Job name={`${BUILDINGS[ct].name} lên cấp ${job.cap}`} t0={job.t0} t1={job.t1} now={now} /></div>}
+          {wait && <p class="hang giua">Chờ thợ, cấp {wait.cap}<button type="button" class="chu-nut" disabled={sending} aria-label={`Hủy việc chờ ${BUILDINGS[ct].name}`} onClick={() => a.cancel(ct)}>Hủy</button></p>}
+          {more && !job && !wait && <Gain e={e} ct={ct} cap={cap} />}
+          {more && <ResRow gia={upgradeCost(ct, cap)} co={resourcesAt(e, now)} />}
+          {s.cho !== undefined ? <p class="thieu">Đủ sau {span(s.cho)}</p> : more && s.lam && !s.kim ? <p class="nhat">{span(upgradeTime(ct, cap, e.tocXay))}</p> : s.ly && <p class="hang giua thieu">{s.ly}</p>}
+        </>
+      )}
+      <div class="hang giua">{job && <HelpButton p={p} ct={ct} />}<StepButton s={s} sending={sending} goi={wanted} /></div>
+    </div>
   );
 }
 
-const troopLines = (q: Troops) => TROOP_IDS.flatMap((he) => ([2, 1, 0] as Tier[]).filter((b) => q[he][b] > 0).map((b) => ({ he, b, n: q[he][b] })));
-const TroopList = ({ q }: { q: Troops }) => (
-  <ul class="troops">{troopLines(q).map(({ he, b, n }) => <li key={he + b}><strong>{num(n)}</strong> {TROOPS[he].name} <span>{TIER_NAMES[b]}</span></li>)}</ul>
-);
+/** Một nhà ở lưới bên phải. Chạm hình hay tên thì đưa nhà đó ra giữa. */
+function SmallBuild(p: TabProps & { ct: BuildingId; onPick: () => void }) {
+  const { e, now, sending, a, ct } = p, s = step(p, ct), job = e.xay.find((j) => j.ct === ct), wait = !job && queued(e, ct);
+  return (
+    <li class={job ? "chay" : ""} data-ct={ct}>
+      <button type="button" class="hinh-nho" aria-label={`Xem ${BUILDINGS[ct].name}, cấp ${e.cap[ct]}`} onClick={p.onPick}><De ten={`ct-${ct}`} co={56} /></button>
+      <div>
+        <button type="button" class="ten-nha" tabIndex={-1} aria-hidden="true" onClick={p.onPick}><span class="cap">{e.cap[ct]}</span>{BUILDINGS[ct].name}</button>
+        {job ? <Job name={`${BUILDINGS[ct].name} lên cấp ${job.cap}`} t0={job.t0} t1={job.t1} now={now} /> : wait ? <p class="nhat">Chờ thợ, cấp {wait.cap}</p> : s.ly && <p class={`hang${s.nut ? " thieu" : ""}`}>{s.ly}</p>}
+        {job ? <HelpButton p={p} ct={ct} /> : wait ? <button type="button" class="nut kim" disabled={sending} aria-label={`Hủy việc chờ ${BUILDINGS[ct].name}`} onClick={() => a.cancel(ct)}>Hủy</button> : <StepButton s={s} sending={sending} />}
+      </div>
+    </li>
+  );
+}
 
-/** Kéo để chọn số lượng. */
-const Amount = ({ label, value, max, onChange }: { label: string; value: number; max: number; onChange: (n: number) => void }) => (
-  <div class="amount">
-    <label>{label}<output>{num(value)}</output>
-      <input type="range" min={Math.min(1, max)} max={Math.max(1, max)} step={1} value={value} disabled={max < 2} onInput={(ev) => onChange(Number(ev.currentTarget.value))} />
-    </label>
-    <button type="button" class="ghost" disabled={max < 1 || value === max} onClick={() => onChange(max)}>Tối đa</button>
-  </div>
-);
+const CREW = ["Hai thợ đều bận", "Một thợ đang rảnh", "Hai thợ đang rảnh"];
+
+function BuildTab(p: TabProps & { look: { ct: BuildingId } | null }) {
+  const { e } = p, list = useRef<HTMLUListElement>(null), [end, setEnd] = useState(false);
+  /** Nhà đầu là nhà đang chọn. Chọn nhà khác thì hai nhà đổi chỗ, các nhà còn lại đứng yên */
+  const [order, setOrder] = useState<BuildingId[]>(() => {
+    const first = p.look?.ct ?? advice(e), busy = (ct: BuildingId) => Number(plannedLevel(e, ct) > e.cap[ct]);
+    return [first, ...BUILDING_IDS.filter((ct) => ct !== first).sort((x, y) => busy(y) - busy(x))];
+  });
+  const pick = (ct: BuildingId) => setOrder((o) => o.map((x) => (x === ct ? o[0]! : x === o[0] ? ct : x)));
+  useEffect(() => { if (p.look) pick(p.look.ct); }, [p.look]);
+  const idle = ECONOMY.build.builders - e.xay.length, q = { ...p, toBuild: pick };
+  const turn = () => list.current!.scrollTo({ top: end ? 0 : list.current!.scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  return (
+    <div class="xay">
+      <MainBuild key={order[0]} {...q} ct={order[0]!} />
+      <ul class="nha-khac cuon" ref={list} onScroll={(ev) => { const l = ev.currentTarget; setEnd(l.scrollTop + l.clientHeight > l.scrollHeight - 20); }}>
+        {order.slice(1).map((ct) => <SmallBuild key={ct} {...q} ct={ct} onPick={() => pick(ct)} />)}
+      </ul>
+      <p class="chan"><button type="button" class="chu-nut" onClick={turn}>{end ? "Lên trên" : "Nhà khác"}<i class={`mui${end ? " len" : ""}`} /></button><span class="hang">{[0, 1].map((i) => <i key={i} class={`bua${i < 2 - idle ? " ban" : ""}`} />)}{CREW[idle]}</span></p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Luyện quân
+
+function TrainTab({ e, now, sending, a }: TabProps) {
+  const [he, setHe] = useState<TroopId>(SECTS[e.phai].troop), [tier, setBac] = useState<Tier>(0), [n, setN] = useState<number | null>(null);
+  const bac = isTierOpen(e, tier) ? tier : 0, have = resourcesAt(e, now), one = trainCost(bac, 1), batch = trainBatch(e);
+  const most = Math.min(batch, ...RESOURCE_IDS.map((id) => Math.floor(have[id] / one[id])));
+  // Chưa chọn thì lấy vừa đủ việc Kỳ Nhân, hoặc 50 người
+  const q = e.viec.dang, start = q.loai === "luyen" ? Math.max(1, q.can - e.viec.tienDo) : 50;
+  const count = Math.max(1, Math.min(most, n ?? start)), cost = trainCost(bac, count), bad = checkTrain(e, he, bac, count, now), wait = affordableIn(e, cost, now), run = e.luyen;
+  return (
+    <div class="luyen">
+      <div class="ba-mon" role="group" aria-label="Hệ quân">
+        {TROOP_IDS.map((id) => (
+          <button type="button" key={id} aria-pressed={he === id} onClick={() => setHe(id)}>
+            <De ten={HE[id]} co={56} /><span class="co">{TROOPS[id].name}</span>
+            <span class="hang nho-chu"><b>{num(sum(e.quan[id]))}</b><span class="nhat">người, khắc</span><Icon ten={HE[TROOPS[id].beats]} co={20} chu={TROOPS[TROOPS[id].beats].name} /></span>
+          </button>
+        ))}
+      </div>
+      <div class="bac-hang" role="group" aria-label="Bậc">
+        {([0, 1, 2] as Tier[]).map((b) => {
+          const open = isTierOpen(e, b);
+          return <button type="button" key={b} class="co" aria-pressed={bac === b} disabled={!open} onClick={() => setBac(b)}>{TIER_NAMES[b]}<small>{open ? `${num(e.quan[he][b])} người` : `cần Võ Trường ${TIERS[b].unlock}`}</small></button>;
+        })}
+      </div>
+      {run ? (
+        <div class="chay dang-luyen">
+          <De ten={HE[run.he]} co={56} /><div><p><b>{num(run.soLuong)} {TROOPS[run.he].name}</b> <span class="nhat">{TIER_NAMES[run.bac]}</span></p><Job name="Đang luyện" t0={run.t0} t1={run.t1} now={now} /></div>
+        </div>
+      ) : (
+        <>
+          <div class="so-hang"><output class="so-to">{num(count)}</output><Keo nhan="Số đệ tử" value={count} min={Math.min(1, most)} max={most} onChange={setN} /><span class="nhat">/ {num(batch)}</span></div>
+          <div class="chot">
+            <ResRow gia={cost} co={have} />
+            <span class={bad ? "thieu" : "nhat"}>{!bad ? `${span(trainTime(e, bac, count))}${bac ? `, mạnh hơn ${bac * 100 * CONFIG.combat.tierBonus}%` : ""}` : bad === "thieu_tai_nguyen" && wait ? `Đủ sau ${span(wait)}` : ECONOMY_ERRORS[bad]}</span>
+            <button type="button" class={`nut${q.loai === "luyen" && !isQuestDone(e) && !bad ? " goi" : ""}`} aria-label={`Luyện ${num(count)} đệ tử`} disabled={sending || !!bad} onClick={() => a.train(he, bac, count)}>Luyện {num(count)}</button>
+          </div>
+        </>
+      )}
+      <p class="nhat nho-chu canh-giua">{armySlots(e)} đạo quân, mỗi đạo {num(armyCapacity(e))} người</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Y Quán
+
+function HealTab({ e, now, sending, a }: TabProps) {
+  const [n, setN] = useState<number | null>(null);
+  const waiting = countTroops(e.thuong), beds = infirmaryBeds(e), used = woundedCount(e), have = resourcesAt(e, now), run = e.chua;
+  const count = Math.max(1, Math.min(waiting, n ?? waiting)), plan = healPlan(e, count), bad = checkHeal(e, count, now), wait = affordableIn(e, plan.gia, now);
+  return (
+    <div class="hai-cot">
+      <div class="cot-hinh">
+        <De ten="ct-y_quan" co={112} /><p class="to hang"><span class="cap">{e.cap.y_quan}</span>Y Quán</p>
+        <div class="rong"><Thanh value={used} max={beds} nhan="Chỗ nằm" /></div><p><b>{num(used)}</b> <span class="nhat">trên {num(beds)} chỗ nằm</span></p>
+      </div>
+      <div class="cot-viec">
+        {run && <div class="chay"><p class="canh-giua">Đang chữa <b>{num(countTroops(run.quan))}</b> người</p><Job name="Đang chữa" t0={run.t0} t1={run.t1} now={now} /></div>}
+        {waiting > 0 ? (
+          <>
+            <ul class="thuong">{TROOP_IDS.filter((h) => sum(e.thuong[h])).map((h) => (
+              <li key={h} class="hang"><Icon ten={HE[h]} co={28} chu={TROOPS[h].name} /><b class="so-to">{num(sum(e.thuong[h]))}</b><small class="nhat">{([0, 1, 2] as Tier[]).filter((b) => e.thuong[h][b]).map((b) => `${TIER_NAMES[b]} ${num(e.thuong[h][b])}`).join(", ")}</small></li>
+            ))}</ul>
+            {!run && <>
+              <div class="so-hang"><output class="so-to">{num(count)}</output><Keo nhan="Số người chữa" value={count} min={1} max={waiting} onChange={setN} /><span class="nhat">/ {num(waiting)}</span></div>
+              <ResRow gia={plan.gia} co={have} />
+              <p class={`canh-giua ${bad ? "thieu" : "nhat"}`}>{!bad ? span(plan.ms) : bad === "thieu_tai_nguyen" && wait ? `Đủ sau ${span(wait)}` : ECONOMY_ERRORS[bad]}</p>
+              <button type="button" class="nut giua" aria-label={`Chữa ${num(count)} người`} disabled={sending || !!bad} onClick={() => a.heal(count)}>Chữa {num(count)}</button>
+            </>}
+          </>
+        ) : !run && <><p class="to canh-giua">Không ai bị thương</p><p class="nhat canh-giua">Trọng thương về nằm ở đây. Hết chỗ thì tự khỏi, không ai mất.</p></>}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Hiệp khách
+
+function Hero({ e, sending, a, id, toBuild }: TabProps & { id: HeroId }) {
+  const h = HEROES[id], own = e.hiepKhach.find((x) => x.id === id), at = own ?? { id, cap: HERO_MAX_LEVEL }, bad = checkRecruit(e, id), price = heroPrice(e) ?? 0, [open, setOpen] = useState<number | null>(null);
+  const traits: [string, string, string][] = [[h.skill.name, h.skill.about, spellText(spellAt(at))], ...passivesAt(at).map((m, i): [string, string, string] => [h.passives[i]!.name, h.passives[i]!.about, modsText(m)])];
+  return (
+    <div class="hiep">
+      <div>
+        <p class="to hang">{h.sect && <SectMark sect={h.sect} />}{h.name}</p>
+        <p class="nhat">{h.sect ? SECTS[h.sect].name : "Khách tự do"}. {h.style}</p>
+        {own ? <><div class="hang"><span class="cap">{own.cap}</span>{own.cap < HERO_MAX_LEVEL ? <><span class="rong"><Thanh value={own.kinhNghiem} max={expToNext(own.cap)} nhan="Kinh nghiệm" /></span><small class="nhat">{num(own.kinhNghiem)}/{num(expToNext(own.cap))}</small></> : "Cấp cao nhất"}</div>
+          <button type="button" class="nut kim" aria-label="Lắp võ học cho hiệp khách" onClick={a.martial}>Lắp võ học</button></>
+        : <><p class={`hang${bad === "thieu_danh_vong" ? " thieu" : ""}`}><Res id="danhVong" n={price} thieu={bad === "thieu_danh_vong" ? price - e.danhVong : 0} /></p>
+          {bad === "tuu_quan_day" ? <button type="button" class="nut kim" aria-label="Tửu Quán hết chỗ, nâng thêm" onClick={() => toBuild("tuu_quan")}>Nâng Tửu Quán</button>
+            : <button type="button" class="nut" aria-label={`Mời ${h.name} về môn phái`} disabled={sending || !!bad} onClick={() => a.recruit(id)}>Mời</button>}</>}
+      </div>
+      <ul class="tai">
+        {traits.map(([name, about, gain], i) => (
+          <li key={name}><button type="button" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}><b>{name}</b>{i === 0 && <small class="nhat"> tuyệt kỹ</small>}<span>{open === i ? about : gain[0]!.toUpperCase() + gain.slice(1)}</span></button></li>
+        ))}
+        {!own && <li class="nhat nho-chu">Số ở cấp {HERO_MAX_LEVEL}. Cấp 1 bằng 40%.</li>}
+      </ul>
+    </div>
+  );
+}
+
+function HeroTab(p: TabProps) {
+  const { e } = p, own = e.hiepKhach.map((h) => h.id), rest = HERO_IDS.filter((id) => !own.includes(id)).sort((x, y) => Number(HEROES[y].sect === e.phai) - Number(HEROES[x].sect === e.phai));
+  const all = [...own, ...rest], [pick, setPick] = useState<HeroId>(() => rest.find((id) => !checkRecruit(e, id)) ?? all[0]!);
+  return (
+    <div class="khach">
+      <div class="mat-hang" role="group" aria-label="Hiệp khách">
+        {all.map((id) => <button type="button" key={id} aria-pressed={id === pick} aria-label={`${HEROES[id].name}${own.includes(id) ? "" : ", chưa mời"}`} onClick={() => setPick(id)}><Mat id={id} cap={e.hiepKhach.find((h) => h.id === id)?.cap} mo={!own.includes(id)} /></button>)}
+      </div>
+      <Hero key={pick} {...p} id={pick} />
+      <p class="chan"><span class="nhat">{own.length}/{heroSeats(e)} chỗ ở Tửu Quán</span><span class="hang nhat">Đang có <Res id="danhVong" n={e.danhVong} /></span></p>
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------- Kỳ Nhân
+
+/** Nút nhắc việc của màn chính cũ. Bỏ khi màn chính mới đã gộp. */
+export function QuestPill({ economy, now, onOpen }: { economy: Economy; now: number; onOpen: () => void }) {
+  const e = economyAt(economy, useClock(now));
+  return <button type="button" class="pill" onClick={onOpen}>{questTitle(e.viec.dang)}</button>;
+}
 
 /** Việc này làm ở thẻ nào, hay ở ngoài bản đồ. */
 export function questPlace(e: Economy): { tab: SectTab; look?: BuildingId } | { map: MapQuest } {
@@ -111,248 +316,32 @@ export function questPlace(e: Economy): { tab: SectTab; look?: BuildingId } | { 
   }
 }
 
-function QuestButton({ e, now, sending, a, toBuild }: TabProps) {
-  if (isQuestDone(e)) {
-    const wait = questCredits(e, now) <= 0;
-    return <button type="button" class="solid" disabled={sending || wait} onClick={a.claim}>{wait ? `Hết lượt, nhận sau ${span(nextQuestDay(now) - now)}` : "Nhận thưởng"}</button>;
-  }
-  const place = questPlace(e);
+function QuestTab({ e, now, sending, a, toBuild }: TabProps) {
+  const q = e.viec.dang, r = questReward(e), every = ECONOMY.quest.bigEvery, credits = questCredits(e, now), done = e.viec.xong % every, room = storage(e), have = resourcesAt(e, now), ready = isQuestDone(e);
+  const spill = ready && RESOURCE_IDS.some((id) => have[id] + r[id] > room[id]), place = questPlace(e), next = span(nextQuestDay(now) - now);
   const go = () => { if ("map" in place) a.toMap(place.map); else if (place.look) toBuild(place.look); else a.open(place.tab); };
-  return <button type="button" class="ghost" onClick={go}>{"map" in place ? "Ra bản đồ" : "Chỉ chỗ"}</button>;
-}
-
-const questCount = (e: Economy) => { const goal = questGoal(e.viec.dang); return goal > 1 ? ` (${num(questProgress(e))}/${num(goal)})` : ""; };
-
-/** Dải nhắc việc ở đầu mỗi thẻ, để lúc nào cũng thấy bước tiếp theo. */
-const QuestStrip = (p: TabProps) => (
-  <div class={`strip${isQuestDone(p.e) ? " done" : ""}`}>
-    <p><small>{isQuestDone(p.e) ? "Xong việc Kỳ Nhân giao" : "Việc Kỳ Nhân giao"}</small>{questTitle(p.e.viec.dang)}{questCount(p.e)}</p>
-    <QuestButton {...p} />
-  </div>
-);
-
-/** Nút nhắc việc cho màn hình bản đồ. */
-export function QuestPill({ economy, now, onOpen }: { economy: Economy; now: number; onOpen: () => void }) {
-  const e = economyAt(economy, useClock(now)), done = isQuestDone(e);
-  return <button type="button" class={`pill quest-pill${done ? " done" : ""}`} onClick={onOpen}>{questTitle(e.viec.dang)}<small>{done ? "Xong rồi, chạm để nhận thưởng" : `Việc Kỳ Nhân giao${questCount(e)}`}</small></button>;
-}
-
-function QuestTab(p: TabProps) {
-  const { e, now, sending, a } = p, q = e.viec.dang, r = questReward(e), every = ECONOMY.quest.bigEvery;
-  const credits = questCredits(e, now), done = e.viec.xong % every, room = storage(e), have = resourcesAt(e, now);
-  const spill = RESOURCE_IDS.some((id) => have[id] + r[id] > room[id]);
   return (
-    <>
-      <blockquote>{questTalk(e)}</blockquote>
-      <div class="box quest">
-        <h3>{questTitle(q)}</h3>
-        <Bar value={questProgress(e)} max={questGoal(q)} label="Tiến độ" />
-        <p class="note">{isQuestDone(e) ? "Đã xong." : questGoal(q) > 1 ? `Đã làm ${num(questProgress(e))} trên ${num(questGoal(q))}.` : "Chưa xong."}</p>
-        <p class="gain">{isBigQuest(e) ? "Thưởng lớn" : "Thưởng"}:
-          {RESOURCE_IDS.map((id) => <span key={id}><ResIcon id={id} /><span class="sr">{RESOURCE_NAMES[id]}</span>{num(r[id])}</span>)}
-          <span><ResIcon id="danhVong" /><span class="sr">Danh Vọng</span>{num(r.danhVong)}</span>
-          {isBigQuest(e) && <span>{MARTIAL.fragments.ky_nhan} mảnh võ học</span>}
-        </p>
-        {spill && isQuestDone(e) && <p class="bad">Kho sắp đầy. Hãy tiêu bớt rồi nhận, phần dư sẽ mất.</p>}
-        <QuestButton {...p} />
+    <div class="hai-cot">
+      <div class="cot-hinh">
+        <De ten="sk-ky-nhan" co={112} />
+        <ol class="cham-hang" aria-label={`Đã xong ${done} trên ${every} việc`}>{Array.from({ length: every }, (_, i) => <li key={i} class={i < done ? "on" : i === every - 1 ? "lon" : ""} />)}</ol>
+        <p class="nhat">{every - done === 1 ? "Việc này có thưởng lớn" : `Còn ${every - done} việc tới thưởng lớn`}</p>
+        <p class="nhat nho-chu">{credits} lượt, thêm {ECONOMY.quest.perDay} sau {next}</p>
       </div>
-      <div class="box">
-        <ol class="dots" aria-label={`Đã xong ${done} trên ${every} việc`}>{Array.from({ length: every }, (_, i) => <li key={i} class={i < done ? "on" : undefined} />)}</ol>
-        <p>{every - done === 1 ? "Việc này có thưởng lớn." : `Còn ${every - done} việc nữa là có thưởng lớn.`}</p>
-        <p class="note">Còn {credits} lượt việc. Thêm {ECONOMY.quest.perDay} lượt sau {span(nextQuestDay(now) - now)}, để dành được tới {ECONOMY.quest.maxStored} lượt.</p>
-      </div>
-      {!isQuestDone(e) && credits > 0 && <button type="button" class="link tall" disabled={sending} onClick={a.swap}>Đổi việc khác, mất 1 lượt</button>}
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- Công trình
-
-/** Nhà sản xuất thì con số đã nói hết, không cần câu giải thích */
-const producers = Object.values(PRODUCER);
-
-/** Nên nâng gì trước: theo việc Kỳ Nhân, không thì thứ Tổng Đàn đang cần. */
-function advice(e: Economy): BuildingId {
-  const q = e.viec.dang;
-  return q.loai === "khoi_cong" && !isQuestDone(e) ? q.ct : (upgradeNeeds(e, "tong_dan")[0]?.ct ?? "tong_dan");
-}
-
-function BuildButton({ e, now, sending, a, ct, show }: TabProps & { ct: BuildingId; show: (ct: BuildingId) => void }) {
-  const cap = plannedLevel(e, ct) + 1, bad = checkUpgrade(e, ct, now), cost = upgradeCost(ct, Math.min(cap, ECONOMY.build.maxLevel));
-  if (bad === "cap_toi_da") return <p class="note end">Đã đạt cấp cao nhất.</p>;
-  if (bad === "thieu_dieu_kien") {
-    const need = upgradeNeeds(e, ct)[0]!;
-    return <button type="button" class="ghost" onClick={() => show(need.ct)}>Cần {BUILDINGS[need.ct].name} cấp {need.cap}</button>;
-  }
-  if (bad === "hang_cho_day") return <button type="button" class="solid" disabled>Thợ bận, hàng chờ đã đầy</button>;
-  if (bad === "thieu_tai_nguyen") {
-    const wait = affordableIn(e, cost, now);
-    if (wait !== null) return <button type="button" class="solid" disabled>Đủ tài nguyên sau {span(wait)}</button>;
-    const small = RESOURCE_IDS.find((id) => cost[id] > storage(e)[id])!;
-    return <button type="button" class="ghost" onClick={() => show(PRODUCER[small])}>Kho {RESOURCE_NAMES[small]} quá nhỏ, nâng {BUILDINGS[PRODUCER[small]].name}</button>;
-  }
-  return (
-    <button type="button" class="solid" disabled={sending} onClick={() => a.upgrade(ct)}>
-      {startsNow(e, ct) ? `Nâng lên cấp ${cap}` : `Xếp chờ lên cấp ${cap}`}<small>{span(upgradeTime(ct, cap, e.tocXay))}</small>
-    </button>
-  );
-}
-
-function BuildTab(p: TabProps & { look: { ct: BuildingId } | null }) {
-  const { e, now, sending, a } = p, have = resourcesAt(e, now), best = advice(e), list = useRef<HTMLUListElement>(null);
-  const [lit, setLit] = useState<BuildingId | null>(null);
-  const show = (ct: BuildingId) => {
-    setLit(ct);
-    list.current?.querySelector(`[data-ct="${ct}"]`)?.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  };
-  // Việc nên làm đã đổi thì thôi đánh dấu chỗ cũ
-  useEffect(() => setLit(null), [best]);
-  useEffect(() => { if (p.look) show(p.look.ct); }, [p.look]);
-  const idle = ECONOMY.build.builders - e.xay.length;
-  return (
-    <>
-      {idle === 2 && !e.cho.length ? <p class="note crew">Hai thợ đang rảnh. Hãy chọn công trình để nâng.</p> : <div class="box">
-        {e.xay.map((j) => <Job key={j.ct} name={`${BUILDINGS[j.ct].name} lên cấp ${j.cap}`} t0={j.t0} t1={j.t1} now={now} />)}
-        {idle > 0 && <p class="note">Một thợ đang rảnh.</p>}
-        {e.cho.map((j) => (
-          <div key={j.ct + j.cap} class="wait">
-            <p><small>{idle ? "Đợi công trình khác xong" : "Đợi thợ rảnh"}</small>{BUILDINGS[j.ct].name} lên cấp {j.cap}</p>
-            {/* Lệnh hủy luôn bỏ việc cấp cao nhất của công trình đó */}
-            {j.cap === plannedLevel(e, j.ct) && <button type="button" class="ghost" disabled={sending} onClick={() => a.cancel(j.ct)}>Hủy</button>}
-          </div>
-        ))}
-      </div>}
-      <ul class="builds" ref={list}>
-        {BUILDING_IDS.map((ct) => {
-          const cap = plannedLevel(e, ct) + 1, more = cap <= ECONOMY.build.maxLevel, busy = cap - 1 > e.cap[ct];
-          return (
-            <li key={ct} data-ct={ct} class={`box${ct === lit || (!lit && ct === best) ? " lit" : ""}`}>
-              <h3>{BUILDINGS[ct].name}<span>cấp {e.cap[ct]}{busy && `, đang lên ${cap - 1}`}</span></h3>
-              {!producers.includes(ct) && <p class="use">{BUILDINGS[ct].use}</p>}
-              <p class="effect">Hiện có: {effectAt(e, ct, e.cap[ct])}.{more && <><br />Cấp {cap}: {effectAt(e, ct, cap)}.</>}</p>
-              {more && <Cost cost={upgradeCost(ct, cap)} have={have} />}
-              <BuildButton {...p} ct={ct} show={show} />
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- Luyện quân
-
-function TrainTab({ e, now, sending, a }: TabProps) {
-  const [he, setHe] = useState<TroopId>(SECTS[e.phai].troop);
-  const [tier, setBac] = useState<Tier>(0);
-  const [n, setN] = useState<number | null>(null);
-  const bac = isTierOpen(e, tier) ? tier : 0, have = resourcesAt(e, now), one = trainCost(bac, 1);
-  const most = Math.min(trainBatch(e), ...RESOURCE_IDS.map((id) => Math.floor(have[id] / one[id])));
-  // Chưa chọn thì lấy vừa đủ việc Kỳ Nhân, hoặc 50 người
-  const q = e.viec.dang, start = q.loai === "luyen" ? Math.max(1, q.can - e.viec.tienDo) : 50;
-  const count = Math.max(1, Math.min(most, n ?? start)), cost = trainCost(bac, count), bad = checkTrain(e, he, bac, count, now), wait = affordableIn(e, cost, now);
-  const home = countTroops(e.quan);
-  return (
-    <>
-      <div class="box">
-        <h3>Quân ở nhà<span>{num(home)} người</span></h3>
-        {home ? <TroopList q={e.quan} /> : <p class="note">Tổng đàn đang trống. Hãy luyện thêm đệ tử hoặc gọi quân về.</p>}
-        <p class="note">Bạn có {armySlots(e)} đạo quân, mỗi đạo chở được {num(armyCapacity(e))} người.</p>
-      </div>
-      {e.luyen ? (
-        <div class="box">
-          <Job name={`Luyện ${num(e.luyen.soLuong)} ${TROOPS[e.luyen.he].name}, ${TIER_NAMES[e.luyen.bac]}`} t0={e.luyen.t0} t1={e.luyen.t1} now={now} />
-          <p class="note">Luyện xong đợt này mới luyện tiếp được.</p>
+      <div class="cot-viec">
+        <h3 class="to canh-giua">{questTitle(q)}</h3>
+        <p class="nhat canh-giua">{questTalk(e)}</p>
+        <div class="so-hang"><span class="rong"><Thanh value={questProgress(e)} max={questGoal(q)} nhan="Tiến độ" kim={ready} /></span>{ready ? <i class="dau-dung" role="img" aria-label="Đã xong" /> : <b>{num(questProgress(e))}/{num(questGoal(q))}</b>}</div>
+        <ResRow gia={{ ...r }} dau="+" />
+        {isBigQuest(e) && <p class="hang giua"><Icon ten="menu-vo-hoc" co={20} />{MARTIAL.fragments.ky_nhan} mảnh võ học</p>}
+        {spill && <p class="thieu canh-giua">Kho sắp đầy, phần dư sẽ mất</p>}
+        <div class="hang giua">
+          {ready ? <button type="button" class="nut goi" disabled={sending || credits <= 0} onClick={a.claim}>{credits <= 0 ? `Hết lượt, đợi ${next}` : "Nhận thưởng"}</button>
+            : <button type="button" class="nut" onClick={go}>{"map" in place ? "Ra bản đồ" : "Chỉ chỗ"}</button>}
+          {!ready && credits > 0 && <button type="button" class="chu-nut" disabled={sending} aria-label="Đổi việc khác, mất 1 lượt" onClick={a.swap}>Đổi việc, mất 1 lượt</button>}
         </div>
-      ) : (
-        <div class="box form">
-          <fieldset>
-            <legend>Hệ</legend>
-            {TROOP_IDS.map((id) => (
-              <label key={id} class="choice"><input type="radio" name="he" checked={he === id} onChange={() => setHe(id)} /><strong>{TROOPS[id].name}</strong><span>Khắc {TROOPS[TROOPS[id].beats].name}</span></label>
-            ))}
-          </fieldset>
-          <fieldset>
-            <legend>Bậc</legend>
-            {([0, 1, 2] as Tier[]).map((b) => {
-              const open = isTierOpen(e, b);
-              return <label key={b} class={`choice${open ? "" : " shut"}`}><input type="radio" name="bac" checked={bac === b} disabled={!open} onChange={() => setBac(b)} /><strong>{TIER_NAMES[b]}</strong><span>{open ? (b ? `Công, thủ, máu +${b * 100 * CONFIG.combat.tierBonus}%` : "Rẻ và nhanh") : `Cần Luyện Võ Trường cấp ${TIERS[b].unlock}`}</span></label>;
-            })}
-          </fieldset>
-          <Amount label="Số đệ tử" value={count} max={most} onChange={setN} />
-          <Cost cost={cost} have={have} />
-          <button type="button" class="solid" disabled={sending || !!bad} onClick={() => a.train(he, bac, count)}>
-            {!bad ? `Luyện ${num(count)} đệ tử` : bad === "thieu_tai_nguyen" && wait ? `Đủ tài nguyên sau ${span(wait)}` : ECONOMY_ERRORS[bad]}<small>{span(trainTime(e, bac, count))}</small>
-          </button>
-          <p class="note">Mỗi đợt nhiều nhất {num(trainBatch(e))} người. Nâng Luyện Võ Trường để luyện đông hơn và nhanh hơn.</p>
-        </div>
-      )}
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- Y Quán
-
-function HealTab({ e, now, sending, a }: TabProps) {
-  const [n, setN] = useState<number | null>(null);
-  const waiting = countTroops(e.thuong), beds = infirmaryBeds(e), used = woundedCount(e), have = resourcesAt(e, now);
-  const count = Math.max(1, Math.min(waiting, n ?? waiting)), plan = healPlan(e, count), bad = checkHeal(e, count, now), wait = affordableIn(e, plan.gia, now);
-  return (
-    <>
-      <div class="box">
-        <h3>Chỗ nằm<span>{num(used)} trên {num(beds)}</span></h3>
-        <Bar value={used} max={beds} label="Chỗ nằm" />
-        {waiting > 0 && <TroopList q={e.thuong} />}
-        <p class="note">Hết chỗ nằm thì người bị thương tự hồi phục và về nhà ngay, không ai mất.</p>
       </div>
-      {e.chua && <div class="box"><Job name={`Đang chữa ${num(countTroops(e.chua.quan))} người`} t0={e.chua.t0} t1={e.chua.t1} now={now} /></div>}
-      {!waiting && !e.chua && <p class="empty">Không có ai bị thương. Quân đánh trận về, ai trọng thương sẽ nằm ở đây chờ chữa.</p>}
-      {waiting > 0 && !e.chua && (
-        <div class="box form">
-          <Amount label="Số người chữa" value={count} max={waiting} onChange={setN} />
-          <Cost cost={plan.gia} have={have} />
-          <button type="button" class="solid" disabled={sending || !!bad} onClick={() => a.heal(count)}>
-            {!bad ? `Chữa ${num(count)} người` : bad === "thieu_tai_nguyen" && wait ? `Đủ tài nguyên sau ${span(wait)}` : ECONOMY_ERRORS[bad]}<small>{span(plan.ms)}</small>
-          </button>
-          <p class="note">Chữa rẻ và nhanh hơn luyện mới. Bậc cao được chữa trước.</p>
-        </div>
-      )}
-    </>
-  );
-}
-
-// ---------------------------------------------------------------- Hiệp khách
-
-function HeroCard({ e, sending, a, id, toBuild }: TabProps & { id: HeroId }) {
-  const h = HEROES[id], own = e.hiepKhach.find((x) => x.id === id), at = own ?? { id, cap: HERO_MAX_LEVEL }, bad = checkRecruit(e, id), price = heroPrice(e) ?? 0;
-  const traits: [string, string, string][] = [[h.skill.name, h.skill.about, spellText(spellAt(at))], ...passivesAt(at).map((m, i): [string, string, string] => [h.passives[i]!.name, h.passives[i]!.about, modsText(m)])];
-  return (
-    <li class="box hero">
-      <div class="with-portrait"><Portrait id={id} /><div>
-      <h3>{h.sect ? <SectMark sect={h.sect} /> : <span class="mark free" aria-hidden="true">K</span>}{h.name}<span>{own ? `cấp ${own.cap}` : h.sect ? SECTS[h.sect].name : "Khách tự do"}</span></h3>
-      <p class="use">{h.style}</p>
-      </div></div>
-      {own && own.cap < HERO_MAX_LEVEL && <><Bar value={own.kinhNghiem} max={expToNext(own.cap)} label="Kinh nghiệm" /><p class="note">Còn {num(expToNext(own.cap) - own.kinhNghiem)} kinh nghiệm nữa lên cấp {own.cap + 1}. Dẫn quân dẹp trại để lên cấp.</p></>}
-      <dl>{traits.map(([name, about, gain], i) => <div key={name}><dt>{name}<small>{i ? "bị động" : "tuyệt kỹ"}</small></dt><dd>{about} <b>{gain[0]!.toUpperCase() + gain.slice(1)}.</b></dd></div>)}</dl>
-      {!own && (bad === "tuu_quan_day"
-        ? <button type="button" class="ghost" onClick={() => toBuild("tuu_quan")}>Tửu Quán hết chỗ, nâng thêm</button>
-        : <button type="button" class="solid" disabled={sending || !!bad} onClick={() => a.recruit(id)}>{bad ? `Thiếu ${num(price - e.danhVong)} Danh Vọng` : "Mời về môn phái"}<small>Giá {num(price)} Danh Vọng</small></button>)}
-    </li>
-  );
-}
-
-function HeroTab(p: TabProps) {
-  const { e } = p, own = e.hiepKhach.map((h) => h.id), rest = HERO_IDS.filter((id) => !own.includes(id)).sort((x, y) => Number(HEROES[y].sect === e.phai) - Number(HEROES[x].sect === e.phai));
-  return (
-    <>
-      <div class="box">
-        <h3>Hiệp khách<span>{own.length} trên {heroSeats(e)} chỗ</span></h3>
-        <p class="note">Bạn có {num(e.danhVong)} Danh Vọng, kiếm thêm bằng việc Kỳ Nhân và dẹp trại. Người mời sau đắt hơn người mời trước.</p>
-        {own.length > 0 && <button type="button" class="ghost" onClick={p.a.martial}>Lắp võ học cho hiệp khách</button>}
-      </div>
-      {own.length > 0 && <ul class="heroes">{own.map((id) => <HeroCard key={id} {...p} id={id} />)}</ul>}
-      {rest.length > 0 && <><p class="note">Chưa mời. Sức mạnh ghi ở cấp 30, cấp 1 có 40% chừng đó.</p><ul class="heroes">{rest.map((id) => <HeroCard key={id} {...p} id={id} />)}</ul></>}
-    </>
+    </div>
   );
 }
 
@@ -369,32 +358,18 @@ function hot(e: Economy, now: number, tab: SectTab): boolean {
   }
 }
 
-export function SectPanel({ economy, now: drawn, tab, look: first, sending, a }: SectPanelProps) {
+const TABS: [SectTab, string, string][] = [["cong_trinh", "Công trình", "ct-tong_dan"], ["luyen_quan", "Luyện quân", "ct-luyen_vo"], ["y_quan", "Y Quán", "ct-y_quan"], ["hiep_khach", "Hiệp khách", "menu-hiep-khach"], ["ky_nhan", "Kỳ Nhân", "sk-ky-nhan"]];
+const PAGES = { cong_trinh: BuildTab, luyen_quan: TrainTab, y_quan: HealTab, hiep_khach: HeroTab, ky_nhan: QuestTab } as const;
+
+export function SectPanel({ economy, now: drawn, tab, look: first, sending, a, help }: SectPanelProps) {
   const now = useClock(drawn), e = economyAt(economy, now);
-  /** Nhà cần cuộn tới khi vào thẻ Công trình. Mỗi lần là một vật mới, nên bấm lại vẫn cuộn */
+  /** Nhà cần chọn khi vào thẻ Công trình. Mỗi lần là một vật mới, nên bấm lại vẫn chọn */
   const [look, setLook] = useState<{ ct: BuildingId } | null>(first ? { ct: first } : null);
-  const p: TabProps = { e, now, sending, a, toBuild: (ct) => { setLook({ ct }); a.open("cong_trinh"); } };
-  const content = (): ComponentChildren => {
-    switch (tab) {
-      case "cong_trinh": return <BuildTab {...p} look={look} />;
-      case "luyen_quan": return <TrainTab {...p} />;
-      case "y_quan": return <HealTab {...p} />;
-      case "hiep_khach": return <HeroTab {...p} />;
-      case "ky_nhan": return <QuestTab {...p} />;
-    }
-  };
+  useEffect(() => { if (first) setLook({ ct: first }); }, [first]);
+  const Page = PAGES[tab], the: The<SectTab | "vo_hoc">[] = [...TABS.map(([id, ten, icon]) => ({ id, ten, icon, bao: tab !== id && hot(e, now, id) })), { id: "vo_hoc", ten: "Võ học", icon: "menu-vo-hoc" }];
   return (
-    <section class="sect-panel" aria-label="Tổng đàn">
-      <nav aria-label="Các thẻ">
-        {TABS.map(([id, name]) => <button type="button" key={id} aria-current={tab === id ? "page" : undefined} onClick={() => { setLook(null); a.open(id); }}>{name}{hot(e, now, id) && <i class="hot"><span class="sr">, có việc làm được</span></i>}</button>)}
-        <button type="button" onClick={a.martial}>Võ học</button>
-        <button type="button" class="close" aria-label="Đóng" onClick={a.close}>×</button>
-      </nav>
-      {/* key theo thẻ: đổi thẻ thì cuộn lại từ đầu */}
-      <div class="panel-body" key={tab}>
-        {tab !== "ky_nhan" && <QuestStrip {...p} />}
-        {content()}
-      </div>
-    </section>
+    <Bang ten="Tổng đàn" lop="sect-panel" onClose={a.close} the={the} dang={tab} onThe={(t) => { if (t === "vo_hoc") return a.martial(); setLook(null); a.open(t); }}>
+      <Page e={e} now={now} sending={sending} a={a} help={help} look={look} toBuild={(ct) => { setLook({ ct }); a.open("cong_trinh"); }} />
+    </Bang>
   );
 }

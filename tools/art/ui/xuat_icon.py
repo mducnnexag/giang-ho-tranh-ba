@@ -8,7 +8,7 @@ for f in sorted(glob.glob(vao + '/*.png')):
     ten = os.path.basename(f)[:-4]
     im = cv2.imread(f, -1).astype(np.float32)
     im[..., :3] *= im[..., 3:] / 255  # nhân alpha trước khi thu nhỏ để mép không bị viền tối
-    if not ten.startswith('ct-'):  # công trình hiện tới 112 px, icon khác tối đa 56 px
+    if not ten.startswith(('ct-', 'sk-')):  # công trình và sự kiện hiện tới 112 px, icon khác tối đa 56 px
         im = cv2.resize(im, (112, 112), interpolation=cv2.INTER_AREA)
     im[..., :3] /= np.maximum(im[..., 3:], 1) / 255
     ten = f'{ra}/{ten}.webp'

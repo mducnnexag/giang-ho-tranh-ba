@@ -1,9 +1,12 @@
-import { DUEL, MARTIALS, STANCES, TROOPS, TROOP_IDS, countTroops, type Loot, type Point, type Report, type Stances } from "@giang-ho/core";
+import { DUEL, MARTIALS, STANCES, TIER_NAMES, TROOPS, TROOP_IDS, countTroops, type Loot, type Point, type Report, type Stances } from "@giang-ho/core";
 import { useState } from "preact/hooks";
+import { Bang, HE, ResRow } from "./Bang";
+import { Icon } from "./Icon";
 import { plus } from "./martial-text";
 import { ago, duration, num, sectName, where } from "./text";
+import "./panels.css";
 
-const KIND: Record<Report["loai"], string> = { dep_trai: "Dẹp trại sơn tặc", giao_tranh: "Giao tranh", cong: "Công tổng đàn", thu: "Giữ tổng đàn", danh_son: "Tranh danh sơn", do_tham: "Do thám", bay: "Dính bẫy", su_kien: "Tin tức" };
+const ICONS: Record<Report["loai"], string> = { dep_trai: "hd-danh", giao_tranh: "hd-danh", cong: "hd-danh", thu: "tt-giu", danh_son: "hd-danh", do_tham: "hd-do-tham", bay: "hd-dat-bay", su_kien: "hd-chi-tiet" };
 
 function headline(r: Report): string {
   const foe = r.doi?.[0], names = r.doi?.map((d) => (d.phai || !d.cap ? d.ten : `Trại cấp ${d.cap}`)).join(", ");
@@ -15,58 +18,59 @@ function headline(r: Report): string {
   return `${verb} ${names ?? ""}`;
 }
 
-const lootText = (l: Loot): string => [l.luong && `${num(l.luong)} Lương`, l.go && `${num(l.go)} Gỗ`, l.sat && `${num(l.sat)} Sắt`, l.danhVong && `${num(l.danhVong)} Danh Vọng`, l.kinhNghiem && `${num(l.kinhNghiem)} kinh nghiệm`].filter(Boolean).join(", ");
-
 const stances = (the: Stances): string => the.map((t) => STANCES[t].ten).join(", ");
+const Side = ({ ten, n, n0 }: { ten: string; n: number; n0: number }) => <p class="ben"><span>{ten}</span><b>{num(n)}</b><small class="nhat">/ {num(n0)}</small></p>;
 
 function Detail({ r, onGo }: { r: Report; onGo: (o: Point) => void }) {
+  const t = r.ta, lost = t ? [["con", t.con, "Còn khỏe"], ["nang", t.nang, "Trọng thương"], ["chet", t.chet, "Mất"]] as const : null;
   return (
-    <div class="detail">
-      {r.ta && (
-        <dl>
-          <dt>Quân bạn</dt><dd>{num(r.ta.n0)} người</dd>
-          <dt>Còn khỏe</dt><dd>{num(r.ta.con)}{r.ta.nhe > 0 && <small> ({num(r.ta.nhe)} bị nhẹ, đã hồi)</small>}</dd>
-          <dt>Trọng thương</dt><dd>{num(r.ta.nang)}{r.ta.nang > 0 && <small> về Y Quán</small>}</dd>
-          <dt>Đã mất</dt><dd class={r.ta.chet ? "bad" : ""}>{num(r.ta.chet)}</dd>
-          {r.ta.giay > 0 && <><dt>Đánh trong</dt><dd>{duration(r.ta.giay * 1000)}</dd></>}
-        </dl>
-      )}
-      {r.doi?.map((d) => <p key={d.id}>{d.phai ? `${d.ten}, phái ${sectName(d.phai)}` : d.cap ? `Sơn tặc cấp ${d.cap}` : d.ten}: từ {num(d.n0)} còn {num(d.n)} người.</p>)}
-      {r.luan && <p>Luận võ: {r.luan.thang === null ? "hòa, không ai được thưởng" : r.luan.thang ? <span class="good">thắng, quân bạn {plus(DUEL.attack)} công</span> : <span class="bad">thua, quân địch {plus(DUEL.attack)} công</span>}. Bạn ra {stances(r.luan.ta)}; đối phương ra {stances(r.luan.dich)}.</p>}
-      {r.manh && <p class="good">Được {r.manh.so} mảnh {MARTIALS[r.manh.mon].ten}. Xem trong Tổng đàn, mục Võ học.</p>}
-      {r.thuong && <p class="good">Được {lootText(r.thuong)}.</p>}
-      {r.mat && <p class="bad">Mất {lootText(r.mat)}.</p>}
-      {r.chu && r.loai !== "su_kien" && <p class="note">{r.chu}</p>}
-      {r.tham && (
+    <div class="chi-tiet cuon">
+      <h3 class="vua-chu">{headline(r)}</h3>
+      {t && lost && (
         <>
-          {r.tham.quan && <p>{countTroops(r.tham.quan) ? TROOP_IDS.filter((h) => r.tham!.quan![h].some(Boolean)).map((h) => `${TROOPS[h].name} ${r.tham!.quan![h].map(num).join(" / ")}`).join("; ") : "Không có quân"}<small> (theo ba bậc)</small></p>}
-          {r.tham.taiNguyen && <p>Tài nguyên: {lootText(r.tham.taiNguyen) || "trống kho"}.</p>}
-          <p>{r.tham.bay ? `Tìm ra ${r.tham.bay} cái bẫy quanh đó.` : "Không có bẫy quanh đó."}</p>
+          <div class="quan-so" aria-hidden="true">{lost.map(([k, n]) => n > 0 && <i key={k} class={k} style={{ flexGrow: n }} />)}</div>
+          <dl class="ba-so">{lost.map(([k, n, name]) => <div key={k}><dt><i class={k} />{name}</dt><dd class={k === "chet" && n ? "thieu" : ""}>{num(n)}</dd></div>)}</dl>
+          {(t.nhe > 0 || t.giay > 0) && <p class="nhat nho-chu">{[t.giay > 0 && `Đánh ${duration(t.giay * 1000)}`, t.nhe > 0 && `${num(t.nhe)} bị nhẹ, đã hồi`].filter(Boolean).join(". ")}</p>}
         </>
       )}
-      <button type="button" class="link" onClick={() => onGo(r.o)}>Xem chỗ này: {where(...r.o)}</button>
+      {r.doi?.map((d) => <Side key={d.id} ten={d.phai ? `${d.ten}, ${sectName(d.phai)}` : d.cap ? `Sơn tặc cấp ${d.cap}` : d.ten} n={d.n} n0={d.n0} />)}
+      {r.luan && <p>Luận võ {r.luan.thang === null ? "hòa" : r.luan.thang ? <b class="tot">thắng, quân bạn {plus(DUEL.attack)} công</b> : <b class="thieu">thua, quân địch {plus(DUEL.attack)} công</b>}<small class="nhat khoi">Bạn {stances(r.luan.ta)}. Đối phương {stances(r.luan.dich)}.</small></p>}
+      {r.thuong && <div class="duoc"><span class="nhat">Được</span><ResRow gia={r.thuong} dau="+" />{!!r.thuong.kinhNghiem && <span>{num(r.thuong.kinhNghiem)} kinh nghiệm</span>}</div>}
+      {r.mat && <div class="duoc"><span class="thieu">Mất</span><ResRow gia={r.mat} dau="−" /></div>}
+      {r.manh && <p class="hang"><Icon ten="menu-vo-hoc" co={20} />{r.manh.so} mảnh {MARTIALS[r.manh.mon].ten}</p>}
+      {r.chu && r.loai !== "su_kien" && <p class="nhat">{r.chu}</p>}
+      {r.tham && (
+        <>
+          {r.tham.quan && (countTroops(r.tham.quan) ? <ul class="thuong">{TROOP_IDS.filter((h) => r.tham!.quan![h].some(Boolean)).map((h) => <li key={h} class="hang"><Icon ten={HE[h]} co={28} chu={TROOPS[h].name} /><small>{r.tham!.quan![h].map((n, b) => n > 0 && `${TIER_NAMES[b]} ${num(n)}`).filter(Boolean).join(", ")}</small></li>)}</ul> : <p>Không có quân</p>)}
+          {r.tham.taiNguyen && (Object.values(r.tham.taiNguyen as Loot).some(Boolean) ? <div class="duoc"><span class="nhat">Kho có</span><ResRow gia={r.tham.taiNguyen} /></div> : <p class="nhat">Trống kho</p>)}
+          <p class={r.tham.bay ? "thieu" : "nhat"}>{r.tham.bay ? `Có ${r.tham.bay} cái bẫy quanh đó` : "Không có bẫy quanh đó"}</p>
+        </>
+      )}
+      <button type="button" class="nut kim" aria-label={`Xem chỗ này: ${where(...r.o)}`} onClick={() => onGo(r.o)}>Xem chỗ này</button>
     </div>
   );
 }
 
-/** Báo cáo gần nhất. Bấm vào một dòng để xem kỹ. */
+/** Báo cáo gần nhất: danh sách bên trái, chi tiết bên phải. Màn dọc thì chi tiết nằm dưới. */
 export function Reports({ list, readUpTo, now, onClose, onGo }: { list: Report[]; readUpTo: number; now: number; onClose: () => void; onGo: (o: Point) => void }) {
-  const [open, set] = useState<number | null>(list[0]?.id ?? null);
+  const [open, set] = useState<number | null>(null), at = list.find((r) => r.id === open) ?? list[0];
   return (
-    <section class="dialog reports" role="dialog" aria-label="Báo cáo">
-      <header><h2>Báo cáo</h2><button type="button" class="close" aria-label="Đóng" onClick={onClose}>×</button></header>
-      {!list.length && <p>Chưa có gì. Hãy đi dẹp một trại sơn tặc cấp 1 gần tổng đàn.</p>}
-      <ul>
-        {list.map((r) => (
-          <li key={r.id} class={r.id > readUpTo ? "unread" : undefined}>
-            <button type="button" aria-expanded={open === r.id} onClick={() => set(open === r.id ? null : r.id)}>
-              <span class={`result ${r.thang === null ? "" : r.thang ? "win" : "lose"}`} aria-hidden="true">{r.thang === null ? "·" : r.thang ? "✓" : "✕"}</span>
-              <span>{headline(r)}<small>{KIND[r.loai]}, {ago(now - r.luc)}</small></span>
-            </button>
-            {open === r.id && <Detail r={r} onGo={onGo} />}
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Bang ten="Báo cáo" lop="reports" vai="dialog" onClose={onClose}>
+      {!at ? <div class="chua-co"><Icon ten="menu-bao-cao" co={56} /><p class="to">Chưa có báo cáo</p><p class="nhat">Hãy đi dẹp một trại sơn tặc cấp 1 gần tổng đàn.</p></div> : (
+        <div class="bao-cao">
+          <ul class="cuon">
+            {list.map((r) => (
+              <li key={r.id}>
+                <button type="button" class={`dong-tin${r === at ? " chon" : ""}`} aria-expanded={r === at} onClick={() => set(r.id)}>
+                  <Icon ten={ICONS[r.loai]} co={28} /><span><b>{headline(r)}</b><small>{ago(now - r.luc)}</small></span>
+                  {r.id > readUpTo ? <i class="bao cham-bao"><span class="sr">Mới</span></i> : r.thang !== null && <i class={r.thang ? "dau-dung" : "dau-x"} role="img" aria-label={r.thang ? "Thắng" : "Thua"} />}
+                </button>
+              </li>
+            ))}
+          </ul>
+          <Detail key={at.id} r={at} onGo={onGo} />
+        </div>
+      )}
+    </Bang>
   );
 }
