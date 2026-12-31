@@ -129,7 +129,8 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
   #hud .bang>header>.ten{min-width:0;padding-inline:80px;font-size:19px;max-width:calc(100% - 44px)}
   #hud .bang>header>.ten.dai-chu{padding-inline:58px;font-size:15px}
   .bang>nav{flex-direction:row;padding:0;margin:0 -8px;justify-content:space-between}
-  .the-bai{flex:1 1 0;min-width:0;width:auto;height:54px;padding:0;flex-direction:column;justify-content:center;gap:2px;font-size:12px;line-height:14px}
+  /* Chia chỗ theo độ dài chữ, để thẻ có tên dài không bị khít mép trên máy vẽ chữ rộng hơn */
+  .the-bai{flex:1 1 auto;min-width:44px;width:auto;height:54px;padding:0;flex-direction:column;justify-content:center;gap:2px;font-size:12px;line-height:14px}
   .the-bai.chon{color:var(--dem);text-shadow:none} .the-bai.chon::before{left:50%;top:-1px;width:26px;height:36px;margin-left:-29px;border-width:0 16px;border-image:url(./hinh/nut-lam.webp) 0 48 fill/0 16px stretch}
   .the-bai .bao{left:calc(50% + 6px);top:-3px} .the-bai .cham-bao{left:calc(50% + 9px);top:0} .canh{width:80%}
 }

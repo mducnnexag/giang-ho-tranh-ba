@@ -30,7 +30,7 @@ const check = (page: Page, at: string) => page.evaluate((at) => {
     if (!e.matches("button:not([aria-hidden])")) continue;
     const text = lines(e), tap = getComputedStyle(e, "::after"), more = e.matches(".cham, .co") && tap.position === "absolute";
     // Hoa văn hai đầu nút ăn vào 12 tới 19 px, chữ phải đứng cách ra
-    const art = e.matches(".hep, .chu-nut") ? 21 : e.matches(".nut") ? 27 : -2;
+    const art = e.matches(".hep, .chu-nut") ? 21 : e.matches(".nut") ? 27 : e.matches(".the-bai") ? 2 : -2;
     if (text.length && !e.matches(".dong-tin") && Math.min(...text.map((q) => Math.min(q.left - r.left, r.right - q.right))) / zoom < art) bad.push(`chữ sát mép nút: ${name(e)}`);
     if (Math.max(r.width, more ? parseFloat(tap.width) * zoom : 0) < 43.5 || Math.max(r.height, more ? parseFloat(tap.height) * zoom : 0) < 43.5) bad.push(`nút nhỏ hơn 44 px: ${name(e)}`);
   }
@@ -40,7 +40,12 @@ const check = (page: Page, at: string) => page.evaluate((at) => {
 }, at);
 
 /** Chờ bảng mở xong rồi mới đo, đang nở ra thì cái gì cũng nhỏ hơn thật */
-const settled = async (page: Page, at = BANG) => { await page.waitForTimeout(300); return check(page, at); };
+const settled = async (page: Page, at = BANG) => {
+  await page.waitForTimeout(100);
+  // Máy chậm thì bảng nở lâu hơn, nên chờ hết hiệu ứng chứ không đếm giây. Hiệu ứng lặp mãi (quầng sáng) thì không chờ
+  await page.waitForFunction((at) => document.querySelector(`#hud ${at}`)!.getAnimations({ subtree: true }).every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity), at);
+  return check(page, at);
+};
 
 /** Nút mở bảng trên màn chính, rồi các thẻ trong bảng đó */
 const PANELS: [RegExp, string[]][] = [

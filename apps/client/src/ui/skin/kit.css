@@ -93,10 +93,10 @@
 .bang::before{content:"";position:absolute;inset:-12px -14px -16px;z-index:-2;border-style:solid;border-width:76px 76px 70px;border-image:url(./hinh/khung-giay.webp) 152 152 140 fill/76px 76px 70px stretch}
 .bang::after{content:"";position:absolute;inset:14px;z-index:-2;background:url(./hinh/van-giay.webp) 0 0/160px 160px}
 .may{position:absolute;z-index:-1;pointer-events:none}
-.the-bai{position:relative;display:flex;align-items:center;gap:7px;width:114px;height:45px;padding-left:12px;font-size:15px;color:var(--dem-2);white-space:nowrap;isolation:isolate}
+.the-bai{position:relative;display:flex;align-items:center;gap:7px;width:122px;height:45px;padding-left:12px;font-size:15px;color:var(--dem-2);white-space:nowrap;isolation:isolate}
 .the-bai img{width:28px;height:28px}
 .the-bai.chon{color:#fff;text-shadow:0 1px 2px rgba(16,52,76,.75)}
-.the-bai.chon::before{content:"";position:absolute;left:-14px;top:3px;width:128px;height:41px;z-index:-1;border-style:solid;border-width:0 24px 0 6px;border-image:url(./hinh/the-chon.webp) 0 48 0 12 fill/0 24px 0 6px stretch}
+.the-bai.chon::before{content:"";position:absolute;left:-14px;top:3px;width:136px;height:41px;z-index:-1;border-style:solid;border-width:0 24px 0 6px;border-image:url(./hinh/the-chon.webp) 0 48 0 12 fill/0 24px 0 6px stretch}
 .nha{position:absolute}
 .nha>.hinh{position:absolute;left:50%;transform:translateX(-50%)}
 /* hình ngà nằm trên giấy ngà: bóng mềm lam nhạt sau hình, không viền. Vào game thì nướng sẵn trong ảnh */
