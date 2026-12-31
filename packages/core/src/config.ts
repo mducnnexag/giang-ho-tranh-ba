@@ -151,4 +151,4 @@ export const SECTS: Record<SectId, Sect> = {
   con_lon: { name: "Côn Lôn", style: "Nhanh, vượt núi không cần cửa ải.", troop: "khinh", crossesMountains: true, ironBody: 0, traps: 0, capacity: 0.92, skill: { name: "Phi Tuyết Liên Hoàn", power: 5.5 }, color: 0x3f93b8 },
 };
 
-export const marchSpeed = (sect: SectId): number => CONFIG.march.speed * TROOPS[SECTS[sect].troop].speed;
+export const marchSpeed = (he: TroopId): number => CONFIG.march.speed * TROOPS[he].speed;
