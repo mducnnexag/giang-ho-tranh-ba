@@ -656,7 +656,14 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
 
   Low-poly đầu to thân nhỏ (chibi), màu phẳng, viền nhẹ, sương mù kiểu tranh thủy mặc ở rìa
   bản đồ. Lý do: hợp với cách dựng khối từ ảnh, nhẹ cho điện thoại, che được chi tiết thô.
-  Chữ: Be Vietnam Pro (giấy phép OFL), có đủ dấu tiếng Việt, lưu kèm trong game.
+  Giao diện (HUD): kiểu Thanh Phong, chủ dự án chốt. Thoáng như ROK, bản đồ là chính.
+    - Giấy ngà, dải lụa lam, chỉ vàng mảnh. Đỏ chỉ để đánh, báo thiếu và chấm báo.
+    - Màn chính: HUD che tối đa 15% màn hình, ô giữa 60% x 60% để trống.
+    - Không hộp bo góc, không chữ gạch chân, không ô nhập kiểu web. Vùng chạm từ 44 px.
+    - Icon tối đa 3 màu, hình đặc chiếm 38-48% ô, đo bằng OpenCV.
+      Luật đầy đủ: tools/art/ui/QUY-TAC-ICON.md. Mọi màu và hình nằm trong ui/skin/.
+  Chữ: Philosopher cho tên, Alegreya Sans cho phần còn lại (giấy phép OFL), lưu kèm trong
+    game. Phải nạp bộ latin trước, bộ vietnamese sau, nếu không dấu tiếng Việt bị lệch.
   Âm thanh: tạo bằng WebAudio hoặc lấy nguồn CC0.
 
 6.3 GIỚI HẠN HIỆU NĂNG
