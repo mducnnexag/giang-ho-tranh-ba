@@ -9,3 +9,5 @@ __pycache__/
 .venv/
 tools/art/character/out/
 tools/art/character/cham/
+tools/art/character/duyet/*.png
+!tools/art/character/duyet/thieu-lam.png

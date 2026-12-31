@@ -86,15 +86,16 @@ def main(kinds=(), keep_art=False):
     book.write_text(json.dumps({k: report[k] for k in KINDS if k in report}, ensure_ascii=False, indent=1) + "\n", "utf-8")
     step("B5 chấm đạt")
 
-    for sub, name in (("models", "nen/{}.glb"), ("portraits", "chan-dung/{}.png")):
-        (PUBLIC / sub).mkdir(parents=True, exist_ok=True)
-        for n in todo:
-            src = HERE / "out" / name.format(n)
-            if src.exists():
-                shutil.copyfile(src, PUBLIC / sub / src.name)
-    total = sum(f.stat().st_size for s in ("models", "portraits") for f in (PUBLIC / s).iterdir())
+    # Cân trước rồi mới chép, để hỏng giữa chừng thì game vẫn còn đủ model cũ
+    new = {PUBLIC / sub / f"{n}.{ext}": HERE / f"out/{d}/{n}.{ext}" for n in todo for sub, d, ext in (("models", "nen", "glb"), ("portraits", "chan-dung", "png"))}
+    new = {to: src for to, src in new.items() if src.exists()}
+    kept = [f for s in ("models", "portraits") if (PUBLIC / s).exists() for f in (PUBLIC / s).iterdir() if f not in new]
+    total = sum(f.stat().st_size for f in [*new.values(), *kept])
     if total > MAX_BYTES:
         raise measure.ArtError(f"Model và chân dung nặng {total / 1024:.0f} KB, tối đa {MAX_BYTES / 1024:.0f} KB")
+    for to, src in new.items():
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, to)
     step(f"B6 xong, model và chân dung nặng tổng cộng {total / 1024:.0f} KB")
 
 

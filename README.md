@@ -51,6 +51,18 @@ npm run map
 Tô sai cấu trúc (thiếu cửa ải, vùng bị cô lập...) thì lệnh báo lỗi và giữ nguyên bản đồ cũ.
 Tên vùng, cửa ải, danh sơn nằm trong `tools/art/map/names.json`.
 
+## Sửa nhân vật
+
+Dáng, màu áo, kiểu tóc, binh khí của từng người nằm trong `tools/art/character/nhan_vat.py`. Sửa xong chạy:
+
+```bash
+pip install -r tools/art/requirements-character.txt
+npm run character              # cả 12 người, hoặc: npm run character -- bach_lo han_phong
+```
+
+Model lệch bản vẽ, quá số tam giác hoặc quá nặng thì lệnh báo lỗi và giữ nguyên model cũ.
+Xem lại bằng ảnh: `node tools/art/character/duyet/duyet.mjs`. Nhà cửa và trại nằm trong `apps/client/src/scene/houses.ts`.
+
 ## Đưa lên mạng (miễn phí)
 
 1. Tạo tài khoản Cloudflare gói miễn phí.
