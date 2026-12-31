@@ -1,10 +1,11 @@
 import { CAMP_SLOTS, campTroops, placeCamp } from "./camps";
 import { NO_MODS, casualties, countTroops, defeated, makeFighter, share, tick, troopsOf, type Fighter, type Ground, type Mods, type Part, type Tiers, type Troops } from "./combat";
-import { CONFIG, SECTS, TROOPS, TROOP_IDS, marchSpeed, type SectId, type TroopId } from "./config";
+import { CONFIG, SECTS, TROOPS, marchSpeed, type SectId } from "./config";
 import { addWounded, advanceEconomy, armyCapacity, armySlots, grant, loseTroops, newEconomy, noteQuest, plunder, resourcesAt, returnTroops, takeTroops, type EconomyError, type QuestEvent } from "./economy";
 import { banditReward } from "./economy-config";
 import { heroMods, heroSpells, type HeroId, type OwnedHero } from "./heroes";
 import { inWarHours, vnDay } from "./hours";
+import { autoMuster, autoTroop, type Muster } from "./muster";
 import { MAP, cellAt } from "./map";
 import { arrivalTime, contactTime, pathLength, positionAt, restOfPath, travelTime } from "./march";
 import { findPath, nearestWalkable, shorten, type Point } from "./path";
@@ -25,11 +26,6 @@ export type RealmError =
 
 /** Nơi tới: một điểm trên bản đồ, hoặc một mục tiêu để đánh */
 export type Destination = Point | { muc: number };
-export interface Muster {
-  he: TroopId;
-  quan: Tiers;
-  tuong: [HeroId | null, HeroId | null];
-}
 
 const PLAYER_ROWS = 16, ARMY_ROWS = 4, REPORT_ROWS = 8;
 const ARMY_ROW = PLAYER_ROWS, REPORT_ROW = ARMY_ROW + ARMY_ROWS, CAMP_ROW = REPORT_ROW + REPORT_ROWS, WORLD_ROW = CAMP_ROW + 1;
@@ -282,7 +278,7 @@ export class Realm {
     }
     const at: Point = cur ? this.at(cur, now) : p.base;
     // Tính đường trước khi trừ quân, để lệnh hỏng thì không mất gì
-    const he = cur ? cur.phan[0]!.he : (muster?.he ?? this.autoTroop(p)), straight = SECTS[p.sect].crossesMountains;
+    const he = cur ? cur.phan[0]!.he : (muster?.he ?? autoTroop(p.eco)), straight = SECTS[p.sect].crossesMountains;
     let path: Point[] | null;
     if (isPoint(to)) {
       path = findPath(at, to, straight);
@@ -325,19 +321,8 @@ export class Realm {
     return [p.x, p.z];
   }
 
-  private autoTroop(p: Player): TroopId {
-    const n = (h: TroopId) => p.eco.quan[h].reduce((s, x) => s + x, 0);
-    return [SECTS[p.sect].troop, ...TROOP_IDS].reduce((best, h) => (n(h) > n(best) ? h : best));
-  }
-
-  /** Người chơi không chọn thì lấy hệ đông nhất, bậc cao trước, và những hiệp khách đang rảnh. */
-  autoMuster(owner: number, he?: TroopId): Muster {
-    const p = this.players.get(owner)!, h = he ?? this.autoTroop(p);
-    let room = armyCapacity(p.eco);
-    const quan: Tiers = [0, 0, 0];
-    for (const i of [2, 1, 0] as const) { quan[i] = Math.min(room, p.eco.quan[h][i]); room -= quan[i]; }
-    const free = p.eco.hiepKhach.filter((x) => !this.heroBusy(owner, x.id)).sort((a, b) => b.cap - a.cap).map((x) => x.id);
-    return { he: h, quan, tuong: [free[0] ?? null, free[1] ?? null] };
+  private muster(p: Player): Muster {
+    return autoMuster(p.eco, (id) => this.heroBusy(p.id, id));
   }
 
   private heroBusy(owner: number, id: HeroId): boolean {
@@ -350,7 +335,7 @@ export class Realm {
     const e = this.eco(p, now);
     if (slot >= armySlots(e)) return "het_dao_quan";
     if (this.stands.has(BASE_ID + p.id)) return "dang_bi_cong";
-    const m = muster ?? this.autoMuster(p.id), total = m.quan[0] + m.quan[1] + m.quan[2];
+    const m = muster ?? this.muster(p), total = m.quan[0] + m.quan[1] + m.quan[2];
     if (!total) return "khong_du_quan";
     if (total > armyCapacity(e)) return "so_quan_sai";
     const heroes = m.tuong.map((id) => e.hiepKhach.find((h) => h.id === id) ?? null) as [OwnedHero | null, OwnedHero | null];
@@ -558,7 +543,7 @@ export class Realm {
       return { quan, parts: [{ sect: null, quan, mods: NO_MODS }] };
     }
     const p = this.players.get(muc - BASE_ID)!, quan = structuredCloneTroops(this.eco(p, t).quan);
-    const free = this.autoMuster(p.id).tuong.map((id) => p.eco.hiepKhach.find((h) => h.id === id) ?? null) as [OwnedHero | null, OwnedHero | null];
+    const free = this.muster(p).tuong.map((id) => p.eco.hiepKhach.find((h) => h.id === id) ?? null) as [OwnedHero | null, OwnedHero | null];
     return { quan, parts: [{ sect: p.sect, quan, mods: this.modsOf(p, free, t), chieu: heroSpells(...free) }] };
   }
 

@@ -1,8 +1,10 @@
-import { CONFIG, SECTS, arrivalTime, positionAt } from "@giang-ho/core";
+import { BASE_ID, CONFIG, SECTS, arrivalTime, kindOf, positionAt, type Point } from "@giang-ho/core";
 import * as THREE from "three";
 import type { Game, Plan } from "../game/game";
 import { env, withAtmosphere } from "./atmosphere";
+import { Bars } from "./bars";
 import type { CameraRig } from "./camera";
+import { Effects } from "./effects";
 import type { Ground } from "./ground";
 import type { Labels } from "./labels";
 import { Pool } from "./pool";
@@ -10,7 +12,7 @@ import { Routes, type Route } from "./routes";
 import { merge, paint } from "./shapes";
 
 const WHITE = 0xffffff, SKIN = 0xf0cba0, HAT = 0xd8b464, POLE = 0x5b3b2a;
-const MINE = 0xfff3cf;
+const MINE = 0xfff3cf, FOE = 0xe5432f, BANDIT = 0x7b5a45;
 /** Đội hình: 3 hàng ngang, vừa đủ lọt vòm cửa ải */
 const COLS = 3, ROWS = 4, GAP = 0.72;
 
@@ -43,6 +45,12 @@ export class Armies {
   private readonly men: Pool;
   private readonly flags: Pool;
   private readonly rings: Pool;
+  private readonly bars = new Bars();
+  private readonly effects = new Effects();
+  /** Danh sách trận đã vẽ hiệu ứng, để mỗi nhịp chỉ vẽ một lần */
+  private beat: unknown = null;
+  private readonly a = new THREE.Vector3();
+  private readonly b = new THREE.Vector3();
   private readonly epoch: number;
   private seen = -1;
   private plan: Plan | null = null;
@@ -54,11 +62,11 @@ export class Armies {
     this.routes = new Routes(ground);
     const mat = withAtmosphere(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { tint: true });
     const cloth = withAtmosphere(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), { tint: true });
-    this.men = new Pool(disciple(), mat, 40 * COLS * ROWS);
+    this.men = new Pool(disciple(), mat, 50 * COLS * ROWS);
     this.flags = new Pool(flag(), cloth, 220);
     const ring = paint(new THREE.RingGeometry(1.5, 1.78, 28).rotateX(-Math.PI / 2), WHITE);
     this.rings = new Pool(ring, withAtmosphere(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }), { tint: true }), 4);
-    this.group.add(this.routes.mesh, this.men.mesh, this.flags.mesh, this.rings.mesh);
+    this.group.add(this.routes.mesh, this.men.mesh, this.flags.mesh, this.rings.mesh, this.bars.mesh, this.effects.group);
   }
 
   /** Đường dự kiến khi người chơi đang cân nhắc điểm đến. */
@@ -69,15 +77,15 @@ export class Armies {
 
   private sync(game: Game): void {
     this.seen = game.version;
-    const list: Route[] = [];
+    const list: Route[] = [], threats = new Set(game.incoming()), own = [...game.armies.values()].filter((a) => a.owner === game.me?.id).length;
     const keep = new Set<string>();
     for (const a of game.armies.values()) {
-      const mine = a.owner === game.me?.id, key = `army${a.id}`;
-      if (a.state !== "dung" && !(mine && this.plan)) list.push({ path: a.path, color: mine ? MINE : SECTS[a.sect].color, alpha: mine ? 1 : 0.62, t0: (a.t0 - this.epoch) / 1000, speed: a.speed });
+      const mine = a.owner === game.me?.id, key = `army${a.id}`, hostile = threats.has(a);
+      if (a.path.length > 1 && !(mine && this.plan)) list.push({ path: a.path, color: mine ? MINE : hostile ? FOE : SECTS[a.sect].color, alpha: mine || hostile ? 1 : 0.62, t0: (a.t0 - this.epoch) / 1000, speed: a.speed });
       keep.add(key);
       const m = this.at.get(a.id) ?? { pos: new THREE.Vector3(), turn: NaN };
       this.at.set(a.id, m);
-      this.labels.set(key, { place: { type: "army", id: a.id }, text: mine ? "Quân của bạn" : `Quân ${a.name}`, kind: mine ? "army mine" : "army", pos: m.pos, levels: mine ? ["near", "mid", "far"] : ["near", "mid"], rank: mine ? 1 : 40 });
+      this.labels.set(key, { place: { type: "army", id: a.id }, text: mine ? (own > 1 ? `Đạo ${a.slot + 1}` : "Quân của bạn") : `Quân ${a.name}`, kind: mine ? "army mine" : hostile ? "army hostile" : "army", pos: m.pos, levels: mine || hostile ? ["near", "mid", "far"] : ["near", "mid"], rank: mine ? 1 : hostile ? 2 : 40 });
     }
     for (const id of this.at.keys()) if (!game.armies.has(id)) this.at.delete(id);
     this.labels.prune("army", keep);
@@ -85,7 +93,37 @@ export class Armies {
     this.routes.set(list);
   }
 
-  update(game: Game, now: number, dt: number, rig: CameraRig, frustum: THREE.Frustum): void {
+  /** Một thứ đánh được đang ở đâu: quân, tổng đàn hay trại. */
+  static spot(game: Game, id: number, now: number): Point | null {
+    switch (kindOf(id)) {
+      case "quan": { const a = game.armies.get(id), p = a && positionAt(a, now); return p ? [p.x, p.z] : null; }
+      case "nha": { const b = game.bases.get(id - BASE_ID); return b ? [b.x, b.z] : null; }
+      case "trai": { const c = game.camps.get(id); return c ? [c.x, c.z] : null; }
+      case "diem": return null;
+    }
+  }
+
+  /** Thanh máu, bụi và ánh tuyệt kỹ của mọi trận đang nhìn thấy. */
+  private fights(game: Game, now: number, flagScale: number, w: number, h: number): void {
+    this.bars.begin(w, h);
+    const fresh = this.beat !== game.battleBeat;
+    this.beat = game.battleBeat;
+    for (const [id, muc, con, noi, chieu] of game.battles.values()) {
+      const p = Armies.spot(game, id, now);
+      if (!p) continue;
+      const kind = kindOf(id), y = this.ground.at(...p), army = game.armies.get(id), base = game.bases.get(id - BASE_ID);
+      this.a.set(p[0], y, p[1]);
+      const top = kind === "quan" ? (this.at.get(id)?.pos.y ?? y) + 0.1 : y + (kind === "nha" ? 5.6 : 3.9);
+      this.bars.add(this.b.set(p[0], top + flagScale * 0.75, p[1]), con, noi, (army?.owner ?? base?.id) === game.me?.id);
+      if (!fresh) continue;
+      const q = muc === null ? null : Armies.spot(game, muc, now);
+      if (q) this.effects.clash(this.a, this.b.set(q[0], this.ground.at(...q), q[1]), performance.now());
+      if (chieu) this.effects.skill(this.a, SECTS[army?.sect ?? base?.sect ?? "thieu_lam"].color, performance.now());
+    }
+    this.bars.end();
+  }
+
+  update(game: Game, now: number, dt: number, rig: CameraRig, frustum: THREE.Frustum, w: number, h: number): void {
     if (this.seen !== game.version) this.sync(game);
     this.routes.tick((now - this.epoch) / 1000);
     const near = rig.level === "near", far = rig.level === "far";
@@ -97,9 +135,11 @@ export class Armies {
       if (!m) continue;
       const home = game.isHome(a, now);
       const p = positionAt(a, now), y = this.ground.at(p.x, p.z);
+      const foe = a.state === "danh" && a.muc !== null ? Armies.spot(game, a.muc, now) : null, left = game.battles.get(a.id)?.[2] ?? 1;
+      if (foe) p.angle = Math.atan2(foe[1] - p.z, foe[0] - p.x);
       // Quay người từ từ ở chỗ gấp khúc
       if (Number.isNaN(m.turn)) m.turn = p.angle;
-      if (a.state !== "dung") {
+      if (a.state !== "dung" || foe) {
         const diff = Math.atan2(Math.sin(p.angle - m.turn), Math.cos(p.angle - m.turn));
         m.turn += diff * Math.min(1, dt * 6);
       }
@@ -111,19 +151,40 @@ export class Armies {
       const b = game.bases.get(a.owner);
       const show = b ? THREE.MathUtils.smoothstep(Math.hypot(b.x - p.x, b.z - p.z), CONFIG.base.radius * 0.6, CONFIG.base.radius * 1.15) : 1;
       if (show < 0.02) continue;
-      const color = SECTS[a.sect].color, moving = a.state !== "dung" && now < arrivalTime(a);
+      const color = SECTS[a.sect].color, moving = a.path.length > 1 && now < arrivalTime(a);
       const cos = Math.cos(m.turn), sin = Math.sin(m.turn);
       const put = (along: number, side: number, i: number) => {
+        // Đang đánh thì từng người lao lên rồi lùi lại
+        if (foe) along += Math.max(0, Math.sin(time * 6 + i * 2.4)) * 0.55 * manScale;
         const x = p.x + cos * along - sin * side, z = p.z + sin * along + cos * side;
         const hop = moving ? Math.abs(Math.sin(time * 7 + i * 1.9)) * 0.13 * manScale : Math.max(0, Math.sin(time * 1.6 + i)) * 0.02;
         this.men.add(x, this.ground.at(x, z) + hop, z, -m.turn, manScale * show, color);
       };
-      if (near) for (let i = 0; i < COLS * ROWS; i++) put(((ROWS - 1) / 2 - Math.floor(i / COLS)) * GAP * 1.15, ((i % COLS) - 1) * GAP, i);
+      if (near) for (let i = 0; i < Math.max(1, Math.ceil(COLS * ROWS * left)); i++) put(((ROWS - 1) / 2 - Math.floor(i / COLS)) * GAP * 1.15, ((i % COLS) - 1) * GAP, i);
       else if (!far) for (let i = 0; i < 3; i++) put((i === 1 ? 0.5 : -0.4) * manScale, (i - 1) * 0.62 * manScale, i);
       this.flags.add(p.x, y, p.z, 0, flagScale * size * show, color);
       if (mine || a.id === this.selected) this.rings.add(p.x, y + 0.15, p.z, 0, near ? 1 : manScale * (far ? 0.75 : 0.8), a.id === this.selected ? 0xffd86b : MINE);
     }
+    if (near) this.bandits(game, now, manScale, time, frustum);
+    this.fights(game, now, flagScale, w, h);
+    this.effects.update(performance.now(), rig);
     if (this.plan) this.rings.add(this.plan.to[0], this.ground.at(...this.plan.to) + 0.2, this.plan.to[1], 0, Math.max(0.7, d * 0.011) * (1 + Math.sin(time * 5) * 0.08), 0xffd86b);
     for (const p of [this.men, this.flags, this.rings]) p.end();
+  }
+
+  /** Vài tên sơn tặc đứng quanh trại. Bị đánh thì xông ra. */
+  private bandits(game: Game, now: number, scale: number, time: number, frustum: THREE.Frustum): void {
+    for (const c of game.camps.values()) {
+      if (c.tu > now) continue;
+      const y = this.ground.at(c.x, c.z), fight = game.battles.get(c.id), foe = fight?.[1] != null ? Armies.spot(game, fight[1], now) : null;
+      this.sphere.center.set(c.x, y, c.z);
+      if (!frustum.intersectsSphere(this.sphere)) continue;
+      const n = Math.min(6, 2 + Math.ceil(c.cap / 2)), out = foe ? Math.atan2(foe[1] - c.z, foe[0] - c.x) : 0.9 + (c.id % 5) * 0.35;
+      for (let i = 0; i < Math.ceil(n * (fight?.[2] ?? 1)); i++) {
+        const spread = (i - (n - 1) / 2) * (foe ? 0.3 : 0.62), r = 2.35 + (foe ? 0.5 + Math.max(0, Math.sin(time * 6 + i * 2)) * 0.6 : 0);
+        const x = c.x + Math.cos(out + spread) * r, z = c.z + Math.sin(out + spread) * r;
+        this.men.add(x, this.ground.at(x, z) + (foe ? 0 : Math.max(0, Math.sin(time * 1.4 + i + c.id)) * 0.02), z, -(out + spread), scale * 0.95, BANDIT);
+      }
+    }
   }
 }

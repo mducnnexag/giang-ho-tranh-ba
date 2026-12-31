@@ -1,4 +1,4 @@
-import { BASE_ID, CONFIG, SECTS, advanceEconomy, armySlots, arrivalTime, findPath, kindOf, marchSpeed, pathLength, positionAt, shorten, travelTime, type Camp, type Economy, type Point, type Report } from "@giang-ho/core";
+import { BASE_ID, CONFIG, SECTS, advanceEconomy, armySlots, arrivalTime, findPath, kindOf, marchSpeed, pathLength, positionAt, shorten, travelTime, type Camp, type Economy, type Point, type HeroId, type Report, type TroopId } from "@giang-ho/core";
 import type { ArmyView, BaseView, BattleView, Me, ServerMessage, TrapView } from "@giang-ho/protocol";
 
 export interface Plan {
@@ -15,6 +15,8 @@ export class Game {
   readonly armies = new Map<number, ArmyView>();
   readonly camps = new Map<number, Camp>();
   readonly battles = new Map<number, BattleView>();
+  /** Đổi mỗi khi có thêm một nhịp đánh */
+  battleBeat: unknown = null;
   traps: TrapView[] = [];
   /** Mới nhất đứng đầu */
   reports: Report[] = [];
@@ -69,6 +71,7 @@ export class Game {
 
   private setBattles(list: BattleView[]): void {
     this.battles.clear();
+    this.battleBeat = list;
     for (const b of list) this.battles.set(b[0], b);
   }
 
@@ -93,6 +96,13 @@ export class Game {
     return null;
   }
 
+  /** Hiệp khách đang đi cùng quân ở ngoài. */
+  busyHeroes(): Set<HeroId> {
+    const out = new Set<HeroId>();
+    for (const a of this.armies.values()) if (a.owner === this.me?.id) for (const id of [a.tuong, a.dong]) if (id) out.add(id);
+    return out;
+  }
+
   /** Quân địch đang kéo tới đánh mình. */
   incoming(): ArmyView[] {
     const me = this.me?.id;
@@ -106,12 +116,12 @@ export class Game {
   }
 
   /** Tính trước đường đi và thời gian, bằng đúng luật của máy chủ. from = đạo quân đang ở ngoài, hoặc từ nhà. gap = dừng cách đích bao xa. */
-  plan(target: Point, gap: number, now: number, from?: ArmyView): Plan | null {
+  plan(target: Point, gap: number, now: number, from?: ArmyView, he?: TroopId): Plan | null {
     if (!this.me) return null;
     const at = from && positionAt(from, now);
     let path = findPath(at ? [at.x, at.z] : this.me.base, target, SECTS[this.me.sect].crossesMountains);
     if (path && gap) path = shorten(path, gap);
     if (!path || pathLength(path) < CONFIG.march.minDistance) return null;
-    return { to: path.at(-1)!, path, ms: travelTime(path, from?.speed || marchSpeed(from?.he ?? SECTS[this.me.sect].troop)) };
+    return { to: path.at(-1)!, path, ms: travelTime(path, from?.speed || marchSpeed(from?.he ?? he ?? SECTS[this.me.sect].troop)) };
   }
 }

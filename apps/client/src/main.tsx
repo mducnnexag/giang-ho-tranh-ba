@@ -5,7 +5,7 @@ import "@fontsource/be-vietnam-pro/latin-600.css";
 import "@fontsource/charm/vietnamese-700.css";
 import "@fontsource/charm/latin-700.css";
 import "./style.css";
-import { CONFIG, MAP, type Point } from "@giang-ho/core";
+import { BASE_ID, CONFIG, MAP, autoMuster, type Point } from "@giang-ho/core";
 import type { ErrorCode } from "@giang-ho/protocol";
 import { render } from "preact";
 import { account, newCode } from "./game/account";
@@ -15,7 +15,8 @@ import { DemoNet } from "./net/demo";
 import { errorText, type Net, type NetEvents, type Order } from "./net/net";
 import type { Place } from "./scene/labels";
 import { World } from "./scene/world";
-import { Hud, duration, type HudActions, type HudState } from "./ui/Hud";
+import { Hud, type Choice, type HudActions, type HudState } from "./ui/Hud";
+import { duration } from "./ui/text";
 
 const DEMO = import.meta.env.VITE_OFFLINE === "1";
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -32,7 +33,7 @@ const invite = new URLSearchParams(location.hash.slice(1)).get("moi") ?? "";
 const state: HudState = {
   net: DEMO ? { status: "demo" } : { status: "connecting" },
   game, now: Date.now(), view: null, stats: null, showStats: false, measuring: false, bench: null,
-  picked: null, plan: null, sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code,
+  picked: null, choices: [], nobody: null, panel: null, sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code,
 };
 const set = (patch: Partial<HudState>) => {
   Object.assign(state, patch, { now: net?.now() ?? Date.now() });
@@ -45,31 +46,54 @@ function toast(text: string, bad = false): void {
   toastTimer = setTimeout(() => set({ toast: null }), bad ? 5000 : 3000);
 }
 
-/** Nơi quân sẽ tới nếu chọn địa điểm này, và dừng cách tâm bao xa. */
-function destination(p: Place | null): { at: Point; gap: number } | null {
+/** Nơi quân sẽ tới nếu chọn địa điểm này, dừng cách tâm bao xa, và mã mục tiêu nếu là tới để đánh. */
+function destination(p: Place | null): { at: Point; gap: number; muc?: number } | null {
   switch (p?.type) {
     case "ground": return { at: [p.x, p.z], gap: 0 };
     case "pass": { const k = MAP.passes.find((q) => q.id === p.id)!; return { at: [k.x, k.z], gap: 0 }; }
     case "site": { const k = MAP.sites.find((q) => q.id === p.id)!; return { at: [k.x, k.z], gap: 4.2 }; }
-    case "base": { const b = game.bases.get(p.id); return b && b.id !== game.me?.id ? { at: [b.x, b.z], gap: CONFIG.base.stop } : null; }
+    case "camp": { const c = game.camps.get(p.id); return c ? { at: [c.x, c.z], gap: CONFIG.combat.reach, muc: c.id } : null; }
+    case "base": { const b = game.bases.get(p.id); return b && b.id !== game.me?.id ? { at: [b.x, b.z], gap: CONFIG.base.stop, muc: BASE_ID + b.id } : null; }
+    case "army": {
+      const a = game.armies.get(p.id), at = a && a.owner !== game.me?.id && !a.thua ? world.armyPosition(a.id) : null;
+      return a && at ? { at: [at.x, at.z], gap: CONFIG.combat.reach, muc: a.id } : null;
+    }
     default: return null;
   }
 }
 
+/** Đạo quân người chơi vừa chọn: lệnh tiếp theo ưu tiên đạo này. */
+let lead: number | null = null;
+
+/** Ai đi được tới chỗ đang chọn và mất bao lâu. */
 function replan(): void {
-  const d = destination(state.picked);
-  const plan = d && net ? game.plan(d.at, d.gap, net.now()) : null;
-  world.preview(plan);
-  set({ plan });
+  const d = destination(state.picked), choices: Choice[] = [];
+  let nobody: string | null = null;
+  if (d && net && game.me) {
+    const now = net.now(), out = game.myArmies(now).filter((a) => !a.thua), slot = game.freeSlot(now), e = game.economy(now)!;
+    const add = (slot: number, army: Choice["army"], muster: Choice["muster"]) => {
+      const plan = game.plan(d.at, d.gap, now, army ?? undefined, muster?.he);
+      if (plan) choices.push({ slot, army, muster, plan });
+    };
+    const first = out.find((a) => a.id === lead);
+    if (first) add(first.slot, first, null);
+    if (slot !== null) {
+      const busy = game.busyHeroes(), m = autoMuster(e, (id) => busy.has(id));
+      if (m.quan.some(Boolean)) add(slot, null, m); else nobody = "Tổng đàn hết quân. Hãy luyện thêm hoặc chờ quân về.";
+    }
+    for (const a of out) if (a !== first) add(a.slot, a, null);
+  }
+  world.preview(choices[0]?.plan ?? null);
+  set({ choices, nobody });
 }
 
-async function order(o: Order, done: string): Promise<void> {
+async function order(o: Order, done: string, keep = false): Promise<void> {
   if (!net || state.sending) return;
   set({ sending: true });
   const e = await net.order(o);
   set({ sending: false });
   if (e) return toast(errorText(e), true);
-  world.pick(null);
+  if (keep) replan(); else world.pick(null);
   toast(done);
 }
 
@@ -106,16 +130,40 @@ const actions: HudActions = {
     world.pick({ type: "base", id: game.me!.id });
     world.rig.goTo("near", b[0], b[1]);
   },
-  goArmy: () => {
-    const a = game.myArmies(net!.now())[0], at = a && world.armyPosition(a.id);
-    if (!a || !at) return actions.goHome();
-    world.pick({ type: "army", id: a.id });
+  goArmy: (id) => {
+    const at = world.armyPosition(id);
+    if (!at) return actions.goHome();
+    world.pick({ type: "army", id });
     world.rig.goTo("near", at.x, at.z);
   },
-  march: () => {
-    if (state.plan) void order({ t: "hanhQuan", doi: 0, dich: state.plan.to }, `Quân lên đường, ${duration(state.plan.ms)} nữa tới nơi.`);
+  goTo: (p) => (p.type === "army" ? actions.goArmy(p.id) : world.pick(p)),
+  goPoint: (o) => {
+    set({ panel: null });
+    world.pick(null);
+    world.rig.goTo("near", ...o);
   },
-  recall: () => void order({ t: "rutQuan", doi: 0 }, "Đang rút quân về tổng đàn."),
+  send: (c, m) => {
+    const d = destination(state.picked);
+    if (!d) return;
+    set({ panel: null });
+    void order({ t: "hanhQuan", doi: c.slot, dich: d.muc === undefined ? c.plan.to : { muc: d.muc }, ...(c.army ? {} : { quan: m ?? c.muster! }) }, `Quân lên đường, ${duration(c.plan.ms)} nữa tới nơi.`);
+  },
+  recall: (slot) => void order({ t: "rutQuan", doi: slot }, "Đang rút quân về tổng đàn."),
+  scout: () => {
+    const d = destination(state.picked);
+    if (d) void order({ t: "doTham", dich: d.muc === undefined ? d.at : { muc: d.muc } }, "Thám tử lên đường. Kết quả sẽ có trong Báo cáo.", true);
+  },
+  trap: () => {
+    const d = destination(state.picked);
+    if (d) void order({ t: "datBay", dich: d.at }, "Đã đặt bẫy. Chỉ mình bạn thấy.");
+  },
+  openMuster: () => set({ panel: "chon_quan" }),
+  openReports: () => set({ panel: state.panel === "bao_cao" ? null : "bao_cao" }),
+  openSect: () => {},
+  closePanel: () => {
+    if (state.panel === "bao_cao") game.readUpTo = game.reports[0]?.id ?? 0;
+    set({ panel: null });
+  },
   openCode: () => account.code && set({ showCode: { code: account.code, first: false } }),
   closeCode: () => {
     account.saved = true;
@@ -142,8 +190,10 @@ async function start(): Promise<void> {
   world.onView = (view) => set({ view });
   world.onStats = (stats) => { state.stats = stats; if (state.showStats) set({}); };
   world.onPick = (picked) => {
+    if (picked && state.panel) actions.closePanel();
     set({ picked });
     world.select(picked?.type === "army" ? picked.id : null);
+    if (picked?.type === "army" && game.armies.get(picked.id)?.owner === game.me?.id) lead = picked.id;
     replan();
   };
   world.onArea = (a) => net?.look(a);
