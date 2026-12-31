@@ -1,10 +1,12 @@
 import {
-  KIND_NAMES, MARTIAL, MARTIALS, MARTIAL_IDS, MARTIAL_TIERS, MERIDIANS, MERIDIAN_IDS, NATURE_NAMES, SECTS, SLOT_KINDS, acupoints, branchMax, learnError, martialEffect, martialHolder,
+  MARTIAL, MARTIALS, MARTIAL_IDS, MARTIAL_TIERS, MERIDIANS, MERIDIAN_IDS, NATURE_NAMES, SECTS, SLOT_KINDS, acupoints, branchMax, learnError, martialEffect, martialHolder,
   meridianEffect, meridianPoints, nextFreeReset, previewSlots, slotsOf, usedPoints,
-  type MartialId, type MartialKind, type MartialNature, type MartialSlots, type MartialState, type MeridianId, type MeridianState, type Mods, type SectId, type SlotIndex,
+  type HeroId, type MartialId, type MartialKind, type MartialNature, type MartialSlots, type MartialState, type MeridianId, type MeridianState, type Mods, type SectId, type SlotIndex,
 } from "@giang-ho/core";
 import { useState } from "preact/hooks";
-import { SectMark } from "./Join";
+import { Bang, De, Mat, Thanh } from "./Bang";
+import { Icon } from "./Icon";
+import "./panels.css";
 import "./martial.css";
 import { MOD_NAMES, MOD_ORDER, modsText, plus } from "./martial-text";
 
@@ -37,27 +39,22 @@ export interface MartialPanelProps {
 
 const SLOT_NAMES = ["Nội công", "Chiêu một", "Chiêu hai", "Khinh công"] as const;
 const SLOTS: readonly SlotIndex[] = [0, 1, 2, 3];
-const KINDS: readonly MartialKind[] = ["noi", "chieu", "khinh"];
+const ICONS: Record<MartialKind, string> = { noi: "vh-noi-cong", chieu: "vh-chieu-thuc", khinh: "vh-khinh-cong" };
 const sectName = (s: SectId | null) => (s ? SECTS[s].name : "Tự do");
 
-export const Nature = ({ tinh }: { tinh: MartialNature }) => <span class={`tinh ${tinh}`}>{NATURE_NAMES[tinh]}</span>;
+const Nature = ({ tinh }: { tinh: MartialNature }) => <span class={`tinh ${tinh}`}>{NATURE_NAMES[tinh]}</span>;
 
-/** Bảng phần cộng, có phần cộng cũ thì ghi rõ thay đổi. */
-function ModTable({ mods, cu }: { mods: Mods; cu?: Mods }) {
-  const rows = MOD_ORDER.filter((k) => mods[k] || cu?.[k]);
-  if (!rows.length) return <p class="note">Chưa có phần cộng nào.</p>;
+/** Phần cộng. Có bản cũ thì chỉ ghi chỗ thay đổi: cũ rồi tới mới. */
+function Plus({ mods, cu }: { mods: Mods; cu?: Mods }) {
+  const rows = MOD_ORDER.filter((k) => (cu ? Math.abs(mods[k] - cu[k]) > 1e-9 : mods[k]));
+  if (!rows.length) return <p class="nhat">{cu ? "Phần cộng không đổi" : "Chưa có phần cộng nào"}</p>;
   return (
-    <dl class="mods">
+    <ul class="phan-cong">
       {rows.map((k) => {
-        const lech = cu ? mods[k] - cu[k] : 0, doi = Math.abs(lech) > 1e-9;
-        return (
-          <div key={k} class={doi ? (lech > 0 ? "up" : "down") : ""}>
-            <dt>{MOD_NAMES[k]}</dt>
-            <dd>{doi && cu![k] !== 0 && <s>{plus(cu![k])}</s>} {plus(mods[k])}{doi && <i>{lech > 0 ? " tăng" : " giảm"}</i>}</dd>
-          </div>
-        );
+        const giam = !!cu && mods[k] < cu[k];
+        return <li key={k}><span class="nhat">{MOD_NAMES[k]}</span>{cu && <><span>{cu[k] ? plus(cu[k]) : "0%"}</span><i class="mui phai" aria-hidden="true" /></>}<b class={giam ? "thieu" : "tot"}>{plus(mods[k])}</b>{cu && <span class="sr">{giam ? " giảm" : " tăng"}</span>}</li>;
       })}
-    </dl>
+    </ul>
   );
 }
 
@@ -65,221 +62,150 @@ function Effects({ slots, cu }: { slots: MartialSlots; cu?: MartialSlots }) {
   const e = martialEffect(slots);
   return (
     <>
-      {e.ghiChu.map((g) => <p key={g} class={`ghi${g.startsWith("Tẩu hỏa") ? " nguy" : ""}`} role={g.startsWith("Tẩu hỏa") ? "alert" : undefined}>{g}</p>)}
-      <ModTable mods={e.mods} cu={cu && martialEffect(cu).mods} />
+      <Plus mods={e.mods} cu={cu && martialEffect(cu).mods} />
+      {e.ghiChu.map((g) => { const nguy = g.startsWith("Tẩu hỏa"); return <p key={g} class={`nho-chu ${nguy ? "thieu" : "nhat"}`} role={nguy ? "alert" : undefined}>{g}</p>; })}
     </>
   );
 }
 
-const MODES = { hoc: "Võ học", mach: "Kinh mạch" } as const;
+const MODES = [{ id: "hoc", ten: "Võ học", icon: "menu-vo-hoc" }, { id: "mach", ten: "Kinh mạch", icon: "vh-noi-cong" }] as const;
 
-/** Võ học và kinh mạch. Chạm một lần để xem trước, bấm nút ở khung bên cạnh mới thật sự làm. */
+/** Võ học và kinh mạch. Chạm một lần để xem trước, bấm nút mới thật sự làm. */
 export function MartialPanel(p: MartialPanelProps) {
-  const [mode, setMode] = useState<keyof typeof MODES>("hoc");
+  const [mode, setMode] = useState<"hoc" | "mach">("hoc");
   return (
-    <section class="vo" aria-label={MODES[mode]}>
-      <header>
-        <div class="tabs" role="group" aria-label="Chọn trang">
-          {(Object.keys(MODES) as (keyof typeof MODES)[]).map((m) => <button type="button" key={m} aria-pressed={mode === m} onClick={() => setMode(m)}>{MODES[m]}</button>)}
-        </div>
-        <button type="button" class="close" aria-label="Đóng" onClick={p.onClose}>×</button>
-      </header>
+    <Bang ten={mode === "hoc" ? "Võ học" : "Kinh mạch"} lop="vo" the={MODES} dang={mode} onThe={setMode} onClose={p.onClose}>
       {mode === "hoc" ? <Arts {...p} /> : <Meridians {...p} />}
-    </section>
+    </Bang>
   );
 }
 
-function Arts({ heroes, vo, capTangKinh, busy, onLearn, onEquip, onUnequip }: MartialPanelProps) {
+function Arts(p: MartialPanelProps) {
+  const { heroes, vo } = p;
   const [heroId, setHero] = useState(heroes[0]?.id);
   const [slot, setSlot] = useState<SlotIndex | null>(null);
-  const [kind, setKind] = useState<MartialKind>("noi");
-  const [item, setItem] = useState<MartialId | null>(null);
   const hero = heroes.find((h) => h.id === heroId) ?? heroes[0];
-  if (!hero) return <p class="trong">Chưa có hiệp khách nào. Hãy mời một người ở Tửu Quán rồi quay lại đây.</p>;
+  if (!hero) return <div class="chua-co"><Icon ten="menu-hiep-khach" co={56} /><p class="to">Chưa có hiệp khách nào</p><p class="nhat">Mời một người ở Tửu Quán rồi quay lại đây.</p></div>;
+  if (slot !== null) return <Store key={`${hero.id}${slot}`} {...p} hero={hero} slot={slot} onSlot={setSlot} />;
   const slots = slotsOf(vo, hero.id);
-  /** Món này thuộc ô nào: ô đang chứa nó, không thì ô đang chọn, không nữa thì ô trống đầu tiên đúng loại */
-  const goal = (id: MartialId): SlotIndex => {
-    const ok = SLOTS.filter((o) => SLOT_KINDS[o] === MARTIALS[id].loai);
-    return ok.find((o) => slots[o] === id) ?? (slot !== null && ok.includes(slot) ? slot : ok.find((o) => !slots[o]) ?? ok[0]!);
-  };
-  const list = MARTIAL_IDS.filter((id) => MARTIALS[id].loai === kind).sort((a, b) => Number(vo.hoc.includes(b)) - Number(vo.hoc.includes(a)));
-  const pickSlot = (o: SlotIndex) => {
-    setSlot(o);
-    setKind(SLOT_KINDS[o]);
-    /* Đang xem một món chưa lắp thì giữ nguyên, chỉ đổi ô sẽ lắp */
-    if (!item || MARTIALS[item].loai !== SLOT_KINDS[o] || slots.includes(item)) setItem(slots[o]);
-  };
-  const pickKind = (k: MartialKind) => { setKind(k); setSlot(null); setItem(null); };
-  const away = (id: string) => !!heroes.find((h) => h.id === id)?.vang;
-  const heroName = (id: string) => heroes.find((h) => h.id === id)?.ten ?? "Người khác";
-
-  let side;
-  if (item) {
-    const m = MARTIALS[item], o = goal(item), sau = previewSlots(slots, o, item), giu = martialHolder(vo, item), bac = MARTIAL_TIERS[m.bac], loi = learnError(vo, item, capTangKinh), xau = martialEffect(sau).tauHoa;
-    side = (
-      <>
-        <h3>{m.ten}</h3>
-        <p class="tag"><Nature tinh={m.tinh} /> {sectName(m.phai)}, {bac.ten}</p>
-        <p class="note">{!xau && m.moTa} <b>{modsText(m.mods)}.</b></p>
-        {vo.hoc.includes(item) ? (
-          giu && giu !== hero.id ? (
-            <>
-              <p>{heroName(giu)} đang dùng món này. Mỗi món chỉ một người dùng được.</p>
-              <button type="button" class="ghost lam" disabled={busy || away(giu)} onClick={() => onUnequip(giu, vo.o[giu]!.indexOf(item) as SlotIndex)}>{away(giu) ? `Đợi ${heroName(giu)} về nhà` : `Tháo khỏi ${heroName(giu)}`}</button>
-            </>
-          ) : slots[o] === item ? (
-            <>
-              <Effects slots={slots} />
-              <button type="button" class="ghost lam" disabled={busy || hero.vang} onClick={() => onUnequip(hero.id, o)}>{hero.vang ? `Đợi ${hero.ten} về nhà` : "Tháo ra"}</button>
-            </>
-          ) : (
-            <>
-              <h4>Nếu lắp vào ô {SLOT_NAMES[o].toLocaleLowerCase("vi")}{slots[o] && `, thay ${MARTIALS[slots[o]].ten}`}</h4>
-              <Effects slots={sau} cu={slots} />
-              <button type="button" class={`solid lam${xau ? " nguy" : ""}`} disabled={busy || hero.vang} onClick={() => onEquip(hero.id, o, item)}>{hero.vang ? `Đợi ${hero.ten} về nhà` : xau ? "Vẫn lắp, chấp nhận rủi ro" : slots[o] ? `Thay ${MARTIALS[slots[o]].ten}` : `Lắp cho ${hero.ten}`}</button>
-            </>
-          )
-        ) : (
-          <>
-            <Fragments so={vo.manh[item] ?? 0} can={bac.manh} />
-            <p class="note">{m.bac === 3 ? "Chỉ có trong bí kíp của mùa, dùng tới hết mùa." : `Mảnh rơi từ trại sơn tặc cấp ${m.bac === 1 ? MARTIAL.campLevel : MARTIAL.campLevelHigh} trở lên, danh sơn và thưởng lớn của Kỳ Nhân.`}</p>
-            <h4>Nếu lắp vào ô {SLOT_NAMES[o].toLocaleLowerCase("vi")}</h4>
-            <Effects slots={sau} cu={slots} />
-            <button type="button" class="solid lam" disabled={busy || loi !== null} onClick={() => onLearn(item)}>{loi === "thieu_manh" ? `Còn thiếu ${bac.manh - (vo.manh[item] ?? 0)} mảnh` : loi === "tang_kinh_thap" ? `Cần Tàng Kinh Các cấp ${bac.tangKinh}` : "Học"}</button>
-          </>
-        )}
-      </>
-    );
-  } else {
-    side = (
-      <>
-        <h3>{hero.ten}</h3>
-        {hero.vang && <p class="ghi">Đang đi cùng quân ở ngoài. Về tới nhà mới đổi được võ học.</p>}
-        <p class="note">{slot === null ? "Chạm một món để xem trước hiệu quả." : `Ô ${SLOT_NAMES[slot].toLocaleLowerCase("vi")} đang trống. Hãy chọn một món trong kho.`}</p>
-        <Effects slots={slots} />
-      </>
-    );
-  }
-
   return (
-    <div class="arts">
-      <div class="nguoi" role="group" aria-label="Hiệp khách">
-        {heroes.map((h) => (
-          <button type="button" key={h.id} aria-pressed={h.id === hero.id} onClick={() => { setHero(h.id); setSlot(null); setItem(null); }}>
-            {h.phai && <SectMark sect={h.phai} />}{h.ten}{h.vang && <small>đang đi</small>}
-          </button>
-        ))}
+    <div class="bon">
+      <div class="mat-hang" role="group" aria-label="Hiệp khách">
+        {heroes.map((h) => <button type="button" key={h.id} aria-pressed={h.id === hero.id} aria-label={`${h.ten}${h.vang ? ", đang đi" : ""}`} onClick={() => setHero(h.id)}><Mat id={h.id as HeroId} mo={h.vang} /></button>)}
       </div>
+      <p class="hang giua"><b class="to">{hero.ten}</b>{hero.vang && <span class="nhat">đang đi, về nhà mới đổi được</span>}</p>
       <div class="o4" role="group" aria-label={`Bốn ô của ${hero.ten}`}>
         {SLOTS.map((o) => {
           const id = slots[o], m = id && MARTIALS[id];
           return (
-            <button type="button" key={o} class={m ? "" : "rong"} aria-pressed={item ? goal(item) === o : slot === o} onClick={() => pickSlot(o)}>
-              <small>{SLOT_NAMES[o]}</small>
-              <strong>{m ? m.ten : "Trống"}</strong>
-              {m && <Nature tinh={m.tinh} />}
+            <button type="button" key={o} class={m ? "" : "o-trong"} onClick={() => setSlot(o)}>
+              <De ten={ICONS[SLOT_KINDS[o]!]} co={56} /><small class="nhat">{SLOT_NAMES[o]}</small>
+              {m ? <><b>{m.ten}</b><Nature tinh={m.tinh} /></> : <span class="chu-nut">Chọn</span>}
             </button>
           );
         })}
       </div>
-      <div class="kho">
-        <div class="loc" role="group" aria-label="Loại võ học">
-          {KINDS.map((k) => <button type="button" key={k} aria-pressed={kind === k} onClick={() => pickKind(k)}>{KIND_NAMES[k]}</button>)}
-        </div>
-        <ul>
-          {list.map((id) => {
-            const m = MARTIALS[id], hoc = vo.hoc.includes(id), giu = martialHolder(vo, id), nguy = !slots.includes(id) && martialEffect(previewSlots(slots, goal(id), id)).tauHoa;
-            return (
-              <li key={id}>
-                <button type="button" class={hoc ? "" : "chua"} aria-pressed={item === id} onClick={() => setItem(item === id ? null : id)}>
-                  <strong>{m.ten}</strong>
-                  <Nature tinh={m.tinh} />
-                  <small>{modsText(m.mods)}</small>
-                  <small class="tt">
-                    {sectName(m.phai)}, {hoc ? (giu ? `${heroName(giu)} đang dùng` : "đã học") : `${vo.manh[id] ?? 0}/${MARTIAL_TIERS[m.bac].manh} mảnh`}
-                    {nguy && <b>Tẩu hỏa nhập ma</b>}
-                  </small>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
-      <div class="xem" aria-live="polite">{side}</div>
+      <div class="tong"><Effects slots={slots} /></div>
     </div>
   );
 }
 
-const Fragments = ({ so, can }: { so: number; can: number }) => (
-  <p class="manh"><progress value={so} max={can} aria-label="Số mảnh đã có" /> {so}/{can} mảnh</p>
-);
+/** Kho võ học cho một ô: danh sách bên trái, xem trước và nút bên phải. */
+function Store({ hero, slot: o, onSlot, heroes, vo, capTangKinh, busy, onLearn, onEquip, onUnequip }: MartialPanelProps & { hero: PanelHero; slot: SlotIndex; onSlot: (o: SlotIndex | null) => void }) {
+  const slots = slotsOf(vo, hero.id), rank = (id: MartialId) => (slots[o] === id ? 0 : vo.hoc.includes(id) ? (martialHolder(vo, id) ? 2 : 1) : vo.manh[id] ? 3 : 4);
+  const [list] = useState(() => MARTIAL_IDS.filter((id) => MARTIALS[id].loai === SLOT_KINDS[o]).sort((a, b) => rank(a) - rank(b)));
+  const [item, setItem] = useState<MartialId>(slots[o] ?? list[0]!);
+  const name = (id: string) => heroes.find((h) => h.id === id)?.ten ?? "Người khác", away = (id: string) => !!heroes.find((h) => h.id === id)?.vang;
+  const m = MARTIALS[item], bac = MARTIAL_TIERS[m.bac], hoc = vo.hoc.includes(item), giu = martialHolder(vo, item), so = vo.manh[item] ?? 0, loi = learnError(vo, item, capTangKinh);
+  const sau = previewSlots(slots, o, item), xau = martialEffect(sau).tauHoa, other = giu && giu !== hero.id ? giu : null;
+  return (
+    <div class="kho">
+      <div class="bac-hang">
+        <button type="button" class="chu-nut" aria-label={`Quay lại ${hero.ten}`} onClick={() => onSlot(null)}><i class="mui trai" aria-hidden="true" />{hero.ten}</button>
+        {SLOTS.map((k) => <button type="button" key={k} class="co" aria-pressed={k === o} onClick={() => onSlot(k)}>{SLOT_NAMES[k]}</button>)}
+      </div>
+      <ul class="cuon">
+        {list.map((id) => {
+          const k = MARTIALS[id], co = vo.hoc.includes(id), ai = martialHolder(vo, id), nguy = !slots.includes(id) && martialEffect(previewSlots(slots, o, id)).tauHoa;
+          return (
+            <li key={id}>
+              <button type="button" class={`dong-tin${item === id ? " chon" : ""}${co ? "" : " chua"}`} aria-pressed={item === id} onClick={() => setItem(id)}>
+                <Icon ten={ICONS[k.loai]} co={28} />
+                <span><b>{k.ten}</b><small>{co ? (ai === hero.id ? "đang lắp" : ai ? `${name(ai)} đang dùng` : "đã học") : `${vo.manh[id] ?? 0}/${MARTIAL_TIERS[k.bac].manh} mảnh`}{nguy && ", tẩu hỏa"}</small></span>
+                <Nature tinh={k.tinh} />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div class="xem cuon" aria-live="polite">
+        <h3 class="vua-chu">{m.ten}</h3>
+        <p class="nhat">{sectName(m.phai)}, {bac.ten.toLocaleLowerCase("vi")}</p>
+        {!hoc && (
+          <>
+            <div class="viec manh"><Thanh value={so} max={bac.manh} nhan="Số mảnh đã có" /><span>{so}/{bac.manh} mảnh</span></div>
+            <p class="nhat nho-chu">{m.bac === 3 ? "Chỉ có trong bí kíp của mùa, dùng tới hết mùa." : `Rơi từ trại cấp ${m.bac === 1 ? MARTIAL.campLevel : MARTIAL.campLevelHigh} trở lên, danh sơn, Kỳ Nhân.`}</p>
+          </>
+        )}
+        {other ? <p>{name(other)} đang dùng. Mỗi món một người.</p> : slots[o] === item ? <Plus mods={martialEffect(slots).mods} /> : <Effects slots={sau} cu={slots} />}
+        {!hoc ? <button type="button" class="nut" disabled={busy || loi !== null} onClick={() => onLearn(item)}>{loi === "thieu_manh" ? `Còn thiếu ${bac.manh - so} mảnh` : loi === "tang_kinh_thap" ? `Cần Tàng Kinh Các ${bac.tangKinh}` : "Học"}</button>
+          : other ? <button type="button" class="nut kim" disabled={busy || away(other)} onClick={() => onUnequip(other, vo.o[other]!.indexOf(item) as SlotIndex)}>{away(other) ? `Đợi ${name(other)} về nhà` : `Tháo khỏi ${name(other)}`}</button>
+          : slots[o] === item ? <button type="button" class="nut kim" disabled={busy || hero.vang} onClick={() => onUnequip(hero.id, o)}>{hero.vang ? `Đợi ${hero.ten} về nhà` : "Tháo ra"}</button>
+          : <button type="button" class={`nut${xau ? " son" : ""}`} disabled={busy || hero.vang} onClick={() => onEquip(hero.id, o, item)}>{hero.vang ? `Đợi ${hero.ten} về nhà` : xau ? "Vẫn lắp" : slots[o] ? "Thay vào" : "Lắp"}</button>}
+      </div>
+    </div>
+  );
+}
 
 /** Tâm năm huyệt trên hình, tính bằng phần trăm khung. Lên xuống so le như đường kinh mạch thật. */
-const AT = [[12, 30], [31, 50], [50, 30], [69, 50], [88, 30]] as const;
+const AT = [[10, 30], [30, 62], [50, 30], [70, 62], [90, 30]] as const;
 const LINES = AT.slice(1).map(([x, y], i) => `M ${AT[i]![0]} ${AT[i]![1]} C ${AT[i]![0] + 10} ${AT[i]![1]}, ${x - 10} ${y}, ${x} ${y}`);
 
 function Meridians({ mach, capTongDan, capTangKinh, now, busy, onAddPoints, onResetPoints }: MartialPanelProps) {
-  const [pick, setPick] = useState<{ nhanh: MeridianId; i: number } | null>(null);
+  const [n, setBranch] = useState<MeridianId>(MERIDIAN_IDS[0]!);
+  const [pick, setPick] = useState<number | null>(null);
   const [sure, setSure] = useState(false);
   const tong = meridianPoints(capTongDan, capTangKinh), con = Math.max(0, tong - usedPoints(mach)), { mods, perks } = meridianEffect(mach);
-  const cho = nextFreeReset(mach) - now, gio = Math.ceil(cho / 3_600_000);
-
-  let side;
-  if (pick) {
-    const { nhanh, i } = pick, b = MERIDIANS[nhanh], h = acupoints(nhanh, mach[nhanh])[i]!, thieu = h.huyet.toiDa - h.diem, truoc = b.huyet[i - 1];
-    side = (
-      <>
-        <h3>{h.huyet.ten}</h3>
-        <p class="tag">Nhánh {b.ten}, {h.diem}/{h.huyet.toiDa} điểm</p>
-        <p>Mỗi điểm: {modsText(h.huyet.mods).toLocaleLowerCase("vi")}.{h.huyet.perks?.chuaThuong ? ` Y Quán chữa nhanh hơn ${plus(h.huyet.perks.chuaThuong).slice(1)}.` : ""}{h.huyet.perks?.giamBay ? ` Trúng bẫy chỉ mất ${plus(1 - h.huyet.perks.giamBay).slice(1)} số quân thường mất.` : ""}</p>
-        {!h.mo ? <p class="note">Hãy dồn đầy huyệt {truoc!.ten} để mở huyệt này.</p>
-          : !thieu ? <p class="note">Huyệt này đã đầy.</p>
-          : con < 1 ? <p class="note">Hết điểm. Nâng cấp Tổng Đàn hoặc Tàng Kinh Các để có thêm.</p>
-          : (
-            <div class="hai">
-              <button type="button" class="solid" disabled={busy} onClick={() => onAddPoints(nhanh, 1)}>Dồn 1 điểm</button>
-              {Math.min(con, thieu) > 1 && <button type="button" class="ghost" disabled={busy} onClick={() => onAddPoints(nhanh, Math.min(con, thieu))}>Dồn {Math.min(con, thieu)} điểm</button>}
-            </div>
-          )}
-      </>
-    );
-  } else side = <><h3>Kinh mạch</h3><p class="note">Mỗi cấp Tổng Đàn và Tàng Kinh Các cho một điểm. Chạm một huyệt để xem và dồn điểm. Huyệt trước đầy thì huyệt sau mới mở.</p></>;
-
+  const cho = nextFreeReset(mach) - now, gio = Math.ceil(cho / 3_600_000), hs = acupoints(n, mach[n]);
+  // Chưa chọn thì chỉ vào huyệt đang dồn dở
+  const next = hs.findIndex((h) => h.diem < h.huyet.toiDa), i = pick ?? (next < 0 ? hs.length - 1 : next), h = hs[i]!, thieu = h.huyet.toiDa - h.diem, lot = Math.min(con, thieu);
   return (
     <div class="mach">
-      <div class="nhanh">
-        <p class="diem"><b>{con}</b> điểm chưa dùng, đã có {tong} trên 20</p>
-        {MERIDIAN_IDS.map((n) => {
-          const full = branchMax(n), hs = acupoints(n, mach[n]);
-          return (
-            <div key={n} class={`mot ${n}`} role="group" aria-label={`Nhánh ${MERIDIANS[n].ten}`}>
-              <h3>{MERIDIANS[n].ten} <small>{mach[n]}/{full}</small></h3>
-              <div class="duong">
-                <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                  {LINES.map((d, i) => <path key={i} d={d} class={hs[i + 1]!.mo ? "thong" : ""} />)}
-                </svg>
-                {hs.map((h, i) => (
-                  <button type="button" key={i} class={`huyet${h.mo ? "" : " khoa"}${h.diem === h.huyet.toiDa ? " day" : ""}`} style={{ left: `${AT[i]![0]}%`, top: `${AT[i]![1]}%` }} aria-pressed={pick?.nhanh === n && pick.i === i}
-                    aria-label={`${h.huyet.ten}, ${h.diem} trên ${h.huyet.toiDa} điểm${h.mo ? "" : ", chưa mở"}`} onClick={() => { setPick({ nhanh: n, i }); setSure(false); }}>
-                    <b>{h.diem}/{h.huyet.toiDa}</b>
-                    <span>{h.huyet.ten}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
+      <div class="bac-hang" role="group" aria-label="Nhánh kinh mạch">
+        {MERIDIAN_IDS.map((k) => <button type="button" key={k} class="co" aria-pressed={k === n} onClick={() => { setBranch(k); setPick(null); setSure(false); }}>{MERIDIANS[k].ten} <small>{mach[k]}/{branchMax(k)}</small></button>)}
       </div>
-      <div class="xem" aria-live="polite">
-        {side}
-        <h4>Đang được</h4>
-        <ModTable mods={mods} />
-        {perks.chuaThuong > 0 && <p class="ghi">Y Quán chữa nhanh hơn {plus(perks.chuaThuong).slice(1)}.</p>}
-        {perks.giamBay > 0 && <p class="ghi">Trúng bẫy chỉ mất {plus(1 - perks.giamBay).slice(1)} số quân thường mất.</p>}
+      <div class={`mot ${n}`} role="group" aria-label={`Nhánh ${MERIDIANS[n].ten}`}>
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">{LINES.map((d, k) => <path key={k} d={d} class={hs[k + 1]!.mo ? "thong" : ""} />)}</svg>
+        {hs.map((x, k) => (
+          <button type="button" key={k} class={`huyet${x.mo ? "" : " khoa"}${x.diem === x.huyet.toiDa ? " day" : ""}`} style={{ left: `${AT[k]![0]}%`, top: `${AT[k]![1]}%` }} aria-pressed={i === k}
+            aria-label={`${x.huyet.ten}, ${x.diem} trên ${x.huyet.toiDa} điểm${x.mo ? "" : ", chưa mở"}`} onClick={() => { setPick(k); setSure(false); }}>
+            <b>{x.diem}/{x.huyet.toiDa}</b><span>{x.huyet.ten}</span>
+          </button>
+        ))}
+      </div>
+      <div class="don" aria-live="polite">
+        <div>
+          <h3 class="vua-chu">{h.huyet.ten}</h3>
+          <p>Mỗi điểm {modsText(h.huyet.mods).toLocaleLowerCase("vi")}</p>
+          {h.huyet.perks?.chuaThuong && <p class="nho-chu nhat">Y Quán chữa nhanh hơn {plus(h.huyet.perks.chuaThuong).slice(1)}</p>}
+          {h.huyet.perks?.giamBay && <p class="nho-chu nhat">Trúng bẫy chỉ mất {plus(1 - h.huyet.perks.giamBay).slice(1)} số quân thường mất</p>}
+        </div>
+        {!h.mo ? <p class="nhat">Dồn đầy {hs[i - 1]!.huyet.ten} trước</p> : !thieu ? <p class="tot">Đã đầy</p> : !lot ? <p class="nhat">Nâng Tổng Đàn hoặc Tàng Kinh Các để thêm điểm</p> : (
+          <div class="hang giua">
+            <button type="button" class="nut" disabled={busy} onClick={() => onAddPoints(n, 1)}>Dồn 1 điểm</button>
+            {lot > 1 && <button type="button" class="nut kim" disabled={busy} onClick={() => onAddPoints(n, lot)}>Dồn {lot} điểm</button>}
+          </div>
+        )}
+      </div>
+      <div class="tong">
+        <Plus mods={mods} />
+        {(perks.chuaThuong > 0 || perks.giamBay > 0) && <p class="nho-chu nhat">{[perks.chuaThuong > 0 && `Chữa nhanh hơn ${plus(perks.chuaThuong).slice(1)}`, perks.giamBay > 0 && `Trúng bẫy chỉ mất ${plus(1 - perks.giamBay).slice(1)}`].filter(Boolean).join(". ")}</p>}
+      </div>
+      <div class="chan">
+        <p class="diem"><b class="so-to">{con}</b> điểm chưa dùng</p>
         {usedPoints(mach) > 0 && (cho > 0
-          ? <p class="note">Tẩy điểm được sau {gio >= 24 ? `${Math.floor(gio / 24)} ngày ${gio % 24} giờ` : `${gio} giờ`}.</p>
-          : <button type="button" class="ghost" disabled={busy} onClick={() => { if (sure) { onResetPoints(); setPick(null); } setSure(!sure); }}>{sure ? "Chạm lần nữa để tẩy hết" : "Tẩy điểm miễn phí"}</button>)}
-        {usedPoints(mach) > 0 && cho <= 0 && <p class="note">Lấy lại mọi điểm. Mỗi 7 ngày một lần.</p>}
+          ? <span class="nhat">Tẩy điểm sau {gio >= 24 ? `${Math.floor(gio / 24)} ngày ${gio % 24} giờ` : `${gio} giờ`}</span>
+          : <button type="button" class={`chu-nut${sure ? " son" : ""}`} disabled={busy} title="Lấy lại mọi điểm, mỗi 7 ngày một lần" onClick={() => { if (sure) { onResetPoints(); setPick(null); } setSure(!sure); }}>{sure ? "Chạm lần nữa để tẩy hết" : "Tẩy điểm"}</button>)}
       </div>
     </div>
   );

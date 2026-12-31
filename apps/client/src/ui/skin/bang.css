@@ -148,3 +148,15 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
 .dong-tin.chon :is(.dau-dung,.dau-x){filter:brightness(0) invert(1)}
 #hud .khung .code.big{font:800 21px/34px var(--chu);letter-spacing:.03em;padding:6px 10px;background:rgba(147,196,227,.2);border-bottom:2px solid var(--lam);border-radius:6px 6px 0 0;color:var(--dem);user-select:all}
 .phai label:has(:focus-visible){outline:2px solid var(--lam-3);outline-offset:4px;border-radius:6px}
+
+/* Âm lam đặc, Dương vàng đặc, Hòa chỉ có viền: bỏ màu đi vẫn phân biệt được, và luôn có chữ */
+.tinh{display:inline-block;min-width:44px;padding:0 8px 1px;border-radius:9px;font-size:12px;line-height:17px;font-weight:800;text-align:center;text-shadow:none;box-shadow:inset 0 0 0 1.5px var(--lam-3);background:var(--nga-1);color:var(--lam-3)}
+.tinh.am{background:var(--lam-3);color:#fff} .tinh.duong{background:var(--kim);color:var(--dem);box-shadow:none}
+.dong-tin.chua>img{filter:grayscale(1) opacity(.5)} .dong-tin.chua.chon>img{filter:none}
+.o-trong .de>img{filter:grayscale(1) opacity(.4)}
+.mui.trai{transform:rotate(135deg);margin:0 6px 1px 2px}
+/* Kinh mạch: đường khí thông màu lam, huyệt đầy là hạt lam, huyệt chưa mở thì mờ */
+.mot path{fill:none;stroke:var(--nga-3);stroke-width:4;vector-effect:non-scaling-stroke} .mot path.thong{stroke:var(--lam)}
+.huyet b{background:url(./hinh/tron-nga.webp) center top/100% auto no-repeat;font-weight:800} .huyet.day b{background-image:url(./hinh/tron-lam.webp);color:#fff;text-shadow:0 1px 2px rgba(16,52,76,.75)}
+.huyet.khoa b{filter:grayscale(.6) opacity(.65)} .huyet.khoa span{color:var(--dem-2)}
+.huyet[aria-pressed="true"]::before{content:"";position:absolute;left:50%;top:-13px;width:72px;height:72px;margin-left:-36px;z-index:-1;background:url(./hinh/hao-quang.webp) center/100% 100% no-repeat;filter:saturate(1.6) brightness(.86)} .huyet{isolation:isolate}
