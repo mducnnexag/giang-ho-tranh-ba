@@ -219,6 +219,8 @@ test.describe("thưởng bay về thanh tài nguyên", () => {
     // Tua từng icon tới giữa đường rồi tới cuối đường để đo, không phải canh giờ
     const at = icons.map((e, i) => { const a = e.getAnimations()[0]!; a.pause(); a.currentTime = way[i]!.delay! + (way[i]!.duration as number) / 2; const mid = box(e); a.currentTime = way[i]!.endTime as number - 0.01; const end = box(e); a.currentTime = 0; a.play(); return { mid, end }; });
     await Promise.all(icons.flatMap((e) => e.getAnimations()).map((a) => a.finished));
+    // Trình duyệt báo bay xong ở khung hình kế tiếp, lúc đó icon mới được gỡ
+    for (let i = 0; i < 2; i++) await new Promise((r) => requestAnimationFrame(r));
     return {
       sent, icons: icons.length, left: document.querySelectorAll(".bay img").length, took: performance.now() - t0, longest: Math.max(...way.map((k) => k.endTime as number), 0), shortest: Math.min(...way.map((k) => k.duration as number)),
       miss: Math.max(...at.map(({ end }) => Math.min(...cells.map((c) => Math.hypot(c[0] - end[0], c[1] - end[1])))), 0),
