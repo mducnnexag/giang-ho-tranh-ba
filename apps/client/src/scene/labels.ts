@@ -92,7 +92,7 @@ export class Labels {
 
   /** Các khung giao diện đang che cảnh. Chữ không hiện dưới chúng. */
   private readHud(): void {
-    this.hud = [...document.querySelectorAll(".top, .where, .zoom, .pill, .perf, .card, .toast, .join, .dialog, .alarm, .resbar, .scroll-status")].map((e) => {
+    this.hud = [...document.querySelectorAll(".top, .where, .zoom, .pill, .perf, .card, .toast, .join, .dialog, .alarm, .resbar, .scroll-status, .dock")].map((e) => {
       const r = e.getBoundingClientRect();
       return [r.left, r.top, r.right, r.bottom];
     });

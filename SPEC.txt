@@ -529,7 +529,7 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   Cả thế giới gói trong khoảng 32 dòng SQLite dạng JSON:
      16 dòng người chơi (chia nhóm theo id), 4 hành quân, 8 thư báo cáo trận,
      và 4 dòng cho thế giới, bang, chat, bộ đếm.
-     Số dòng cố định: 30 là của máy chủ, 40 là bí kíp. Bản lưu cũ thiếu dòng nào thì phần đó dựng mới.
+     Số dòng cố định: 30 là của máy chủ, 31-32 mùa giải, 33-36 bang hội, 37 bí kíp. Bản lưu cũ thiếu dòng nào thì phần đó dựng mới.
   Gói như vậy vì hạn mức tính theo số dòng, không tính theo dung lượng.
 
    - Ghi các nhóm có thay đổi mỗi 15 giây, trong cùng một giao dịch. Sự cố thì mất tối đa

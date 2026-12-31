@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ServerMessage as Message } from "./view";
 
 /** Tăng lên mỗi khi đổi tin nhắn theo cách bản cũ không hiểu được. */
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 /** Tin giữ kết nối. Máy chủ trả lời tự động, không bị đánh thức. */
 export const PING = "ping";

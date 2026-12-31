@@ -143,9 +143,13 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
       {me && !busy && !s.panel && !s.picked && <div class="quest-slot"><QuestPill economy={me.eco} now={s.now} onOpen={a.doQuest} /></div>}
       {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} look={s.look} sending={s.sending} a={a.sect} />}
       {me && !busy && s.panel === "vo_hoc" && <Martial s={s} a={a} />}
-      {!busy && <Alarm s={s} a={a} />}
-      {me && !busy && !s.panel && s.game.scroll && s.game.scrollSoon(s.now) && (
-        <ScrollPanel scroll={s.game.scroll.sach} now={s.now} me={me.id} side={s.game.scroll.toi} nameOf={(id) => s.game.scrollName(id)} sideName={(id) => s.game.scroll!.phe[id] ?? ""} at={s.game.scrollAt(s.now)} onGo={a.goPoint} />
+      {!busy && (
+        <div class="notices">
+          <Alarm s={s} a={a} />
+          {me && !s.panel && s.game.scroll && s.game.scrollSoon(s.now) && (
+            <ScrollPanel scroll={s.game.scroll.sach} now={s.now} me={me.id} side={s.game.scroll.toi} nameOf={(id) => s.game.scrollName(id)} sideName={(id) => s.game.scroll!.phe[id] ?? ""} at={s.game.scrollAt(s.now)} onGo={a.goPoint} />
+          )}
+        </div>
       )}
       {!busy && s.picked && !s.panel && <Card s={s} a={a} place={s.picked} />}
       {!busy && s.panel === "bao_cao" && <Reports list={s.game.reports} readUpTo={s.game.readUpTo} now={s.now} onClose={a.closePanel} onGo={a.goPoint} />}

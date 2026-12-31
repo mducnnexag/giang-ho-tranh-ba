@@ -45,9 +45,9 @@ const ARMY_ROW = PLAYER_ROWS, REPORT_ROW = ARMY_ROW + ARMY_ROWS, CAMP_ROW = REPO
 /** Dòng 30 là của máy chủ (muối băm mã, hạn mức ghi). Realm không đụng tới. */
 export const META_ROW = WORLD_ROW + 1;
 const SEASON_ROW = META_ROW + 1, ARENA_ROW = SEASON_ROW + 1;
-/** Chừa 33-39 cho bang hội */
-const SCROLL_ROW = 40;
-/** Số dòng lưu trữ: 0-15 người chơi, 16-19 hành quân, 20-27 báo cáo, 28 trại, 29 việc chung, 30 máy chủ, 31 mùa giải, 32 chiến trường, 40 bí kíp */
+/** Chừa 33-36 cho bang hội */
+const SCROLL_ROW = 37;
+/** Số dòng lưu trữ: 0-15 người chơi, 16-19 hành quân, 20-27 báo cáo, 28 trại, 29 việc chung, 30 máy chủ, 31 mùa giải, 32 chiến trường, 33-36 bang hội, 37 bí kíp */
 export const REALM_ROWS = SCROLL_ROW + 1;
 
 export interface RealmOptions {

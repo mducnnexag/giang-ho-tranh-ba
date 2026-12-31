@@ -52,7 +52,7 @@ const Book = () => (
   </svg>
 );
 
-/** Thanh trạng thái bí kíp ở giữa phía trên. Chạm thì mở phần chỉ dẫn và bảng điểm. Đặt sau ResourceBar, .top và Alarm trong #hud để tự lùi xuống dưới chúng. */
+/** Thanh trạng thái bí kíp ở giữa phía trên. Chạm thì mở phần chỉ dẫn và bảng điểm. Nằm trong .notices, ngay sau Alarm. */
 export function ScrollPanel(p: ScrollPanelProps) {
   const [open, setOpen] = useState(false), t = useClock(p.now), { scroll: s, side, at } = p, book = SCROLL_BOOKS[s.book]!;
   const [title, detail, tip] = story(p, t);
