@@ -1,6 +1,7 @@
-import { DUEL, STANCES, STANCE_IDS, type DuelView, type StanceId, type Stances } from "@giang-ho/core";
+import { DUEL, SECTS, STANCES, STANCE_IDS, type DuelView, type HeroId, type SectId, type StanceId, type Stances } from "@giang-ho/core";
 import { useEffect, useState } from "preact/hooks";
-import { Bang, Thanh } from "./Bang";
+import { Bang, HE, Thanh } from "./Bang";
+import { Icon } from "./Icon";
 import { plus } from "./martial-text";
 import "./panels.css";
 import "./martial.css";
@@ -12,6 +13,8 @@ export interface DuelDialogProps {
   /** Giờ máy chủ. Hộp thoại tự đếm giây */
   now: () => number;
   busy: boolean;
+  /** Đạo quân của mỗi bên, để vẽ chân dung người dẫn đầu. Ngoài tầm nhìn thì không có */
+  quan?: (id: number) => { tuong: HeroId | null; sect: SectId } | undefined;
   onPick: (the: Stances) => void;
   onClose: () => void;
 }
@@ -22,11 +25,21 @@ const Shape = ({ the, co }: { the: StanceId; co: number }) => (
     {the === "cuong" ? <rect x="4" y="4" width="16" height="16" rx="1.5" /> : the === "nhu" ? <circle cx="12" cy="12" r="9" /> : <path d="M12 3 21.5 20.5h-19z" />}
   </svg>
 );
-const Dish = ({ the, on }: { the: StanceId | null; on?: boolean }) => <span class={`dia${on ? " co-the-vo" : ""}${the ? "" : " cho"}`}>{the && <Shape the={the} co={26} />}</span>;
+const Dish = ({ the, on, so }: { the: StanceId | null; on?: boolean; so?: number }) => <span class={`dia${on ? " co-the-vo" : ""}${the ? "" : " cho"}`}>{the ? <Shape the={the} co={26} /> : <b aria-hidden="true">{so}</b>}</span>;
+
+/** Một bên đấu: chân dung tướng dẫn đầu, không có tướng thì là hình hệ quân. Hai mặt quay vào nhau. */
+function Face({ q, ten, lop, may }: { q: { tuong: HeroId | null; sect: SectId } | undefined; ten: string; lop: string; may?: boolean }) {
+  return (
+    <div class={`mat-dau ${lop}`}>
+      <span class="cd"><span class="mat">{q?.tuong ? <img src={`${import.meta.env.BASE_URL}portraits/${q.tuong}.png`} alt="" width={92} height={92} /> : <Icon ten={q ? HE[SECTS[q.sect].troop] : "menu-hiep-khach"} co={56} />}</span><i class="vong" /></span>
+      <b>{ten}</b>{may && <small class="nhat">máy chọn thay</small>}
+    </div>
+  );
+}
 
 const WORD = { 1: "Thắng", 0: "Hòa", [-1]: "Thua" } as const;
 
-export function DuelDialog({ view, tenDich, now, busy, onPick, onClose }: DuelDialogProps) {
+export function DuelDialog({ view, tenDich, now, busy, quan, onPick, onClose }: DuelDialogProps) {
   const [chon, setChon] = useState<(StanceId | null)[]>([null, null, null]);
   const [, redraw] = useState(0);
   const { ben: [toi, dich], ket } = view, thach = view.thach === toi.id;
@@ -36,25 +49,29 @@ export function DuelDialog({ view, tenDich, now, busy, onPick, onClose }: DuelDi
     return () => clearInterval(t);
   }, [!ket]);
 
-  if (ket) return <Result view={view} tenDich={tenDich} onClose={onClose} />;
+  if (ket) return <Result view={view} tenDich={tenDich} quan={quan} onClose={onClose} />;
   const con = Math.max(0, Math.min(DUEL.pickMs, view.han - now())), chot = toi.the !== null, the = toi.the ?? chon, du = chon.every((t) => t !== null), giay = Math.ceil(con / 1000);
   const put = (t: StanceId) => { const i = chon.indexOf(null); if (i >= 0) setChon(chon.map((c, k) => (k === i ? t : c))); };
   return (
-    <Bang ten="Luận võ" nhan={`Luận võ với ${tenDich}`} lop="luan vua" dongTen="Bỏ qua" phu={<>với <b>{tenDich}</b></>} onClose={onClose}>
+    <Bang ten="Luận võ" nhan={`Luận võ với ${tenDich}`} lop="luan vua" dongTen="Bỏ qua" onClose={onClose}>
       <div class="luan-vo">
+        <Face q={quan?.(toi.id)} ten="Bạn" lop="ta-day" />
+        <Face q={quan?.(dich.id)} ten={tenDich} lop="dich-kia" />
         <div class="dem-gio"><Thanh value={con / 1000} max={DUEL.pickMs / 1000} nhan="Thời gian chọn" kim /><b class={`so-to${con < 5000 ? " sap-het" : ""}`} role="timer">{giay}<span class="sr"> giây</span></b></div>
-        {!chot && <p class="canh-giua">{thach ? "Quân bạn yếu hơn nên được thách đấu. Không thách cũng được." : `Quân ${tenDich} được thách đấu. Hãy chọn sẵn thế để đón.`}</p>}
-        <div class="hai-ben">
+        {!chot && <p class="canh-giua">{thach ? "Quân bạn yếu hơn nên được thách đấu" : `Quân ${tenDich} được thách đấu, hãy chọn sẵn thế`}</p>}
+        <div class="ba-hiep">
+          <Thanh value={Math.max(0, the.filter((t) => t).length - 1)} max={2} nhan="Số hiệp đã chọn" />
           <ol class="hiep3" aria-label="Ba thế của bạn">
             {the.map((t, i) => (
               <li key={i}>
                 <button type="button" disabled={chot || !t} aria-label={t ? `Hiệp ${i + 1}: ${STANCES[t].ten}${chot ? "" : ", chạm để bỏ"}` : `Hiệp ${i + 1}: chưa chọn`} onClick={() => setChon(chon.map((c, k) => (k === i ? null : c)))}>
-                  <Dish the={t} on={!!t} /><b>{t ? STANCES[t].ten : ""}</b><small class="nhat">Hiệp {i + 1}</small>
+                  <Dish the={t} on={!!t} so={i + 1} /><small class={t ? "" : "nhat"}>{t ? STANCES[t].ten : `Hiệp ${i + 1}`}</small>
                 </button>
               </li>
             ))}
           </ol>
-          {!chot && (
+        </div>
+        {!chot && (
             <div class="ba" role="group" aria-label="Chọn thế">
               {STANCE_IDS.map((t) => (
                 <button type="button" key={t} disabled={du} onClick={() => put(t)}>
@@ -62,22 +79,23 @@ export function DuelDialog({ view, tenDich, now, busy, onPick, onClose }: DuelDi
                 </button>
               ))}
             </div>
-          )}
-        </div>
+        )}
         {chot ? <p class="to canh-giua" role="status">{dich.daChon ? "Sắp có kết quả…" : `Đang chờ ${tenDich} chọn`}</p> : <button type="button" class="nut giua" disabled={!du || busy} onClick={() => onPick(chon as Stances)}>{du ? "Chốt ba thế" : `Chọn thêm ${chon.filter((c) => !c).length} thế`}</button>}
-        <p class="nhat canh-giua nho-chu">{chot ? (thach ? "Hết giờ thì hệ thống chọn thay." : "Họ không thách thì thôi.") : <>Thắng nhiều hiệp hơn thì được {plus(DUEL.attack)} công tới hết trận.{!thach && " Không chọn thì hệ thống chọn thay."}</>}</p>
+        <p class="nhat canh-giua nho-chu ghi-chu">{chot ? (thach ? "Hết giờ thì hệ thống chọn thay." : "Họ không thách thì thôi.") : <>Thắng nhiều hiệp hơn thì được {plus(DUEL.attack)} công tới hết trận. {thach ? "Không thách cũng được." : "Không chọn thì hệ thống chọn thay."}</>}</p>
       </div>
     </Bang>
   );
 }
 
 /** Lật từng hiệp một. Ai tắt chuyển động trong máy thì thấy hết ngay. */
-function Result({ view: { ben: [toi, dich], ket }, tenDich, onClose }: { view: DuelView; tenDich: string; onClose: () => void }) {
+function Result({ view: { ben: [toi, dich], ket }, tenDich, quan, onClose }: Pick<DuelDialogProps, "view" | "tenDich" | "quan" | "onClose">) {
   const thang = ket!.thang === toi.id, hoa = ket!.thang === null;
   return (
     <Bang ten="Luận võ" nhan="Kết quả luận võ" lop="luan vua ket-luan" onClose={onClose}>
       <div class="luan-vo">
-        <div class="doi-mat"><p><b>Bạn</b>{toi.may && <small class="nhat">hệ thống chọn thay</small>}</p><p><b>{tenDich}</b>{dich.may && <small class="nhat">hệ thống chọn thay</small>}</p></div>
+        <Face q={quan?.(toi.id)} ten="Bạn" lop={`ta-day${thang ? " nhat-tran" : hoa ? "" : " kem"}`} may={toi.may} />
+        <Face q={quan?.(dich.id)} ten={tenDich} lop={`dich-kia${thang ? " kem" : hoa ? "" : " nhat-tran"}`} may={dich.may} />
+        <span class="giao-dau" aria-hidden="true"><Icon ten="hd-danh" co={56} /></span>
         <ol class="tran">
           {ket!.hiep.map((h, i) => {
             const a = toi.the![i]!, b = dich.the![i]!;

@@ -118,7 +118,7 @@ test("chơi bằng giao diện: dẹp trại, đọc báo cáo, nâng tổng đ�
   await page.locator(".sect-panel nav").getByRole("button", { name: "Luyện quân" }).click();
   await page.locator(".sect-panel").getByRole("button", { name: /^Luyện [\d.]+ đệ tử/ }).click();
   await expect.poll(() => page.evaluate(() => !!(window as any).game.me.eco.luyen)).toBe(true);
-  await page.locator(".sect-panel nav .close").click();
+  await page.locator(".sect-panel .close").click();
 
   await expect(page.getByRole("button", { name: /Báo cáo/ })).toContainText("1", { timeout: 90_000 });
   await page.getByRole("button", { name: /Báo cáo/ }).click();

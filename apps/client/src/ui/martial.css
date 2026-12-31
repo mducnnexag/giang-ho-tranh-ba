@@ -16,14 +16,19 @@
   .mach{grid-template-rows:44px minmax(130px,170px) auto auto 30px;align-content:space-between;gap:12px} .don{flex-direction:column}
 }
 
-/* Luận võ */
-.luan-vo{display:grid;align-content:space-evenly;gap:6px;min-height:0} .dem-gio{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:10px;align-items:center;width:min(100%,360px);justify-self:center;text-align:right}
-.hai-ben{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px 34px} .hiep3,.ba{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px} .hiep3 li{display:grid}
-:is(.hiep3,.ba) button{display:grid;justify-items:center;align-content:start;gap:1px;text-align:center} :is(.hiep3,.ba) b{min-height:20px;font-size:15px;line-height:20px} .khac{gap:4px;justify-content:center}
-.dia{display:grid;place-items:center;flex:none;width:56px;height:59px;padding-bottom:4px} .hiep3 button:disabled{cursor:default}
-.doi-mat{display:grid;grid-template-columns:1fr 1fr;gap:96px} .doi-mat p{display:grid;text-align:right} .doi-mat p+p{text-align:left} .doi-mat b{font-size:15px}
-.tran{display:grid;gap:8px} .tran li{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr);align-items:center;gap:8px} .tran span:not(.dia){display:flex;align-items:center;gap:10px} .tran .trai{justify-content:flex-end} .tran em{text-align:center} .tran b{font-size:16px} .tran .dia{width:44px;height:46px} .tran svg{width:20px;height:20px}
-@media (max-width:600px){ .luan-vo{gap:14px} .tran{gap:18px} }
+/* Luận võ: hai người hai bên, ở giữa là ba hiệp (nhỏ, nối nhau) rồi ba thế để bấm (to) */
+.luan-vo{display:grid;grid-template-columns:112px minmax(0,1fr) 112px;align-content:space-evenly;justify-items:center;gap:5px 14px;min-height:0} .luan-vo>*{grid-column:2;width:100%} .luan-vo>.nut{width:auto}
+.luan-vo>.ghi-chu{grid-column:1/-1} .luan-vo>.mat-dau{grid-row:1/6;align-self:center;display:grid;justify-items:center;gap:3px;text-align:center;min-width:0} .luan-vo>.ta-day{grid-column:1} .luan-vo>.dich-kia{grid-column:3} .mat-dau>b{font-size:15px;line-height:19px;max-width:100%;overflow-wrap:anywhere}
+.mat-dau .cd{width:104px;height:104px} .mat-dau .cd>.mat{position:absolute;left:8px;top:8px;width:88px;height:88px;display:grid;place-items:center;border-radius:50%;overflow:hidden} .mat-dau .cd>.mat img:not(.i56){width:88px;height:88px;margin:0} .mat-dau .cd>.mat .i56{width:56px;height:56px;margin:0} .mat-dau .cd>.vong{position:absolute;left:0;top:0;width:104px;height:104px} .dich-kia .mat{transform:scaleX(-1)}
+.giao-dau{display:none}
+.dem-gio{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:10px;align-items:center;max-width:300px;text-align:right}
+.ba-hiep{position:relative;max-width:300px} .ba-hiep>.thanh{position:absolute!important;left:17%;right:17%;top:13px} .hiep3,.ba{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px} .hiep3 li{display:grid}
+:is(.hiep3,.ba) button{display:grid;justify-items:center;align-content:start;gap:1px;text-align:center} .hiep3 button{min-height:54px} .hiep3 button:disabled{cursor:default} .ba b{font-size:16px;line-height:20px} .khac{gap:4px;justify-content:center}
+.dia{display:grid;place-items:center;flex:none;width:56px;height:59px;padding-bottom:4px} .hiep3 .dia{width:36px;height:38px;padding-bottom:3px} .hiep3 .dia svg{width:17px;height:17px} .hiep3 .dia b{font-size:14px} .hiep3 small{font-weight:700}
+.tran{display:grid;gap:4px} .tran li{display:grid;grid-template-columns:minmax(0,1fr) 62px minmax(0,1fr);align-items:center;gap:6px} .tran span:not(.dia){display:flex;align-items:center;gap:8px} .tran .trai{justify-content:flex-end} .tran em{text-align:center} .tran b{font-size:15px} .tran .dia{width:44px;height:46px} .tran svg{width:20px;height:20px}
+@media (max-width:600px){
+  .luan-vo{gap:20px 8px} .luan-vo>*{grid-column:1/-1} .luan-vo>.mat-dau{grid-row:1;align-self:start} .luan-vo>:is(.dem-gio,.giao-dau){grid-area:1/2;align-self:center;justify-self:center} .giao-dau{display:grid;place-items:center} .dem-gio{grid-template-columns:minmax(0,1fr);text-align:center;gap:6px} .dem-gio b{order:-1} .tran{gap:14px} .luan-vo .ba{margin-top:6px}
+}
 
 /* Nhịp lật: hai thế lao vào nhau, rồi chữ đóng xuống, mỗi hiệp cách nhau 0,9 giây */
 @media (prefers-reduced-motion:no-preference){
