@@ -92,7 +92,7 @@
 /* Hẹp thì thanh tài nguyên chiếm trọn hàng đầu, các khối ở góc lùi xuống dưới nó */
 @media (max-width: 1100px) {
   .resbar { left: 0; right: 0; top: 0; transform: none; justify-content: space-evenly; gap: 4px; border-radius: 0 0 8px 8px; padding: calc(4px + env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) 3px max(8px, env(safe-area-inset-left)); }
-  .resbar ~ .top, .resbar ~ .side { top: calc(52px + env(safe-area-inset-top)); }
+  .resbar ~ .top, .resbar ~ .armies { top: calc(52px + env(safe-area-inset-top)); }
   .resbar ~ .toast { top: calc(56px + env(safe-area-inset-top)); }
   .sect-panel { left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); top: calc(50px + env(safe-area-inset-top)); bottom: max(8px, env(safe-area-inset-bottom)); transform: none; width: auto; height: auto; }
 }
