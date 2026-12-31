@@ -164,7 +164,7 @@ describe("mùa giải và chiến trường: chỉ gửi khi đổi, chỉ gửi
     for (let i = 0; i < SEASON.bounty.raids; i++) r.deed({ loai: "cuop", nguoi: 1, nan: 2 }, 20 + i);
     const m = updates(r, 3, null);
     expect(kinds(m)).toEqual(["mua", "bao"]);
-    expect(m[0]).toMatchObject({ mua: { truyNa: [{ nguoi: 1, ten: "An" }] } });
+    expect(m[0]).toMatchObject({ mua: { truyNa: [{ nguoi: 1, ten: "An" }] }, cho: [[1, ...r.players.get(1)!.base]] });
     expect(JSON.stringify(seasonMessage(r, 3, 30))).not.toContain("bí-mật");
   });
 

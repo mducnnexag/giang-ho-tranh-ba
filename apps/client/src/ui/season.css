@@ -83,14 +83,14 @@
 .seg { display: grid; grid-template-columns: 1fr 1fr; border: 1.5px solid var(--jade); border-radius: 8px; overflow: hidden; }
 .seg button { min-height: 44px; border: 0; background: none; font-weight: 600; color: var(--jade); }
 .seg button[aria-pressed="true"] { background: var(--jade); color: #fff; }
-.rank { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.rank th { white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink-soft); text-align: right; padding: 4px 6px; position: sticky; top: 0; background: var(--paper); }
-.rank td { text-align: right; padding: 7px 6px; border-top: 1px solid var(--line); }
-.rank .l { text-align: left; width: 99%; }
-.rank td:first-child, .rank th:first-child { text-align: center; }
-.rank small { color: var(--ink-soft); font-size: 13px; }
-.rank .smark { margin-left: 0; }
-.rank .me td { background: #fff3cf; font-weight: 600; }
+.srank { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.srank th { white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--ink-soft); text-align: right; padding: 4px 6px; position: sticky; top: 0; background: var(--paper); }
+.srank td { text-align: right; padding: 7px 6px; border-top: 1px solid var(--line); }
+.srank .l { text-align: left; width: 99%; }
+.srank td:first-child, .srank th:first-child { text-align: center; }
+.srank small { color: var(--ink-soft); font-size: 13px; }
+.srank .smark { margin-left: 0; }
+.srank .me td { background: #fff3cf; font-weight: 600; }
 
 /* Chiến trường */
 .arena { position: fixed; inset: 0; z-index: 5; overflow: hidden; background: #d5dccb; pointer-events: auto; }
@@ -134,12 +134,12 @@
 .abar i { display: block; height: 100%; width: calc(var(--n) * 100%); background: var(--jade); transition: width 0.9s linear; }
 .abar.noi { height: 5px; }
 .abar.noi i { background: #b77d14; }
-.troops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.troops .note { grid-column: 1 / -1; }
-.troops button { min-height: 44px; padding: 4px 2px; border: 1.5px solid var(--line); border-radius: 8px; background: none; font-weight: 600; font-size: 14px; line-height: 1.25; }
-.troops small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-soft); }
-.troops button[aria-pressed="true"] { border-color: var(--jade); background: var(--jade); color: #fff; }
-.troops button[aria-pressed="true"] small { color: #e8efe4; }
+.tpick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tpick .note { grid-column: 1 / -1; }
+.tpick button { min-height: 44px; padding: 4px 2px; border: 1.5px solid var(--line); border-radius: 8px; background: none; font-weight: 600; font-size: 14px; line-height: 1.25; }
+.tpick small { display: block; font-weight: 400; font-size: 12px; color: var(--ink-soft); }
+.tpick button[aria-pressed="true"] { border-color: var(--jade); background: var(--jade); color: #fff; }
+.tpick button[aria-pressed="true"] small { color: #e8efe4; }
 .arena-lobby { width: min(560px, calc(100vw - 24px)); }
 .arena-lobby .scroll { overflow: auto; max-height: min(420px, 50dvh); }
 .final { display: flex; align-items: center; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -173,7 +173,15 @@
   .season nav button[aria-selected="true"] { background: #e6e5d2; }
   .amine { width: 292px; gap: 4px; padding: 7px 12px 10px; }
   .amine .note { font-size: 13px; line-height: 1.35; }
-  .amine .troops small, .amine .troops .note { display: none; }
-  .amine .troops button { font-size: 13px; padding: 0; white-space: nowrap; }
+  .amine .tpick small, .amine .tpick .note { display: none; }
+  .amine .tpick button { font-size: 13px; padding: 0; white-space: nowrap; }
   .arena-lobby .scroll { max-height: calc(100dvh - 200px); }
+  .arena-lobby { width: min(760px, calc(100vw - 24px)); }
+  .arena-lobby .plain { gap: 2px; font-size: 14px; line-height: 1.4; }
+}
+
+/* Màn hẹp thì thanh tài nguyên chiếm hàng đầu: bảng lùi xuống dưới nó */
+@media (max-width: 1100px) {
+  .season-box { top: calc(50% + 21px + env(safe-area-inset-top) / 2); max-height: calc(100dvh - 58px - env(safe-area-inset-top)); }
+  .season { height: min(600px, calc(100dvh - 58px - env(safe-area-inset-top))); }
 }

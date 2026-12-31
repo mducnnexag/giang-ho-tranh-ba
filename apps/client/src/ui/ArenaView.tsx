@@ -14,6 +14,10 @@ export interface ArenaViewProps {
   onLeave: () => void;
   onOrder: (o: ArenaOrder) => void;
   onClose: () => void;
+  /** Sân đang phủ kín màn hình hay vừa đóng, để bên ngoài ngừng vẽ bản đồ */
+  onStage?: (on: boolean) => void;
+  /** Mở trận ngay, không chờ giờ. Chỉ có ở bản chơi thử */
+  onOpenNow?: (he: TroopId) => void;
 }
 
 type Match = NonNullable<ArenaViewData["tran"]>;
@@ -26,7 +30,7 @@ function Mark({ side, label }: { side: ArenaSide | null; label?: string }) {
 
 function TroopPicker({ value, onPick, legend }: { value: TroopId; onPick: (he: TroopId) => void; legend: string }) {
   return (
-    <div class="troops" role="group" aria-label={legend}>
+    <div class="tpick" role="group" aria-label={legend}>
       <p class="note">{legend}</p>
       {TROOP_IDS.map((h) => (
         <button type="button" key={h} aria-pressed={h === value} onClick={() => onPick(h)}>{TROOPS[h].name}<small>khắc {TROOPS[TROOPS[h].beats].name}</small></button>
@@ -76,14 +80,15 @@ function Mine({ m, now, onOrder }: { m: Match; now: number; onOrder: (o: ArenaOr
   );
 }
 
-function Stage({ m, now, onOrder, onClose }: { m: Match; now: number; onOrder: (o: ArenaOrder) => void; onClose: () => void }) {
+function Stage({ m, now, onOrder, onClose, onStage }: Pick<ArenaViewProps, "now" | "onOrder" | "onClose" | "onStage"> & { m: Match }) {
   const canvas = useRef<HTMLCanvasElement>(null), labels = useRef<HTMLDivElement>(null), scene = useRef<ArenaScene | null>(null), send = useRef(onOrder), playing = useRef(false);
   send.current = onOrder;
   playing.current = !!m.toi;
   useEffect(() => {
     const s = (scene.current = new ArenaScene(canvas.current!, labels.current!));
     s.onPick = (t) => playing.current && send.current(t);
-    return () => { s.dispose(); scene.current = null; };
+    onStage?.(true);
+    return () => { s.dispose(); scene.current = null; onStage?.(false); };
   }, []);
   useEffect(() => scene.current?.set(m), [m]);
   return (
@@ -109,7 +114,7 @@ function Result({ r }: { r: ArenaResult & { toi: number } }) {
       <p class="final"><Mark side={0} />Nam <strong>{nf.format(r.diem[0])}</strong><span>{title}</span><strong>{nf.format(r.diem[1])}</strong> Bắc<Mark side={1} /></p>
       {me && <p>Bạn đứng thứ {r.toi + 1} trong 20 đạo quân, nhận <strong>{me.danhVong} Danh Vọng</strong>.</p>}
       <div class="scroll">
-        <table class="rank">
+        <table class="srank">
           <thead><tr><th>Hạng</th><th class="l">Đạo quân</th><th>Hạ</th><th>Bị hạ</th><th>Công</th></tr></thead>
           <tbody>
             {r.hang.map((h, i) => (
@@ -141,6 +146,7 @@ function Lobby({ p, onWatch }: { p: ArenaViewProps; onWatch: () => void }) {
       {fresh ? <button type="button" class="solid" onClick={() => setSeen(fresh.so)}>Trận sau</button> : v.dangKy ? (
         <>
           <p><strong>Bạn đã đăng ký.</strong> Trận mở lúc {hour.format(v.tiep)}, còn {span(v.tiep - now)}. Đã có {v.soDangKy} người.</p>
+          {p.onOpenNow && <button type="button" class="solid" onClick={() => p.onOpenNow!(he)}>Mở trận ngay để thử</button>}
           <button type="button" class="ghost" disabled={p.busy} onClick={p.onLeave}>Rút tên</button>
         </>
       ) : (
@@ -148,6 +154,7 @@ function Lobby({ p, onWatch }: { p: ArenaViewProps; onWatch: () => void }) {
           <TroopPicker value={he} onPick={setHe} legend="Chọn hệ ra trận" />
           <p class="note">{v.vaoDuoc ? "Đang có trận, còn chỗ trống. Vào ngay thì bạn nhận một đạo quân của máy." : `Trận tới lúc ${hour.format(v.tiep)}, còn ${span(v.tiep - now)}. Đã có ${v.soDangKy} người đăng ký.`}</p>
           <button type="button" class="solid" disabled={p.busy} onClick={() => p.onJoin(he)}>{v.vaoDuoc ? "Vào trận ngay" : "Đăng ký"}</button>
+          {p.onOpenNow && !v.tran && <button type="button" class="ghost" onClick={() => p.onOpenNow!(he)}>Mở trận ngay để thử</button>}
         </>
       )}
       {v.tran && !v.tran.toi && <button type="button" class="ghost" onClick={onWatch}>Đứng xem trận đang đánh</button>}
@@ -158,5 +165,5 @@ function Lobby({ p, onWatch }: { p: ArenaViewProps; onWatch: () => void }) {
 /** Chiến trường Nam - Bắc: chưa tới giờ thì là phòng chờ, có trận thì phủ kín màn hình. */
 export function ArenaView(p: ArenaViewProps) {
   const [watch, setWatch] = useState(false), m = p.view.tran;
-  return m && (m.toi || watch) ? <div class="arena"><Stage key={m.so} m={m} now={p.now} onOrder={p.onOrder} onClose={p.onClose} /></div> : <Lobby p={p} onWatch={() => setWatch(true)} />;
+  return m && (m.toi || watch) ? <div class="arena"><Stage key={m.so} m={m} now={p.now} onOrder={p.onOrder} onClose={p.onClose} onStage={p.onStage} /></div> : <Lobby p={p} onWatch={() => setWatch(true)} />;
 }

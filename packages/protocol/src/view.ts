@@ -68,8 +68,8 @@ export type ServerMessage =
   | { t: "baoCao"; bao: Report[] }
   /** Lời nhắn hiện ngay trên màn hình: của người quản trị, hoặc chuyện lớn trong giang hồ */
   | { t: "bao"; noiDung: string }
-  /** Mùa giải nhìn từ phía mình */
-  | { t: "mua"; mua: SeasonView }
+  /** Mùa giải nhìn từ phía mình. cho = tổng đàn của những người đang bị truy nã, để tìm trên bản đồ */
+  | { t: "mua"; mua: SeasonView; cho: [player: number, x: number, z: number][] }
   /** Chiến trường Nam - Bắc. Đang có trận thì mỗi giây một tin, chỉ gửi cho người trong trận và người đang xem */
   | { t: "san"; san: ArenaViewData }
   | { t: "xong"; n: number }
@@ -119,7 +119,7 @@ function battleViews(r: Realm, me: number, area: Area | null): BattleView[] {
 
 /** Bang hội nối vào hai chỗ dưới đây: tên bang, và người xem có phải bang chủ không. */
 export const seasonMessage = (r: Realm, me: number, now: number): ServerMessage[] =>
-  r.season ? [{ t: "mua", mua: seasonView(r.season, { id: me, bangChu: false }, { nguoi: (id) => r.players.get(id)?.name ?? "", bang: () => "" }, now) }] : [];
+  r.season ? [{ t: "mua", mua: seasonView(r.season, { id: me, bangChu: false }, { nguoi: (id) => r.players.get(id)?.name ?? "", bang: () => "" }, now), cho: r.season.truyNa.map((b) => [b.nguoi, ...r.players.get(b.nguoi)!.base]) }] : [];
 
 /** Đang có trận thì bỏ kết quả trận trước cho nhẹ, vì tin này gửi mỗi giây. */
 export function arenaMessage(r: Realm, me: number): ServerMessage {

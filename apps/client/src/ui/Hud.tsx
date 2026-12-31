@@ -5,14 +5,17 @@ import type { NetState } from "../net/net";
 import type { ZoomLevel } from "../scene/camera";
 import type { Place } from "../scene/labels";
 import type { BenchResult, FrameStats, ViewState } from "../scene/world";
+import { ArenaView, type ArenaViewProps } from "./ArenaView";
 import { Alarm, Card } from "./Card";
 import { Join, SaveCode, SectMark, type JoinProps } from "./Join";
 import { MusterDialog } from "./Muster";
 import { Reports } from "./Reports";
 import { ResourceBar } from "./ResourceBar";
 import { QuestPill, SectPanel, type SectActions, type SectTab } from "./SectPanel";
+import { SeasonPanel, type SeasonPanelProps } from "./SeasonPanel";
 import { SoundSettings } from "./SoundSettings";
-import { duration, num } from "./text";
+import { duration, num, timeOf } from "./text";
+import { clock } from "./time";
 
 /** Một cách đi tới nơi đang chọn: đạo quân đang ở ngoài, hoặc đạo mới từ nhà. */
 export interface Choice {
@@ -22,7 +25,7 @@ export interface Choice {
   muster: Muster | null;
   plan: Plan;
 }
-export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | null;
+export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "mua" | "nam_bac" | null;
 
 export interface HudState {
   net: NetState;
@@ -69,6 +72,10 @@ export interface HudActions {
   openReports: () => void;
   openSect: (tab: SectTab) => void;
   sect: SectActions;
+  openSeason: () => void;
+  season: Pick<SeasonPanelProps, "onSide" | "onDefect" | "onRule" | "onWear" | "onFind">;
+  openArena: () => void;
+  arena: Pick<ArenaViewProps, "onJoin" | "onLeave" | "onOrder" | "onStage" | "onOpenNow">;
   closePanel: () => void;
   openCode: () => void;
   closeCode: () => void;
@@ -124,6 +131,17 @@ function ArmyPills({ s, a }: { s: HudState; a: HudActions }) {
   );
 }
 
+/** Hai nút mùa giải: tuần này là tuần gì, và trận Nam - Bắc tới đâu rồi. */
+function SeasonPills({ s, a }: { s: HudState; a: HudActions }) {
+  const m = s.game.season, v = s.game.arenaNow(s.now), t = v?.tran;
+  return (
+    <div class="season-pills">
+      {m && <button type="button" class="pill army" onClick={a.openSeason}>Mùa giải<small>{m.pha.tuan ? `Tuần ${m.pha.tuan}` : "Nghỉ giữa mùa"}</small></button>}
+      {v && <button type="button" class={`pill army${t?.toi ? " fighting" : ""}`} onClick={a.openArena}>Nam - Bắc<small>{t ? `${t.toi ? "Vào trận" : "Đang đánh"}, ${clock(t.het - s.now)}` : `${v.dangKy ? "Đã ghi tên" : "Mở lúc"} ${timeOf(v.tiep)}`}</small></button>}
+    </div>
+  );
+}
+
 export function Hud({ s, a }: { s: HudState; a: HudActions }) {
   const me = s.game.me;
   const joining = !me && s.view !== null;
@@ -141,6 +159,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
           <button type="button" class="pill" onClick={() => a.openSect("cong_trinh")}>Tổng đàn</button>
           <ArmyPills s={s} a={a} />
           <button type="button" class="pill" onClick={a.openReports}>Báo cáo{unread > 0 && <b class="badge" aria-label={`${unread} báo cáo mới`}>{unread}</b>}</button>
+          {me && <SeasonPills s={s} a={a} />}
           <SoundSettings />
           <button type="button" class="pill perf-toggle" aria-pressed={s.showStats} onClick={a.toggleStats}>Hiệu năng</button>
           {s.showStats && <Perf s={s} a={a} />}
@@ -162,6 +181,8 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
           <button type="button" aria-label="Thu nhỏ" onClick={() => a.zoomBy(1.65)}>−</button>
         </div>
       )}
+      {me && !busy && s.panel === "mua" && s.game.season && <SeasonPanel view={s.game.season} now={s.now} busy={s.sending} {...a.season} onClose={a.closePanel} />}
+      {me && !busy && s.panel === "nam_bac" && s.game.arena && <ArenaView view={s.game.arenaNow(s.now)!} now={s.now} busy={s.sending} {...a.arena} onClose={a.closePanel} />}
       {joining && !(s.hasCode && s.net.status !== "online") && (
         <Join demo={s.net.status === "demo"} ready={s.net.status === "online" || s.net.status === "demo"} invite={s.invite} onJoin={a.join} onLogin={a.login} />
       )}

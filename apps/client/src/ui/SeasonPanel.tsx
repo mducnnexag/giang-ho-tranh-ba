@@ -160,7 +160,7 @@ function Rank({ p }: { p: P }) {
         <button type="button" aria-pressed={kind === "bang"} onClick={() => setKind("bang")}>Bang</button>
       </div>
       {rows.length ? (
-        <table class="rank">
+        <table class="srank">
           <thead><tr><th>Hạng</th><th class="l">{kind === "nguoi" ? "Chưởng môn" : "Bang"}</th><th>Điểm mùa</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.id} class={r.toi ? "me" : ""}><td>{r.hang}</td><td class="l"><SideMark side={r.phe} />{r.ten}{r.deo && <small> {SEASON_TITLES[r.deo].name}</small>}</td><td>{nf.format(r.diem)}</td></tr>)}</tbody>
         </table>
