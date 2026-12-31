@@ -1,4 +1,4 @@
-import { arrivalTime, BUILDINGS, GUILD, HEROES, roleCan, type BuildingId, type ChatChannel, type Muster, type Point, type Stances } from "@giang-ho/core";
+import { BUILDINGS, GUILD, HEROES, roleCan, type BuildingId, type ChatChannel, type Muster, type Point, type Stances } from "@giang-ho/core";
 import type { ArmyView, ErrorCode, LuanView } from "@giang-ho/protocol";
 import type { Game, Plan } from "../game/game";
 import type { NetState } from "../net/net";
@@ -6,20 +6,26 @@ import type { ZoomLevel } from "../scene/camera";
 import type { Place } from "../scene/labels";
 import type { BenchResult, FrameStats, ViewState } from "../scene/world";
 import { ArenaView, type ArenaViewProps } from "./ArenaView";
+import { ArmyList } from "./ArmyList";
+import type { Spot } from "./around";
 import { Alarm, Card } from "./Card";
 import { ChatBox } from "./ChatBox";
-import { Dock, GuildItem, Settings } from "./Dock";
+import { Dock, Settings } from "./Dock";
 import { DuelDialog } from "./DuelDialog";
+import { Events } from "./Events";
 import { GuildPanel, type GuildActions } from "./GuildPanel";
-import { Join, SaveCode, SectMark, type JoinProps } from "./Join";
+import { Join, SaveCode, type JoinProps } from "./Join";
 import { MartialPanel, type MartialPanelProps } from "./MartialPanel";
+import { Medal, QuestLine } from "./Medal";
+import { MiniMap } from "./MiniMap";
 import { MusterDialog } from "./Muster";
 import { Reports } from "./Reports";
 import { ResourceBar } from "./ResourceBar";
 import { ScrollPanel } from "./ScrollPanel";
-import { QuestPill, SectPanel, type SectActions, type SectTab } from "./SectPanel";
+import { SectPanel, type SectActions, type SectTab } from "./SectPanel";
 import { SeasonPanel, type SeasonPanelProps } from "./SeasonPanel";
-import { duration, targetName } from "./text";
+import { targetName } from "./text";
+import "./hud.css";
 
 /** Một cách đi tới nơi đang chọn: đạo quân đang ở ngoài, hoặc đạo mới từ nhà. */
 export interface Choice {
@@ -29,7 +35,7 @@ export interface Choice {
   muster: Muster | null;
   plan: Plan;
 }
-export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "bang" | "vo_hoc" | "mua" | "nam_bac" | "cai_dat" | null;
+export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "bang" | "vo_hoc" | "mua" | "nam_bac" | "bi_kip" | "cai_dat" | null;
 
 export interface HudState {
   net: NetState;
@@ -63,6 +69,10 @@ export interface HudActions {
   zoomTo: (l: ZoomLevel) => void;
   zoomBy: (f: number) => void;
   pick: (p: Place | null) => void;
+  /** Nơi này đang ở đâu trên màn hình */
+  spot: (p: Place) => Spot | null;
+  /** Gọi step sau mỗi khung hình bản đồ. Trả về hàm để thôi gọi */
+  follow: (step: () => void) => () => void;
   openSettings: () => void;
   /** Chạm ô nhắc việc: xong thì nhận thưởng, chưa xong thì tới đúng chỗ làm */
   doQuest: () => void;
@@ -81,6 +91,8 @@ export interface HudActions {
   gather: (minutes: number) => void;
   invite: (player: number) => void;
   openGuild: () => void;
+  openScroll: () => void;
+  openNight: () => void;
   guild: GuildActions;
   say: (channel: ChatChannel, text: string) => Promise<string | null>;
   scout: () => void;
@@ -88,6 +100,7 @@ export interface HudActions {
   openMuster: () => void;
   openReports: () => void;
   openSect: (tab: SectTab) => void;
+  openMartial: () => void;
   sect: SectActions;
   openSeason: () => void;
   season: Pick<SeasonPanelProps, "onSide" | "onDefect" | "onRule" | "onWear" | "onFind">;
@@ -100,33 +113,6 @@ export interface HudActions {
   closePanel: () => void;
   openCode: () => void;
   closeCode: () => void;
-}
-
-const LEVELS: [ZoomLevel, string][] = [["near", "Gần"], ["mid", "Vừa"], ["far", "Xa"]];
-
-function netText(n: NetState): string {
-  switch (n.status) {
-    case "demo": return "Chơi thử với máy";
-    case "connecting": return "Đang nối máy chủ…";
-    case "online": return `${n.online} người online${n.latency === null ? "" : `, trễ ${n.latency} ms`}`;
-    case "lost": return `Mất kết nối, thử lại sau ${n.retryIn} giây`;
-    case "outdated": return "Có bản mới, hãy tải lại trang";
-    case "locked": return "Tài khoản này đã bị khóa. Hãy liên hệ chủ máy chủ";
-  }
-}
-
-function ArmyPills({ s, a }: { s: HudState; a: HudActions }) {
-  const list = s.game.myArmies(s.now), many = list.length > 1;
-  if (!list.length) return <button type="button" class="pill army" onClick={a.goHome}>Đạo quân<small>Đang ở tổng đàn</small></button>;
-  return (
-    <>
-      {list.map((q) => {
-        const left = arrivalTime(q) - s.now, con = s.game.battles.get(q.id)?.[2];
-        const state = q.state === "danh" ? `Đang đánh${con === undefined ? "" : `, còn ${Math.round(con * 100)}%`}` : q.lay ? `Đang lấy sách, ${duration(q.lay - s.now)}` : q.state === "dung" && q.muc !== null ? `Đang giữ ${targetName(s.game, q.muc) ?? "ải"}` : q.state === "dung" || left <= 0 ? "Đang đóng quân" : `${q.state === "ve" ? (q.thua ? "Đang chạy về" : "Đang về") : "Đang đi"}, ${duration(left)}`;
-        return <button type="button" key={q.id} class={`pill army${q.state === "danh" ? " fighting" : ""}`} onClick={() => a.goArmy(q.id)}>{q.doi ? "Hội quân" : many ? `Đạo ${q.slot + 1}` : "Đạo quân"}<small>{state}</small></button>;
-      })}
-    </>
-  );
 }
 
 /** Số việc trong bang đang chờ mình: đơn xin, việc giúp được, hội quân chưa góp, lời mời. */
@@ -154,60 +140,45 @@ function Martial({ s, a }: { s: HudState; a: HudActions }) {
   return <MartialPanel heroes={heroes} vo={vo} mach={mach} capTongDan={eco.cap.tong_dan} capTangKinh={eco.cap.tang_kinh} now={s.now} busy={s.sending} {...a.martial} />;
 }
 
+const placeKey = (p: Place): string => (p.type === "ground" ? `${p.x},${p.z}` : `${p.type}${p.id}`);
+
 export function Hud({ s, a }: { s: HudState; a: HudActions }) {
   const me = s.game.me;
   const joining = !me && s.view !== null;
   const busy = joining || !!s.showCode;
-  const fresh = s.choices.find((c) => !c.army);
+  const fresh = s.choices.find((c) => !c.army), target = !busy && !s.panel ? s.picked : null, scroll = s.game.scroll;
   return (
     <>
-      {me && !busy && <ResourceBar economy={me.eco} now={s.now} />}
-      <div class={`top${busy ? " behind" : ""}`}>
-        <h1>{me ? <><SectMark sect={me.sect} />{me.name}</> : "Giang Hồ Tranh Bá"}</h1>
-        <p class={`net ${s.net.status}`} role="status">{netText(s.net)}</p>
+      {/* Mở bảng lớn thì chỉ còn dải tài nguyên. Đang chọn mục tiêu thì việc, sự kiện và trò chuyện lui đi. Chỉ giấu chứ không gỡ, để còn nhớ đã đọc tới đâu */}
+      <div class={`tp man-chinh${busy || s.panel ? " co-bang" : target ? " co-muc-tieu" : ""}${busy ? " dang-vao" : ""}`}>
+        <Medal s={s} a={a} />
+        {me && !busy && <ResourceBar economy={me.eco} now={s.now} />}
+        {me && !busy && <QuestLine s={s} a={a} />}
+        {me && !busy && <Events s={s} a={a} />}
+        {me && !busy && <ArmyList s={s} a={a} />}
+        {!busy && <MiniMap s={s} a={a} />}
+        {me && s.game.chat && <div class="chat-slot lui" hidden={busy}><ChatBox me={me.id} lines={s.game.chat} hasGuild={!!s.game.guild.bang} onOpen={() => a.pick(null)} onSay={a.say} /></div>}
+        {me && !busy && <Dock s={s} a={a} todo={guildTodo(s)} shut={!!target} />}
+        {me && !busy && <Alarm s={s} a={a} />}
+        {target && <Card key={placeKey(target)} s={s} a={a} place={target} />}
       </div>
-      {!busy && (
-        <div class="armies">{me && <ArmyPills s={s} a={a} />}</div>
-      )}
-      {me && !busy && !s.panel && !s.picked && <div class="quest-slot"><QuestPill economy={me.eco} now={s.now} onOpen={a.doQuest} /></div>}
       {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} look={s.look} sending={s.sending} a={a.sect} />}
       {me && !busy && s.panel === "vo_hoc" && <Martial s={s} a={a} />}
       {me && !busy && s.panel === "bang" && <Guild s={s} a={a} />}
-      {/* Chỉ giấu chứ không gỡ, để còn nhớ đã đọc tới đâu */}
-      {me && s.game.chat && <div class="chat-slot" hidden={busy || !!s.panel}><ChatBox me={me.id} lines={s.game.chat} hasGuild={!!s.game.guild.bang} onOpen={() => a.pick(null)} onSay={a.say} /></div>}
-      {!busy && (
-        <div class="notices">
-          <Alarm s={s} a={a} />
-          {me && !s.panel && s.game.scroll && s.game.scrollSoon(s.now) && (
-            <ScrollPanel scroll={s.game.scroll.sach} now={s.now} me={me.id} side={s.game.scroll.toi} nameOf={(id) => s.game.scrollName(id)} sideName={(id) => s.game.scroll!.phe[id] ?? ""} at={s.game.scrollAt(s.now)} onGo={a.goPoint} />
-          )}
-        </div>
+      {me && !busy && s.panel === "bi_kip" && scroll && (
+        <div class="notices"><ScrollPanel scroll={scroll.sach} now={s.now} me={me.id} side={scroll.toi} nameOf={(id) => s.game.scrollName(id)} sideName={(id) => scroll.phe[id] ?? ""} at={s.game.scrollAt(s.now)} onGo={a.goPoint} {...{ onClose: a.closePanel }} /></div>
       )}
-      {!busy && s.picked && !s.panel && <Card s={s} a={a} place={s.picked} />}
       {!busy && s.panel === "bao_cao" && <Reports list={s.game.reports} readUpTo={s.game.readUpTo} now={s.now} onClose={a.closePanel} onGo={a.goPoint} />}
       {!busy && s.panel === "chon_quan" && fresh && <MusterDialog g={s.game} now={s.now} verb="Xuất quân" onGo={(m) => a.send(fresh, m)} onClose={a.closePanel} />}
-      {!busy && s.view && <p class="where">{s.view.region ?? "Núi sông hiểm trở"} <span>{s.view.x}, {s.view.z}</span></p>}
-      {!busy && (
-        <div class="zoom" role="group" aria-label="Mức phóng">
-          <button type="button" aria-label="Phóng to" onClick={() => a.zoomBy(0.6)}>+</button>
-          {LEVELS.map(([l, name]) => (
-            <button type="button" key={l} aria-pressed={s.view?.level === l} onClick={() => a.zoomTo(l)}>{name}</button>
-          ))}
-          <button type="button" aria-label="Thu nhỏ" onClick={() => a.zoomBy(1.65)}>−</button>
-          <button type="button" class="flip" onClick={() => a.zoomTo(s.view?.level === "near" ? "far" : "near")}>{s.view?.level === "near" ? "Toàn cảnh" : "Lại gần"}</button>
-        </div>
-      )}
       {me && !busy && s.panel === "mua" && s.game.season && <SeasonPanel view={s.game.season} now={s.now} busy={s.sending} {...a.season} onClose={a.closePanel} />}
       {me && !busy && s.panel === "nam_bac" && s.game.arena && <ArenaView view={s.game.arenaNow(s.now)!} now={s.now} busy={s.sending} {...a.arena} onClose={a.closePanel} />}
-      {me && !busy && <Dock s={s} a={a}><GuildItem s={s} a={a} todo={guildTodo(s)} /></Dock>}
       {me && !busy && s.panel === "cai_dat" && <Settings s={s} a={a} />}
       {joining && !(s.hasCode && s.net.status !== "online") && (
         <Join demo={s.net.status === "demo"} ready={s.net.status === "online" || s.net.status === "demo"} invite={s.invite} onJoin={a.join} onLogin={a.login} />
       )}
       {me && s.showCode && <SaveCode code={s.showCode.code} first={s.showCode.first} onDone={a.closeCode} />}
       {me && !busy && s.luan && <DuelDialog key={`${s.luan.view.ben[0].id}-${s.luan.view.han}`} view={s.luan.view} tenDich={s.luan.ten} now={a.serverNow} busy={s.sending} onPick={a.pickStances} onClose={a.closeDuel} />}
-      {s.toast && <p class={`toast${s.toast.bad ? " bad" : ""}`} role="alert">{s.toast.text}</p>}
+      {s.toast && <p class={`toast tp troi${s.toast.bad ? " bad" : ""}`} role="alert" key={s.toast.text}><span class="dai" /><span class="chi" />{s.toast.bad && <b class="bao" aria-hidden="true">!</b>}{s.toast.text}</p>}
     </>
   );
 }
-

@@ -1,15 +1,11 @@
 import { RESOURCE_IDS, production, resourcesAt, storage, type Economy, type Resources } from "@giang-ho/core";
-import type { JSX } from "preact";
-import { RESOURCE_NAMES, economyAt, num, useClock } from "./economy-text";
-import "./panels.css";
+import { useEffect, useRef, useState } from "preact/hooks";
+import { RESOURCE_NAMES, economyAt, num, short, useClock } from "./economy-text";
+import { Icon } from "./Icon";
 
-const PATHS: Record<keyof Resources | "danhVong", JSX.Element> = {
-  luong: <><path d="M4 10c0-4 3-6.5 6-6.5S16 6 16 10z" fill="#f4e3b0" stroke="#8a6414" stroke-width="1.3" /><path d="M2.5 10h15c0 4-3 6.8-7.5 6.8S2.5 14 2.5 10z" fill="#a8741a" /></>,
-  go: <><rect x="6" y="3.5" width="12" height="7" rx="3.5" fill="#7a5230" /><rect x="2" y="9.5" width="13" height="7.5" rx="3.75" fill="#94663c" /><circle cx="5.8" cy="13.2" r="3.6" fill="#e3c08c" /><circle cx="5.8" cy="13.2" r="1.5" fill="none" stroke="#94663c" stroke-width="1.1" /></>,
-  sat: <><path d="M5.5 6h9l3.5 9.5H2z" fill="#66757c" /><path d="M5.5 6h9l-1.6 3.2H7.1z" fill="#a9b8bd" /></>,
-  danhVong: <><path d="M4 2.5v15" stroke="#5b2a1c" stroke-width="1.8" stroke-linecap="round" /><path d="M5 3.5h11.5l-3 4 3 4H5z" fill="#a92b20" /></>,
-};
-export const ResIcon = ({ id }: { id: keyof typeof PATHS }) => <svg class="res-icon" viewBox="0 0 20 20" aria-hidden="true">{PATHS[id]}</svg>;
+type ResId = keyof Resources | "danhVong";
+const ICONS: Record<ResId, string> = { luong: "res-luong", go: "res-go", sat: "res-sat", danhVong: "res-danh-vong" };
+export const ResIcon = ({ id }: { id: ResId }) => <Icon ten={ICONS[id]} co={20} />;
 
 export interface ResourceBarProps {
   economy: Economy;
@@ -17,25 +13,56 @@ export interface ResourceBarProps {
   now: number;
 }
 
-/** Thanh tài nguyên trên cùng. Đặt trước .top và .side trong #hud, hai khối đó sẽ tự lùi xuống khi màn hình hẹp. */
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Số nhảy vọt thì đếm lên trong nửa giây, còn chảy dần theo sản lượng thì cứ thế mà hiện. */
+function useCount(n: number): number {
+  const [shown, set] = useState(n), at = useRef(n), jump = Math.abs(n - at.current) > Math.max(5, at.current * 0.01);
+  useEffect(() => {
+    if (!jump || calm()) { at.current = n; set(n); return; }
+    const from = at.current, t0 = performance.now();
+    let id = requestAnimationFrame(function step(t) {
+      const k = Math.min(1, Math.max(0, t - t0) / 500);
+      at.current = from + (n - from) * (1 - (1 - k) ** 3);
+      set(at.current);
+      if (k < 1) id = requestAnimationFrame(step);
+    });
+    return () => cancelAnimationFrame(id);
+  }, [Math.floor(n)]);
+  return jump ? shown : n;
+}
+
+function Amount({ id, have, room }: { id: ResId; have: number; room: number }) {
+  const n = useCount(have), k = room ? have / room : 0, near = k >= 0.9;
+  return (
+    <div class={`tn${near ? " gap" : ""}`}>
+      <dt><Icon ten={ICONS[id]} co={20} /><span class="sr">{id === "danhVong" ? "Danh Vọng" : RESOURCE_NAMES[id]}</span></dt>
+      <dd>{short(n)}{near && <><i style={{ "--n": Math.min(1, k) }} /><span class="sr">{k >= 1 ? ", kho đã đầy" : ", kho sắp đầy"}</span></>}</dd>
+    </div>
+  );
+}
+
+/** Dải tài nguyên mỏng ở góc phải trên. Chạm thì hiện số đầy đủ, sản lượng và sức chứa. */
 export function ResourceBar({ economy, now }: ResourceBarProps) {
-  const at = useClock(now), e = economyAt(economy, at);
+  const [open, setOpen] = useState(false), at = useClock(now), e = economyAt(economy, at);
   const have = resourcesAt(e, at), rate = production(e), room = storage(e);
   return (
-    <dl class="resbar" aria-label="Tài nguyên">
-      {RESOURCE_IDS.map((id) => {
-        const full = have[id] >= room[id];
-        return (
-          <div key={id} class={full ? "full" : undefined}>
-            <dt><ResIcon id={id} /><span class="sr">{RESOURCE_NAMES[id]}</span></dt>
-            <dd>{num(have[id])}<small>{full ? "đầy kho" : `+${num(rate[id])}/giờ`}</small></dd>
-          </div>
-        );
-      })}
-      <div>
-        <dt><ResIcon id="danhVong" /><span class="sr">Danh Vọng</span></dt>
-        <dd>{num(e.danhVong)}<small>danh vọng</small></dd>
-      </div>
-    </dl>
+    <div class="tai-nguyen">
+      <span class="dai" /><span class="chi" />
+      <dl aria-label="Tài nguyên">
+        {RESOURCE_IDS.map((id) => <Amount key={id} id={id} have={have[id]} room={room[id]} />)}
+        <Amount id="danhVong" have={e.danhVong} room={0} />
+      </dl>
+      <button type="button" aria-label="Sản lượng và sức chứa" aria-expanded={open} onClick={() => setOpen(!open)} />
+      {open && (
+        <div class="the res-more" onClick={() => setOpen(false)}>
+          {RESOURCE_IDS.map((id) => (
+            <p key={id} class={have[id] >= room[id] ? "do" : ""}>
+              <Icon ten={ICONS[id]} co={20} /><b>{num(have[id])}</b><span class="nhat">/ {num(room[id])}</span><span>{have[id] >= room[id] ? "đầy kho" : `+${num(rate[id])} mỗi giờ`}</span>
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

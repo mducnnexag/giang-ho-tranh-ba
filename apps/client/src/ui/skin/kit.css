@@ -7,9 +7,11 @@
   --kim-1:#f6dfa0; --kim:#d9a441; --kim-3:#a5761f;
   --son:#c8402f; --son-3:#932a1d;               /* chỉ cho đánh, thiếu, chấm báo */
   --dem:#12303f; --dem-2:#4b6675;               /* chữ đậm và chữ phụ trên giấy, dải nền trên bản đồ */
-  --chu:'Alegreya Sans',system-ui,sans-serif; --ten:'Philosopher','Alegreya Sans',serif;
+  --chu:'Alegreya Sans',system-ui,sans-serif; --ten:'Alegreya','Alegreya Sans',serif;
 }
 :where(.tp,.tp *){box-sizing:border-box}
+/* Không ghép chữ. Phải ép vì mỗi lần viết gọn font: là ghép chữ bật lại */
+.tp,.tp *{font-variant-ligatures:none!important}
 .tp{font-family:var(--chu);font-size:13px;line-height:1.25;font-weight:700;font-variant-numeric:lining-nums tabular-nums;color:#fff;user-select:none;-webkit-tap-highlight-color:transparent}
 :where(.tp button){appearance:none;background:none;border:0;margin:0;padding:0;color:inherit;font:inherit;font-variant-numeric:inherit;cursor:pointer;touch-action:manipulation;position:relative}
 :where(.tp img){display:block}
@@ -17,7 +19,7 @@
 .nen{position:absolute;left:0;top:0;width:100%;height:100%}
 .hang{display:flex;align-items:center}
 /* chữ nằm trên bản đồ: chỉ bóng mềm */
-.troi{color:#fff;text-shadow:0 0 2px rgba(10,34,46,.6),0 1px 3px rgba(10,34,46,.85),0 0 6px rgba(10,34,46,.55)}
+.troi{color:#fff;text-shadow:0 0 2px rgba(10,34,46,.8),0 1px 2px rgba(10,34,46,.9),0 0 5px rgba(10,34,46,.7)}
 .gap{color:var(--kim-1)}                      /* chữ vàng: chỉ khi cần chú ý */
 /* vùng chạm nới ra 44 px mà hình vẫn nhỏ */
 .cham::after{content:"";position:absolute;left:50%;top:50%;width:max(100%,44px);height:max(100%,44px);transform:translate(-50%,-50%)}
@@ -69,7 +71,7 @@
 /* nhãn trên bản đồ */
 .nhan-bd{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;font-size:13px;line-height:16px;white-space:nowrap}
 /* dải tên lụa lam, hai đuôi nheo */
-.ten{position:absolute;height:45px;display:flex;align-items:center;justify-content:center;gap:6px;padding-bottom:5px;color:#fff;font-family:var(--ten);font-size:20px;line-height:24px;text-shadow:0 1px 2px rgba(16,52,76,.7);white-space:nowrap;isolation:isolate}
+.ten{position:absolute;height:45px;display:flex;align-items:center;justify-content:center;gap:6px;padding-bottom:5px;color:#fff;font-family:var(--ten);font-weight:800;font-size:20px;line-height:24px;text-shadow:0 1px 2px rgba(16,52,76,.7);white-space:nowrap;isolation:isolate}
 .ten::before{content:"";position:absolute;inset:0;z-index:-1;border-style:solid;border-width:0 74px;border-image:url(./hinh/dai-ten.webp) 0 148 fill/0 74px stretch}
 .ten.nho{height:33px;font-size:15px;padding-bottom:4px} .ten.nho::before{border-width:0 54px;border-image-width:0 54px}
 /* thẻ giấy nhỏ: hình tràn ra ngoài 8 px cho bóng */
@@ -105,3 +107,46 @@
 .ten-nha{display:flex;align-items:center;gap:5px;font-size:16px;line-height:19px;white-space:nowrap}
 .dong{position:absolute;width:36px;height:38px;background:url(./hinh/tron-nga.webp) center top/100% auto no-repeat}
 .dong img{position:absolute;left:8px;top:8px;width:20px;height:20px}
+
+/* ===== MÀN CHÍNH: mọi hình và màu riêng của bốn góc, thẻ mục tiêu và nhãn bản đồ. Chỗ đặt nằm ở ui/hud.css ===== */
+.tp :focus-visible{outline:2px solid var(--kim-1);outline-offset:2px;border-radius:6px}
+.do{color:var(--son-3)} .minh{color:var(--lam-3)}
+.quang{position:absolute;width:50px;height:50px;background:url(./hinh/hao-quang.webp) center/100% no-repeat;pointer-events:none}
+.cd>span.vong{background:url(./hinh/vong-chan-dung.webp) center/100% no-repeat}
+.ban-do-nho{display:block;width:40px;height:40px;border-radius:50%;background:url(./hinh/ban-do-nho.webp) center/100% no-repeat}
+.tron>.chong-chong{position:absolute;left:9%;top:7.4%;width:82%;aspect-ratio:1;background:url(./hinh/chong-chong.webp) center/100% no-repeat}
+.tron.nho-hon>img{width:66%}
+.tron.so-phut{width:50px;font:800 20px/48px var(--chu);text-align:center;text-shadow:0 1px 2px rgba(16,52,76,.75)}
+.dau-x{display:block;width:24px;height:24px;border-radius:50%;background:url(./hinh/dau-x.webp) center/11px no-repeat,url(./hinh/tron-nga.webp) center top/100% auto no-repeat}
+.vong-chon{width:112px;height:75px;background:url(./hinh/vong-chon.webp) center/100% 100% no-repeat}
+/* hạt cấp của nơi không có cấp: cổng ải và ngọn núi */
+.cap.cua::before,.cap.son::before{content:"";display:block;width:10px;height:9px;margin:4px auto 0;background:var(--dem)}
+.cap.cua::before{clip-path:polygon(0 0,100% 0,88% 25%,88% 100%,66% 100%,66% 52%,34% 52%,34% 100%,12% 100%,12% 25%)}
+.cap.son::before{clip-path:polygon(0 100%,34% 18%,50% 50%,66% 0,100% 100%)}
+.cap.bang-hoi::before{background:var(--lam-3)}
+/* nét của vòng quân và bản đồ nhỏ */
+.nen-vong{stroke:var(--dem);stroke-opacity:.5;stroke-width:3} .mau{stroke:var(--lam-1);stroke-width:2;stroke-linecap:round} .vien{stroke:var(--kim-1);stroke-width:1.2}
+.nhin{stroke:#fff;stroke-width:1.2} .nha-minh{fill:var(--kim);stroke:#fff;stroke-width:1.2}
+.mat>.mark{display:grid;place-items:center;border-radius:0;width:100%;height:100%;color:#fff;font:800 20px/1 var(--ten)}
+/* mạng: chỉ là một chấm */
+.cham-mang{flex:none;width:6px;height:6px;border-radius:50%;background:var(--kim-1)}
+.cham-mang.online,.cham-mang.demo{background:var(--lam-1)} .cham-mang:is(.lost,.outdated,.locked){background:var(--son);box-shadow:0 0 0 1px var(--nga-1)}
+/* vạch mảnh dưới con số sắp đầy kho */
+.tn dd>i{height:1.5px;border-radius:1px;background:linear-gradient(90deg,var(--kim) calc(var(--n)*100%),rgba(255,255,255,.4) 0)}
+.kenh,.where b{color:var(--lam-1)}
+.link{color:var(--lam-3);text-decoration:underline;text-underline-offset:2px}
+.the :is(input:not([type=range]),select){border:1px solid var(--kim);border-radius:6px;background:var(--nga-1);color:var(--dem)}
+.the .ke{border-color:var(--nga-3)}
+.muc-phong [aria-pressed=true]{color:var(--kim-1)}
+/* bị đánh: viền màn hình đỏ nhịp nhàng và dải son */
+.bao-dong{box-shadow:inset 0 0 46px 6px var(--son);animation:goi 1.4s ease-in-out infinite}
+.alarm{background:linear-gradient(90deg,transparent,rgba(147,42,29,.94) 14%,rgba(147,42,29,.94) 86%,transparent)}
+/* nhấn thì lún xuống và lóe vàng */
+.man-chinh button:active>:is(img,.vong,.cd,.ban-do-nho),.man-chinh .viec:active,.man-chinh .chat-pill:active{transform:translateY(2px);filter:brightness(1.12) drop-shadow(0 0 5px var(--kim-1))}
+.nut:disabled,.hd:disabled{cursor:default;filter:grayscale(.8);opacity:.75}
+@media (prefers-reduced-motion:reduce){.bao-dong{animation:none}}
+
+/* nhãn trên bản đồ */
+.label.region{font:800 clamp(18px,2.5vw,30px)/1.2 var(--ten)}
+.label.mate{color:var(--lam-1)} .label.scroll{color:var(--kim-1)}
+.label.wanted::before{content:"Truy nã";padding:0 5px;border-radius:7px;background:var(--son);color:#fff;font-size:12px;line-height:15px;text-shadow:none}

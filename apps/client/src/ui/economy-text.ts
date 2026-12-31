@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from "preact/hooks";
 const nf = new Intl.NumberFormat("vi-VN"), pf = new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 });
 /** Số nguyên, có dấu chấm ngăn hàng nghìn. Luôn làm tròn xuống để không hứa thứ chưa có. */
 export const num = (n: number): string => nf.format(Math.floor(n));
+/** Số gọn cho màn chính: 9.860, 12,4k, 1,2tr. Cũng làm tròn xuống. */
+export const short = (n: number): string => (n < 10_000 ? num(n) : n < 1e6 ? `${pf.format(Math.floor(n / 100) / 10)}k` : `${pf.format(Math.floor(n / 1e5) / 10)}tr`);
 export const percent = (k: number): string => `${pf.format(Math.abs(k) * 100)}%`;
 
 /** Thời gian gọn cho nút bấm và đếm ngược: 45 giây, 3 phút 20 giây, 5 giờ 12 phút, 1 ngày 11 giờ. */

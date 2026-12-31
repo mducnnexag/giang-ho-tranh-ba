@@ -4,6 +4,14 @@ import "@fontsource/be-vietnam-pro/vietnamese-600.css";
 import "@fontsource/be-vietnam-pro/latin-600.css";
 import "@fontsource/charm/vietnamese-700.css";
 import "@fontsource/charm/latin-700.css";
+// Bộ latin trước, tiếng Việt sau: bộ khai báo sau được ưu tiên. Đảo lại thì dấu hỏi, dấu ngã bị tách rời và lệch sang chữ bên cạnh.
+import "@fontsource/alegreya-sans/latin-700.css";
+import "@fontsource/alegreya-sans/vietnamese-700.css";
+import "@fontsource/alegreya-sans/latin-800.css";
+import "@fontsource/alegreya-sans/vietnamese-800.css";
+import "@fontsource/alegreya/latin-800.css";
+import "@fontsource/alegreya/vietnamese-800.css";
+import "./ui/skin/kit.css";
 import "./style.css";
 import { autoMuster, BASE_ID, CONFIG, HEROES, isQuestDone, MARTIALS, POST_ID, questCredits, SITE, SITE_LIST, type HeroId, type Point } from "@giang-ho/core";
 import type { ErrorCode, LuanView } from "@giang-ho/protocol";
@@ -83,6 +91,9 @@ function destination(p: Place | null): { at: Point; gap: number; muc?: number } 
   }
 }
 
+/** Bảng Võ học mở từ đâu thì đóng lại về đó. null = từ bản đồ */
+let martialFrom: "mon_phai" | null = null;
+
 /** Đạo quân người chơi vừa chọn: lệnh tiếp theo ưu tiên đạo này. */
 let lead: number | null = null;
 
@@ -152,6 +163,11 @@ const actions: HudActions = {
   zoomTo: (l) => world.rig.goTo(l),
   zoomBy: (f) => world.rig.zoomBy(f),
   pick: (p) => world.pick(p),
+  spot: (p) => world.spot(p),
+  follow: (step) => {
+    world.onFrame = step;
+    return () => { if (world.onFrame === step) world.onFrame = () => {}; };
+  },
   measure: async () => {
     world.pick(null);
     set({ measuring: true, bench: null });
@@ -212,6 +228,11 @@ const actions: HudActions = {
     world.pick(null);
     set({ panel: "bang" });
   },
+  openScroll: () => {
+    world.pick(null);
+    set({ panel: "bi_kip" });
+  },
+  openNight: () => actions.openGuild(),
   say: (kenh, chu) => ask({ t: "noi", kenh, chu }),
   guild: {
     close: () => set({ panel: null }),
@@ -254,6 +275,11 @@ const actions: HudActions = {
     world.pick(null);
     set({ panel: "mon_phai", tab, look: null });
   },
+  openMartial: () => {
+    world.pick(null);
+    martialFrom = null;
+    set({ panel: "vo_hoc" });
+  },
   openSettings: () => {
     if (state.panel === "cai_dat") return set({ panel: null });
     world.pick(null);
@@ -280,7 +306,10 @@ const actions: HudActions = {
     recruit: (id) => void manage({ t: "chieuMo", id }, `${HEROES[id].name} đã theo bạn.`),
     claim: () => void manage({ t: "nhanThuong" }, "Đã nhận thưởng."),
     swap: () => void manage({ t: "doiViec" }),
-    martial: () => set({ panel: "vo_hoc" }),
+    martial: () => {
+      martialFrom = "mon_phai";
+      set({ panel: "vo_hoc" });
+    },
     toMap: (viec) => {
       set({ panel: null });
       const [x, z] = game.me!.base, now = net!.now();
@@ -327,7 +356,7 @@ const actions: HudActions = {
     onUnequip: (hk, o) => void manage({ t: "thaoVo", hk, o }),
     onAddPoints: (nhanh, so) => void manage({ t: "kinhMach", nhanh, so }),
     onResetPoints: () => void manage({ t: "tayTuy" }, "Đã tẩy hết điểm kinh mạch."),
-    onClose: () => set({ panel: "mon_phai" }),
+    onClose: () => set({ panel: martialFrom }),
   },
   pickStances: (the) => void manage({ t: "chonThe", doi: state.luan!.doi, the }),
   closeDuel: () => {

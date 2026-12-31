@@ -1,5 +1,6 @@
 import { MAP } from "@giang-ho/core";
 import * as THREE from "three";
+import { iconUrl } from "../ui/Icon";
 import type { CameraRig, ZoomLevel } from "./camera";
 
 export type Place =
@@ -14,6 +15,10 @@ export type Place =
 export interface LabelSpec {
   place: Place;
   text: string;
+  /** Hạt cấp đứng trước chữ: số trong hạt (để trống thì hạt có hình riêng) và lớp màu của hạt */
+  badge?: { cap?: number; loai: string };
+  /** Hoặc một icon 16 đứng trước chữ */
+  icon?: string;
   /** Lớp CSS */
   kind: string;
   /** Vị trí trong cảnh. Có thể đổi tại chỗ mỗi khung hình */
@@ -32,6 +37,14 @@ interface Label extends LabelSpec {
   shown: boolean;
 }
 
+/** Hạt cấp hoặc icon đứng trước chữ. */
+function head({ badge, icon }: LabelSpec): HTMLElement[] {
+  const out: HTMLElement[] = [], src = icon && iconUrl(icon);
+  if (badge) out.push(Object.assign(document.createElement("span"), { className: `cap ${badge.loai}`, textContent: badge.cap === undefined ? "" : String(badge.cap) }));
+  if (src) out.push(Object.assign(new Image(16, 16), { src, className: "i16", alt: "" }));
+  return out;
+}
+
 /** Tên vùng, cửa ải, danh sơn, tổng đàn, đạo quân: chữ HTML đặt chồng lên cảnh nên luôn sắc nét. */
 export class Labels {
   private readonly items = new Map<string, Label>();
@@ -41,22 +54,23 @@ export class Labels {
   private frame = 0;
 
   constructor(private readonly root: HTMLElement, heightAt: (x: number, z: number) => number) {
-    for (const s of MAP.sites) this.set(`site${s.id}`, { place: { type: "site", id: s.id }, text: s.name, kind: "site", pos: new THREE.Vector3(s.x, heightAt(s.x, s.z) + (s.region === 10 ? 8.6 : 6.2), s.z), levels: ["near", "mid"], rank: 20 });
+    root.classList.add("tp", "troi");
+    for (const s of MAP.sites) this.set(`site${s.id}`, { place: { type: "site", id: s.id }, text: s.name, badge: { loai: "ai son" }, kind: "site", pos: new THREE.Vector3(s.x, heightAt(s.x, s.z) + (s.region === 10 ? 8.6 : 6.2), s.z), levels: ["near", "mid"], rank: 20 });
     for (const r of MAP.regions) this.set(`region${r.id}`, { place: { type: "region", id: r.id }, text: r.name, kind: "region", pos: new THREE.Vector3(r.x, 0, r.z), levels: ["far", "mid"], rank: 30 });
-    for (const p of MAP.passes) this.set(`pass${p.id}`, { place: { type: "pass", id: p.id }, text: p.name, kind: "pass", pos: new THREE.Vector3(p.x, p.type === "gate" ? 7 : 3, p.z), levels: ["near", "mid"], rank: 60 });
+    for (const p of MAP.passes) this.set(`pass${p.id}`, { place: { type: "pass", id: p.id }, text: p.name, badge: { loai: "ai cua" }, kind: "pass", pos: new THREE.Vector3(p.x, p.type === "gate" ? 7 : 3, p.z), levels: ["near", "mid"], rank: 60 });
     void document.fonts?.ready.then(() => this.measure());
   }
 
   set(key: string, spec: LabelSpec): void {
     const old = this.items.get(key);
     if (old) {
-      const same = old.text === spec.text && old.kind === spec.kind;
+      const same = old.text === spec.text && old.kind === spec.kind && old.icon === spec.icon && old.badge?.cap === spec.badge?.cap && old.badge?.loai === spec.badge?.loai;
       Object.assign(old, spec);
       if (same) return;
     }
     const el = old?.el ?? this.root.appendChild(document.createElement("span"));
     el.className = `label ${spec.kind}`;
-    el.textContent = spec.text;
+    el.replaceChildren(...head(spec), spec.text);
     const l: Label = old ?? { ...spec, el, x: 0, y: 0, w: 0, h: 0, shown: false };
     l.shown = false;
     l.w = el.offsetWidth;
@@ -68,7 +82,7 @@ export class Labels {
   /** Đổi chữ của một nhãn có sẵn. */
   rename(key: string, text: string): void {
     const l = this.items.get(key);
-    if (l && l.text !== text) this.set(key, { place: l.place, text, kind: l.kind, pos: l.pos, levels: l.levels, rank: l.rank });
+    if (l && l.text !== text) this.set(key, { place: l.place, text, badge: l.badge, icon: l.icon, kind: l.kind, pos: l.pos, levels: l.levels, rank: l.rank });
   }
 
   /** Bỏ mọi nhãn có tiền tố này mà không nằm trong danh sách giữ lại. */
@@ -98,7 +112,7 @@ export class Labels {
 
   /** Các khung giao diện đang che cảnh. Chữ không hiện dưới chúng. */
   private readHud(): void {
-    this.hud = [...document.querySelectorAll(".top, .where, .zoom, .pill, .perf, .card, .toast, .join, .dialog, .alarm, .resbar, .scroll-status, .dock, .guild, .chat")].map((e) => {
+    this.hud = [...document.querySelectorAll(".top, .tai-nguyen dl, .viec, .su-kien, .armies > *, .zoom .flip, .muc-phong, .where, .chat-pill, .chat, .dock > div, .dock > .tron, .card, .vong-nut, .toast, .alarm, .join, .dialog, .settings")].filter((e) => getComputedStyle(e).visibility !== "hidden").map((e) => {
       const r = e.getBoundingClientRect();
       return [r.left, r.top, r.right, r.bottom];
     });
