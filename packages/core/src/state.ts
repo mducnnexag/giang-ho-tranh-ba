@@ -64,6 +64,8 @@ export interface Ledger {
   doi: Enemy[];
   thuong?: Loot;
   mat?: Loot;
+  /** Trận của Đạo Kinh Đêm: quân chỉ bị thương nhẹ */
+  nhe?: boolean;
 }
 
 export interface Loot { luong: number; go: number; sat: number; danhVong?: number; kinhNghiem?: number }
@@ -81,7 +83,7 @@ export interface Army {
   speed: number;
   /** phan[0] là người dẫn quân */
   phan: ArmyPart[];
-  /** Đang đuổi hoặc đang đánh ai */
+  /** Đang đuổi hoặc đang đánh ai. Đứng yên mà có mã danh sơn, cửa ải thì là đang giữ nơi đó */
   muc: number | null;
   f: Fighter | null;
   so: Ledger | null;
@@ -92,6 +94,10 @@ export interface Army {
   mien: number;
   /** Bại trận, đang chạy về. Không ai đánh, không nhận lệnh */
   thua: boolean;
+  /** Phần cộng tốc độ của chuyến này nhờ đi qua cửa ải bang đang giữ */
+  nhanh?: number;
+  /** Đang đi lấy tàn quyển trong Đạo Kinh Đêm, không phải đi đánh. Tới nơi thì đứng chờ */
+  lay?: boolean;
 }
 
 /** Bên đứng yên trong một trận: trại sơn tặc, tổng đàn, danh sơn. Chỉ có trong lúc đang đánh. */
