@@ -65,6 +65,7 @@ test("tải lại trang thì vẫn là mình và quân vẫn đang đi", async (
   await marchTo(page, x, z);
   const id = await me(page), sent = await army(page, id);
   await page.reload();
+  await page.waitForSelector("body[data-ready]", { timeout: 60_000 });
   await expect(page.locator(".top h1")).toContainText(name);
   await expect(page.locator(".join")).toHaveCount(0);
   await expect.poll(() => army(page, id)).toEqual(sent);
@@ -113,6 +114,7 @@ test("lập phái qua giao diện: báo lỗi rõ, bắt lưu mã, rồi vào l�
   const code = (await page.locator(".code.big").textContent())!;
   // Chưa lưu mã mà tải lại trang thì vẫn bị bắt lưu
   await page.reload();
+  await page.waitForSelector("body[data-ready]", { timeout: 60_000 });
   await expect(page.locator(".code.big")).toHaveText(code);
   await expect(enter).toBeDisabled();
   const file = page.waitForEvent("download");

@@ -21,6 +21,7 @@ test("mở Võ học từ tổng đàn, dồn điểm kinh mạch, tải lại v
 
   await page.waitForTimeout(2500); // qua nhịp ghi
   await page.reload();
+  await page.waitForSelector("body[data-ready]", { timeout: 60_000 });
   await expect(page.locator(".zoom")).toBeVisible();
   await show();
   await page.getByRole("button", { name: "Kinh mạch" }).click();
