@@ -14,8 +14,6 @@ Tự tạo bằng code trong dự án này:
 Phông chữ (SIL Open Font License 1.1, dùng miễn phí kể cả thương mại):
   Philosopher       qua gói @fontsource/philosopher
   Alegreya Sans     qua gói @fontsource/alegreya-sans
-  Be Vietnam Pro    qua gói @fontsource/be-vietnam-pro
-  Charm             qua gói @fontsource/charm
 
 Thư viện gửi tới trình duyệt người chơi:
   three             MIT
