@@ -7,7 +7,7 @@
   --kim-1:#f6dfa0; --kim:#d9a441; --kim-3:#a5761f;
   --son:#c8402f; --son-3:#932a1d;               /* chỉ cho đánh, thiếu, chấm báo */
   --dem:#12303f; --dem-2:#4b6675;               /* chữ đậm và chữ phụ trên giấy, dải nền trên bản đồ */
-  --chu:'Alegreya Sans',system-ui,sans-serif; --ten:'Alegreya','Alegreya Sans',serif;
+  --chu:'Alegreya Sans',system-ui,sans-serif; --ten:'Philosopher','Alegreya Sans',serif;
 }
 :where(.tp,.tp *){box-sizing:border-box}
 /* Không ghép chữ. Phải ép vì mỗi lần viết gọn font: là ghép chữ bật lại */
@@ -71,7 +71,7 @@
 /* nhãn trên bản đồ */
 .nhan-bd{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:4px;font-size:13px;line-height:16px;white-space:nowrap}
 /* dải tên lụa lam, hai đuôi nheo */
-.ten{position:absolute;height:45px;display:flex;align-items:center;justify-content:center;gap:6px;padding-bottom:5px;color:#fff;font-family:var(--ten);font-weight:800;font-size:20px;line-height:24px;text-shadow:0 1px 2px rgba(16,52,76,.7);white-space:nowrap;isolation:isolate}
+.ten{position:absolute;height:45px;display:flex;align-items:center;justify-content:center;gap:6px;padding-bottom:5px;color:#fff;font-family:var(--ten);font-size:20px;line-height:24px;text-shadow:0 1px 2px rgba(16,52,76,.7);white-space:nowrap;isolation:isolate}
 .ten::before{content:"";position:absolute;inset:0;z-index:-1;border-style:solid;border-width:0 74px;border-image:url(./hinh/dai-ten.webp) 0 148 fill/0 74px stretch}
 .ten.nho{height:33px;font-size:15px;padding-bottom:4px} .ten.nho::before{border-width:0 54px;border-image-width:0 54px}
 /* thẻ giấy nhỏ: hình tràn ra ngoài 8 px cho bóng */
@@ -127,7 +127,7 @@
 /* nét của vòng quân và bản đồ nhỏ */
 .nen-vong{stroke:var(--dem);stroke-opacity:.5;stroke-width:3} .mau{stroke:var(--lam-1);stroke-width:2;stroke-linecap:round} .vien{stroke:var(--kim-1);stroke-width:1.2}
 .nhin{stroke:#fff;stroke-width:1.2} .nha-minh{fill:var(--kim);stroke:#fff;stroke-width:1.2}
-.mat>.mark{display:grid;place-items:center;border-radius:0;width:100%;height:100%;color:#fff;font:800 20px/1 var(--ten)}
+.mat>.mark{display:grid;place-items:center;border-radius:0;width:100%;height:100%;color:#fff;font:700 20px/1 var(--ten)}
 /* mạng: chỉ là một chấm */
 .cham-mang{flex:none;width:6px;height:6px;border-radius:50%;background:var(--kim-1)}
 .cham-mang.online,.cham-mang.demo{background:var(--lam-1)} .cham-mang:is(.lost,.outdated,.locked){background:var(--son);box-shadow:0 0 0 1px var(--nga-1)}
@@ -147,6 +147,6 @@
 @media (prefers-reduced-motion:reduce){.bao-dong{animation:none}}
 
 /* nhãn trên bản đồ */
-.label.region{font:800 clamp(18px,2.5vw,30px)/1.2 var(--ten)}
+.label.region{font:700 clamp(18px,2.5vw,30px)/1.2 var(--ten)}
 .label.mate{color:var(--lam-1)} .label.scroll{color:var(--kim-1)}
 .label.wanted::before{content:"Truy nã";padding:0 5px;border-radius:7px;background:var(--son);color:#fff;font-size:12px;line-height:15px;text-shadow:none}

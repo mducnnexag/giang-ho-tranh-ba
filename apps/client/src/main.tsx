@@ -1,16 +1,18 @@
-import "@fontsource/be-vietnam-pro/vietnamese-400.css";
-import "@fontsource/be-vietnam-pro/latin-400.css";
-import "@fontsource/be-vietnam-pro/vietnamese-600.css";
-import "@fontsource/be-vietnam-pro/latin-600.css";
-import "@fontsource/charm/vietnamese-700.css";
-import "@fontsource/charm/latin-700.css";
-// Bộ latin trước, tiếng Việt sau: bộ khai báo sau được ưu tiên. Đảo lại thì dấu hỏi, dấu ngã bị tách rời và lệch sang chữ bên cạnh.
+// Phông: bộ latin phải đứng TRƯỚC, tiếng Việt đứng sau. Bộ khai báo sau được ưu tiên, mà bộ latin nhận luôn các dấu rời.
+// Đảo lại thì trình duyệt tách "ả" thành "a" và dấu hỏi, dấu lệch sang chữ bên cạnh ("Trúc Hải" thành "Trúc Haỉ"). Bài e2e/phong.spec.ts canh việc này.
 import "@fontsource/alegreya-sans/latin-700.css";
 import "@fontsource/alegreya-sans/vietnamese-700.css";
 import "@fontsource/alegreya-sans/latin-800.css";
 import "@fontsource/alegreya-sans/vietnamese-800.css";
-import "@fontsource/alegreya/latin-800.css";
-import "@fontsource/alegreya/vietnamese-800.css";
+import "@fontsource/philosopher/latin-700.css";
+import "@fontsource/philosopher/vietnamese-700.css";
+// Hai phông cũ, chỉ còn các bảng chưa đổi áo dùng
+import "@fontsource/be-vietnam-pro/latin-400.css";
+import "@fontsource/be-vietnam-pro/vietnamese-400.css";
+import "@fontsource/be-vietnam-pro/latin-600.css";
+import "@fontsource/be-vietnam-pro/vietnamese-600.css";
+import "@fontsource/charm/latin-700.css";
+import "@fontsource/charm/vietnamese-700.css";
 import "./ui/skin/kit.css";
 import "./style.css";
 import { autoMuster, BASE_ID, CONFIG, HEROES, isQuestDone, MARTIALS, POST_ID, questCredits, SITE, SITE_LIST, type HeroId, type Point } from "@giang-ho/core";
