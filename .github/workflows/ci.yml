@@ -52,6 +52,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       MA_MOI: ${{ secrets.MA_MOI }}
+      KHOA_QUAN_TRI: ${{ secrets.KHOA_QUAN_TRI }}
     steps:
       - name: Kiểm tra khóa Cloudflare
         id: key
@@ -67,7 +68,7 @@ jobs:
         run: |
           npm ci
           if [ -n "$MA_MOI" ]; then
-            jq -n --arg m "$MA_MOI" '{MA_MOI: $m}' > "$RUNNER_TEMP/bi-mat.json"
+            jq -n --arg m "$MA_MOI" --arg k "$KHOA_QUAN_TRI" '{MA_MOI: $m} + (if $k == "" then {} else {KHOA_QUAN_TRI: $k} end)' > "$RUNNER_TEMP/bi-mat.json"
             npm run deploy -- --secrets-file "$RUNNER_TEMP/bi-mat.json"
             rm "$RUNNER_TEMP/bi-mat.json"
           else
