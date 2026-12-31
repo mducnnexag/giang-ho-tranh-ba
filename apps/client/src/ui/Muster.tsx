@@ -36,7 +36,7 @@ export function MusterDialog({ g, now, verb, onGo, onClose }: { g: Game; now: nu
           {TROOP_IDS.map((h) => (
             <button type="button" key={h} aria-pressed={m.he === h} onClick={() => { setSeat(null); set(autoMuster(e, (id) => busy.has(id), h)); }}>
               <De ten={HE[h]} co={56} /><span class="co">{TROOPS[h].name}</span>
-              <span class="hang nho-chu"><b>{num(sum(e.quan[h]))}</b><span class="nhat">người, khắc</span><Icon ten={HE[TROOPS[h].beats]} co={20} chu={TROOPS[TROOPS[h].beats].name} /></span>
+              <span class="hang nho-chu"><b>{num(sum(e.quan[h]))}</b><span class="nhat"><span class="nguoi">người, </span>khắc</span><Icon ten={HE[TROOPS[h].beats]} co={20} chu={TROOPS[TROOPS[h].beats].name} /></span>
             </button>
           ))}
         </div>

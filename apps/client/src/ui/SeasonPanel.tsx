@@ -104,7 +104,7 @@ function Sides({ p }: { p: P }) {
         </section>
       ))}
       <div class="nghieng" title={`Chạm vạch ${SEASON.skillAt[1]} và ${SEASON.skillAt[2]} bên phe mình thì mở kỹ năng 2 và 3.`}>
-        <div class="can" style={{ "--at": `${50 + lean / 2}%` }}>{SEASON.skillAt.slice(1).flatMap((k) => [50 - k / 2, 50 + k / 2]).map((x) => <u key={x} style={{ left: `${x}%` }} />)}<i /></div>
+        <div class="can" style={{ "--at": `${50 + lean / 2}%` }}>{SEASON.skillAt.slice(1).flatMap((k) => [50 - k / 2, 50 + k / 2]).map((x) => <b key={x} style={{ left: `${x}%` }} />)}<i /></div>
         <p><b>{lean === 0 ? "Danh tiếng trung lập" : `Danh tiếng ${lean > 0 ? "Chính" : "Tà"} ${nf.format(Math.round(Math.abs(lean)))}`}</b></p>
         <p class="nhat nho-chu">Cướp tổng đàn thì về Tà. Dẹp trại, cứu viện thì về Chính.</p>
       </div>

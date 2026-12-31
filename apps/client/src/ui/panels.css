@@ -2,7 +2,7 @@
 .sect-panel p{text-wrap:pretty}
 .giua{justify-content:center} .nut.giua{justify-self:center}
 .rong{flex:1;width:100%;min-width:0}
-.viec{display:grid;gap:3px;justify-items:center} .viec .thanh{width:100%} .viec time{font-size:14px;line-height:17px}
+.tien-do{display:grid;gap:3px;justify-items:center} .tien-do .thanh{width:100%} .tien-do time{font-size:14px;line-height:17px}
 
 /* Công trình: nhà đang chọn bên trái, lưới hai cột bên phải, hàng chân có thợ */
 .xay{display:grid;grid-template:minmax(0,1fr) 26px/200px minmax(0,1fr);gap:0 6px;margin-left:-18px;min-height:0}
@@ -11,13 +11,13 @@
 .chinh.dang .de112{height:116px}
 .loi{display:flex;align-items:center;gap:5px;font-size:14px;line-height:18px;white-space:nowrap} .loi b{font-weight:800;font-size:15px}
 .doc{font-size:14px;line-height:18px;max-width:200px}
-.chinh .viec{width:170px;margin:auto} .chinh>.chay{width:auto;flex:none} .chinh .res-hang{gap:2px 12px} .chinh .thieu,.chinh>p{line-height:18px}
+.chinh .tien-do{width:170px;margin:auto} .chinh>.chay{width:auto;flex:none} .chinh .res-hang{gap:2px 12px} .chinh .thieu,.chinh>p{line-height:18px}
 .chinh .nut{min-width:92px} .chinh .nut:only-child{min-width:130px}
 .chinh>.hang{gap:4px}
 .nha-khac{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:calc(50% - 6px);gap:0 4px;scroll-snap-type:y proximity;margin:0 -12px 0 -4px;padding:0 4px 14px!important}
 .nha-khac>li{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;scroll-snap-align:start;min-width:0}
 .nha-khac .hinh-nho{margin-left:-8px;min-height:68px}
-.nha-khac>li>div{display:grid;justify-items:start;gap:4px;min-width:0} .nha-khac .ten-nha{font-size:15px;gap:4px} .nha-khac .viec{width:104px} .nha-khac .nut{margin-left:-4px} .nha-khac p{line-height:18px;gap:3px;text-wrap:balance}
+.nha-khac>li>div{display:grid;justify-items:start;gap:4px;min-width:0} .nha-khac .ten-nha{font-size:15px;gap:4px} .nha-khac .tien-do{width:104px} .nha-khac .nut{margin-left:-4px} .nha-khac p{line-height:18px;gap:3px;text-wrap:balance}
 .nha-khac>.chay::before{inset:6px 0 6px -14px}
 .chan{grid-column:2;display:flex!important;justify-content:space-between;align-items:center;gap:12px;font-size:14px;line-height:18px}
 .chan .chu-nut{margin:-9px 0} .chan .hang{gap:3px}
@@ -56,7 +56,7 @@
   .nha-khac>li{grid-template-columns:minmax(0,1fr);justify-items:center} .nha-khac>li>div{justify-items:center} .nha-khac .hinh-nho{margin:0} .nha-khac .nut{margin:0}
   .nha-khac>.chay::before{inset:0 -4px}
   .luyen{align-content:space-evenly;gap:18px}
-  .ba-mon>button{grid-template:auto auto auto/minmax(0,1fr);justify-items:center} .ba-mon .de{grid-row:auto;margin:0} .ba-mon .co{margin:0;padding-inline:8px 17px} .ba-mon .hang{padding:0}
+  .ba-mon>button{grid-template:auto auto auto/minmax(0,1fr);justify-items:center} .ba-mon .de{grid-row:auto;margin:0} .ba-mon .co{margin:0;padding-inline:8px 17px} .ba-mon .hang{padding:0} .ba-mon .nguoi{display:none}
   .bac-hang{justify-content:space-between;gap:0} .bac-hang .co{flex-direction:column;gap:0;padding:0 17px 5px 9px;height:56px} .bac-hang .co::before{inset:0!important}
   .chot{grid-template-columns:minmax(0,1fr);justify-items:center} .chot .res-hang{justify-content:center!important}
   .dang-luyen{grid-template-columns:84px minmax(0,220px)}
@@ -94,7 +94,7 @@
 .nhap{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 20px} .nhap label{flex:1 1 250px;max-width:320px} .nhap .rong-ma{max-width:440px} #hud .nhap .rong-ma{width:100%}
 .phai{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
 .phai>label{position:relative;display:grid;justify-items:center;align-content:start;gap:3px;text-align:center;cursor:pointer} .phai .nho-chu{text-wrap:balance}
-.phai input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.phai input{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
 .code.big{font-size:21px;line-height:30px;font-weight:800;letter-spacing:.03em;text-align:center;overflow-wrap:anywhere} .cho-tin{min-height:18px}
 @media (max-width:600px){.phai{grid-template-columns:minmax(0,1fr);gap:16px} .phai>label{grid-template:auto auto/110px minmax(0,1fr);justify-items:start;text-align:left;column-gap:8px} .phai .doi{grid-row:1/3} .phai .co{align-self:end;margin-left:-6px}}
 /* Hai người của phái đứng cạnh nhau, dấu hệ ở giữa */

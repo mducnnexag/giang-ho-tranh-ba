@@ -202,7 +202,7 @@ function Help({ p }: { p: P }) {
           return (
             <div key={j.viec} class="viec-xay">
               <De ten={`ct-${j.viec}`} co={56} />
-              <div class="viec"><b>{p.jobName(j.viec)}</b><Thanh value={j.total - (j.end - p.now)} max={j.total} nhan="Đã xong" /><time>còn {duration(j.end - p.now)}</time></div>
+              <div class="tien-do"><b>{p.jobName(j.viec)}</b><Thanh value={j.total - (j.end - p.now)} max={j.total} nhan="Đã xong" /><time>còn {duration(j.end - p.now)}</time></div>
               {h ? <p class="tot">Đang nhờ <b>{h.by.length}/{GUILD.help.max}</b></p> : <button type="button" class="nut hep" onClick={() => p.on.askHelp(j.viec)}>Nhờ giúp</button>}
             </div>
           );

@@ -64,7 +64,7 @@ const left = (ms: number) => (ms < 3_600_000 ? clock(ms) : span(ms));
 
 /** Việc đang chạy: vệt nước lam, thanh tiến độ và đếm ngược. */
 const Job = ({ name, t0, t1, now }: { name: string; t0: number; t1: number; now: number }) => (
-  <div class="viec"><Thanh value={Math.max(0, now - t0)} max={t1 - t0} nhan={name} /><time>{left(t1 - now)}</time></div>
+  <div class="tien-do"><Thanh value={Math.max(0, now - t0)} max={t1 - t0} nhan={name} /><time>{left(t1 - now)}</time></div>
 );
 
 // ---------------------------------------------------------------- Công trình
@@ -196,7 +196,7 @@ function TrainTab({ e, now, sending, a }: TabProps) {
         {TROOP_IDS.map((id) => (
           <button type="button" key={id} aria-pressed={he === id} onClick={() => setHe(id)}>
             <De ten={HE[id]} co={56} /><span class="co">{TROOPS[id].name}</span>
-            <span class="hang nho-chu"><b>{num(sum(e.quan[id]))}</b><span class="nhat">người, khắc</span><Icon ten={HE[TROOPS[id].beats]} co={20} chu={TROOPS[TROOPS[id].beats].name} /></span>
+            <span class="hang nho-chu"><b>{num(sum(e.quan[id]))}</b><span class="nhat"><span class="nguoi">người, </span>khắc</span><Icon ten={HE[TROOPS[id].beats]} co={20} chu={TROOPS[TROOPS[id].beats].name} /></span>
           </button>
         ))}
       </div>
