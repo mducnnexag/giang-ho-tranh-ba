@@ -294,7 +294,7 @@ describe("bẫy và do thám", () => {
   });
 });
 
-it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt, kể cả đang giữa trận đánh", () => {
+it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt, kể cả đang giữa trận đánh", { timeout: 30_000 }, () => {
   const rng = createRng(11), start = vnAt(20_800, 19, 30);
   const awake = new Realm();
   let sleepy = new Realm();

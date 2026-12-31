@@ -1,5 +1,6 @@
 import { CAMP_SLOTS, campTroops, placeCamp } from "./camps";
-import { NO_MODS, casualties, countTroops, defeated, makeFighter, share, tick, troopsOf, type Fighter, type Ground, type Mods, type Part, type Tiers, type Troops } from "./combat";
+import { addBots, botPlay, isBot, nextBotTurn } from "./bots";
+import { NO_MODS, addMods, casualties, countTroops, defeated, makeFighter, share, tick, troopsOf, type Fighter, type Ground, type Mods, type Part, type Tiers, type Troops } from "./combat";
 import { CONFIG, SECTS, TROOPS, marchSpeed, type SectId } from "./config";
 import { addWounded, advanceEconomy, armyCapacity, armySlots, grant, loseTroops, newEconomy, noteQuest, plunder, resourcesAt, returnTroops, takeTroops, type EconomyError, type QuestEvent } from "./economy";
 import { banditReward } from "./economy-config";
@@ -9,7 +10,8 @@ import { autoMuster, autoTroop, type Muster } from "./muster";
 import { MAP, cellAt } from "./map";
 import { arrivalTime, contactTime, pathLength, positionAt, restOfPath, travelTime } from "./march";
 import { findPath, nearestWalkable, shorten, type Point } from "./path";
-import { hash2 } from "./rng";
+import { createRng, hash2 } from "./rng";
+import { SCROLL, SCROLL_BOOKS, advanceScroll, carriesScroll, holdsScroll, newScroll, nextScrollEvent, scrollArrive, scrollBeaten, scrollExposed, scrollHome, scrollLeave, scrollMods, scrollSacked, scrollView, type ScrollEvent, type ScrollState, type ScrollUnit } from "./scroll";
 import { pickBase } from "./spawn";
 import { BASE_ID, CAMP_ID, MAX_SLOTS, POST_ID, kindOf, type Army, type ArmyPart, type Camp, type Enemy, type Ledger, type Loot, type Next, type Player, type Report, type ReportKind, type Scout, type Stand, type Trap } from "./state";
 
@@ -29,8 +31,11 @@ export type Destination = Point | { muc: number };
 
 const PLAYER_ROWS = 16, ARMY_ROWS = 4, REPORT_ROWS = 8;
 const ARMY_ROW = PLAYER_ROWS, REPORT_ROW = ARMY_ROW + ARMY_ROWS, CAMP_ROW = REPORT_ROW + REPORT_ROWS, WORLD_ROW = CAMP_ROW + 1;
-/** Số dòng lưu trữ mà Realm dùng: 0-15 người chơi, 16-19 hành quân, 20-27 báo cáo, 28 trại, 29 việc chung */
-export const REALM_ROWS = WORLD_ROW + 1;
+/** Dòng của riêng máy chủ. Bản lưu cũ đã đặt nó ở đây nên các dòng thêm sau phải nằm phía sau */
+export const SERVER_ROW = WORLD_ROW + 1;
+const SCROLL_ROW = 40;
+/** Số dòng lưu trữ: 0-15 người chơi, 16-19 hành quân, 20-27 báo cáo, 28 trại, 29 việc chung, 30 của máy chủ, 40 bí kíp */
+export const REALM_ROWS = SCROLL_ROW + 1;
 
 interface PlayerRow { nguoi: Player[] }
 interface ArmyRow { quan: Army[]; lenh: [player: number, session: string, n: number][] }
@@ -86,13 +91,16 @@ export class News {
   nhip = false;
   /** Bên vừa tung tuyệt kỹ */
   readonly chieu = new Set<number>();
+  /** Tình hình bí kíp vừa đổi, và những chuyện vừa xảy ra với nó */
+  sach = false;
+  readonly suSach: ScrollEvent[] = [];
   get empty(): boolean {
-    return !this.quan.size && !this.nha.size && !this.trai.size && !this.toi.size && !this.bay.size && !this.baoCao.length && !this.nhip;
+    return !this.quan.size && !this.nha.size && !this.trai.size && !this.toi.size && !this.bay.size && !this.baoCao.length && !this.nhip && !this.sach;
   }
   clear(): void {
     for (const s of [this.quan, this.nha, this.trai, this.toi, this.chieu, this.bay]) s.clear();
-    this.baoCao.length = 0;
-    this.nhip = false;
+    this.baoCao.length = this.suSach.length = 0;
+    this.nhip = this.sach = false;
   }
 }
 
@@ -107,6 +115,12 @@ interface Event { t: number; kind: EventKind; trap?: number }
 export class Realm {
   /** Người mới được bảo hộ bao lâu */
   newbieMs: number = CONFIG.world.newbieMs;
+  /** Có môn phái máy không. Đặt trước khi gọi start() */
+  botsOn = false;
+  /** Đã cho bot chơi tới giờ này. Máy chủ ghi kèm mỗi lần lưu và đặt lại trước khi gọi start(). 0 = chưa có */
+  botAt = 0;
+  /** Để kiểm thử: thế giới vừa mở thì vài giây sau bí kíp hiện luôn */
+  scrollNow = false;
   readonly players = new Map<number, Player>();
   readonly armies = new Map<number, Army>();
   readonly camps = new Map<number, Camp>();
@@ -115,6 +129,10 @@ export class Realm {
   readonly stands = new Map<number, Stand>();
   traps: Trap[] = [];
   scouts: Scout[] = [];
+  /** Bí kíp. start() mới dựng thật, trước đó thì không bao giờ tới giờ */
+  scroll: ScrollState = { ...newScroll(1, 0), when: Infinity };
+  /** Vừa có chuyện không được phép mất, như bí kíp đổi chủ: máy chủ nên ghi ngay rồi đặt lại false */
+  urgent = false;
   /** Dòng lưu trữ cần ghi lại */
   readonly dirty = new Set<number>();
   readonly news = new News();
@@ -128,12 +146,18 @@ export class Realm {
   private readonly lastCommand = new Map<number, [session: string, n: number]>();
   /** Việc sắp xảy ra với từng đạo quân đang đi. Suy ra được từ trạng thái nên không lưu */
   private readonly events = new Map<number, Event>();
+  /** Lượt kế tiếp của từng bot. Suy ra được từ botAt nên không lưu */
+  private readonly turns = new Map<number, number>();
+  /** Đang tới lượt một bot: lệnh của nó không được gọi tới lượt bot khác */
+  private botBusy = false;
+  private hadScroll = false;
   /** Đang tính lại đường đuổi, để hai quân đuổi nhau không gọi qua gọi lại mãi */
   private chasing = false;
 
   // ---------------------------------------------------------------- Lưu trữ
 
   load(row: number, json: string): void {
+    if (json === "null") return;
     if (row < ARMY_ROW) for (const p of (JSON.parse(json) as PlayerRow).nguoi) this.index(p);
     else if (row < REPORT_ROW) {
       const r = JSON.parse(json) as ArmyRow;
@@ -149,6 +173,9 @@ export class Realm {
       for (const s of w.dung) this.stands.set(s.id, s);
       this.traps = w.bay;
       this.scouts = w.tham;
+    } else if (row === SCROLL_ROW) {
+      this.scroll = JSON.parse(json) as ScrollState;
+      this.hadScroll = true;
     }
   }
 
@@ -163,6 +190,8 @@ export class Realm {
     }
     if (row < CAMP_ROW) return JSON.stringify({ bao: [...this.reports].filter(([id]) => REPORT_ROW + (id % REPORT_ROWS) === row) } satisfies ReportRow);
     if (row === CAMP_ROW) return JSON.stringify({ trai: [...this.camps.values()] });
+    if (row === SCROLL_ROW) return JSON.stringify(this.scroll);
+    if (row !== WORLD_ROW) return "null"; // dòng chừa cho máy chủ và cho phần khác
     return JSON.stringify({ hat: this.seed, stt: this.serial, tran: this.beat, dung: [...this.stands.values()].sort((a, b) => a.id - b.id), bay: this.traps, tham: this.scouts } satisfies WorldRow);
   }
 
@@ -174,11 +203,17 @@ export class Realm {
       this.dirty.add(WORLD_ROW);
     }
     for (const a of this.armies.values()) this.schedule(a);
+    if (!this.hadScroll) { this.scroll = newScroll(this.seed, now); this.dirty.add(SCROLL_ROW); }
+    if (this.scrollNow && this.scroll.phase === "cho") this.scroll.when = Math.min(this.scroll.when, now + 5000);
+    this.botAt ||= now;
+    for (const id of this.turns.keys()) this.turns.set(id, nextBotTurn(id, this.botAt));
+    if (this.botsOn) addBots(this, now, this.seed);
   }
 
   private index(p: Player): void {
     this.players.set(p.id, p);
     this.byKey.set(p.key, p);
+    if (isBot(p)) this.turns.set(p.id, nextBotTurn(p.id, this.botAt));
     this.names.add(p.name.toLocaleLowerCase("vi"));
   }
 
@@ -280,7 +315,7 @@ export class Realm {
     }
     const at: Point = cur ? this.at(cur, now) : p.base;
     // Tính đường trước khi trừ quân, để lệnh hỏng thì không mất gì
-    const he = cur ? cur.phan[0]!.he : (muster?.he ?? autoTroop(p.eco)), straight = SECTS[p.sect].crossesMountains;
+    const he = cur ? cur.phan[0]!.he : (muster?.he ?? autoTroop(p.eco)), straight = SECTS[p.sect].crossesMountains && !(cur && carriesScroll(this.scroll, cur.id));
     let path: Point[] | null;
     if (isPoint(to)) {
       path = findPath(at, to, straight);
@@ -289,7 +324,7 @@ export class Realm {
       if (!path) return "khong_toi_duoc";
       if (pathLength(path) < CONFIG.march.minDistance) return "da_o_do";
     } else {
-      path = this.approach(at, cur?.speed ?? marchSpeed(he), straight, to.muc, now);
+      path = this.approach(at, cur ? this.speedOf(cur, now) : marchSpeed(he), straight, to.muc, now);
       if (!path) return kindOf(to.muc) === "quan" ? "khong_duoi_kip" : "khong_toi_duoc";
       this.breakPeace(p, to.muc);
     }
@@ -349,15 +384,20 @@ export class Realm {
   }
 
   /** Gộp mọi phần cộng thêm của một đạo quân lúc xuất phát. */
-  private modsOf(_p: Player, heroes: [OwnedHero | null, OwnedHero | null], _now: number): Mods {
-    return heroMods(...heroes);
+  private modsOf(p: Player, heroes: [OwnedHero | null, OwnedHero | null], _now: number): Mods {
+    return addMods(heroMods(...heroes), scrollMods(this.scroll, this.scrollSide(p.id)));
   }
 
   // ---------------------------------------------------------------- Di chuyển
 
   private speedOf(a: Army, t: number): number {
     const toc = Math.min(...a.phan.map((p) => TROOPS[p.he].speed * (1 + p.mods.toc)));
-    return CONFIG.march.speed * toc * (a.cham > t ? 1 - CONFIG.trap.slow : 1);
+    return CONFIG.march.speed * toc * (a.cham > t ? 1 - CONFIG.trap.slow : 1) * (carriesScroll(this.scroll, a.id) ? 1 - SCROLL.slow : 1);
+  }
+
+  /** Côn Lôn vượt được núi, trừ khi đang mang bí kíp. */
+  private straight(a: Army): boolean {
+    return SECTS[this.players.get(a.owner)!.sect].crossesMountains && !carriesScroll(this.scroll, a.id);
   }
 
   private go(a: Army, path: Point[], muc: number | null, t: number, state: "di" | "ve" = "di"): void {
@@ -366,6 +406,7 @@ export class Realm {
     a.t0 = t;
     a.speed = this.speedOf(a, t);
     a.muc = muc;
+    this.stopGrab(a.id);
     this.touch(a);
     this.rechase(a.id, t);
   }
@@ -377,12 +418,13 @@ export class Realm {
     a.muc = null;
     this.touch(a);
     this.rechase(a.id, t);
+    this.grab(a, t);
   }
 
   private goHome(a: Army, t: number): void {
     this.split(a, t);
     const p = this.players.get(a.owner)!;
-    const path = findPath(this.at(a, t), p.base, SECTS[p.sect].crossesMountains) ?? [this.at(a, t), p.base];
+    const path = findPath(this.at(a, t), p.base, this.straight(a)) ?? [this.at(a, t), p.base];
     a.tiep = null;
     if (!a.phan[0]!.quan.some((n) => n > 0) || pathLength(path) < 0.05) this.home(a, t);
     else this.go(a, path, null, t, "ve");
@@ -394,6 +436,7 @@ export class Realm {
       returnTroops(this.eco(p, t), troopsOf(part.he, part.quan));
       this.touchPlayer(p);
     }
+    this.scrollDid(t, (s) => scrollHome(s, a.id, t));
     this.remove(a, t);
   }
 
@@ -444,7 +487,7 @@ export class Realm {
   }
 
   private pursue(a: Army, muc: number, t: number): void {
-    const p = this.players.get(a.owner)!, path = this.denied(a.owner, muc, t, true) ? null : this.approach(this.at(a, t), this.speedOf(a, t), SECTS[p.sect].crossesMountains, muc, t);
+    const path = this.denied(a.owner, muc, t, true) ? null : this.approach(this.at(a, t), this.speedOf(a, t), this.straight(a), muc, t);
     if (path) this.go(a, path, muc, t); else this.goHome(a, t);
   }
 
@@ -480,7 +523,7 @@ export class Realm {
         const p = this.players.get(muc - BASE_ID);
         if (!p) return "muc_tieu_mat";
         if (p.id === owner) return "quan_minh";
-        if (p.moi > now || p.bao > now) return "dang_bao_ho";
+        if ((p.moi > now || p.bao > now) && !scrollExposed(this.scroll, p.id, now)) return "dang_bao_ho";
         return inWarHours(now) ? null : "ngoai_gio";
       }
       case "diem": return "muc_tieu_mat";
@@ -490,7 +533,11 @@ export class Realm {
   /** Tự đi đánh người khác thì hết được bảo hộ. */
   private breakPeace(p: Player, muc: number): void {
     const k = kindOf(muc);
-    if ((k !== "quan" && k !== "nha") || (!p.moi && !p.bao)) return;
+    if (k === "quan" || k === "nha") this.endPeace(p);
+  }
+
+  private endPeace(p: Player): void {
+    if (!p.moi && !p.bao) return;
     p.moi = p.bao = 0;
     this.touchPlayer(p);
     this.news.nha.add(p.id);
@@ -554,10 +601,11 @@ export class Realm {
     a.muc = muc;
     if (!a.f) {
       const lead = a.phan[0]!, own = this.players.get(a.owner)!.eco.hiepKhach;
-      const [first, ...rest] = a.phan.map(partOf);
+      const [first, ...rest] = a.phan.map(partOf).map((x) => (carriesScroll(this.scroll, a.id) ? { ...x, mods: { ...x.mods, cong: x.mods.cong + SCROLL.attack } } : x));
       a.f = makeFighter([{ ...first!, chieu: heroSpells(...(lead.tuong.map((id) => own.find((h) => h.id === id) ?? null) as [OwnedHero | null, OwnedHero | null])) }, ...rest]);
       a.so = { tu: t, loai, doi: [] };
     }
+    this.stopGrab(a.id);
     this.touch(a);
     this.rechase(a.id, t);
   }
@@ -651,11 +699,13 @@ export class Realm {
     if (n === "ve") return this.goHome(a, t);
     if (n === null) return this.halt(a, t);
     if ("muc" in n) { a.tiep = "ve"; return this.pursue(a, n.muc, t); }
-    const path = findPath(this.at(a, t), n.dich, SECTS[this.players.get(a.owner)!.sect].crossesMountains);
+    const path = findPath(this.at(a, t), n.dich, this.straight(a));
     if (path) this.go(a, path, null, t); else this.halt(a, t);
   }
 
   private routed(a: Army, t: number): void {
+    // Sách sang tay bên thắng trước, rồi bên thắng mới lên đường về
+    this.scrollDid(t, (s) => scrollBeaten(s, a.id, this.strongest((b) => b.muc === a.id || a.muc === b.id), a.path[0]!, t));
     this.release(a.id, t, true);
     this.settle(a, t, false);
     a.thua = true;
@@ -690,7 +740,10 @@ export class Realm {
     const winners = [...this.armies.values()].filter((a) => a.f && a.muc === s.id).sort((a, b) => a.id - b.id);
     const kind = kindOf(s.id);
     if (kind === "trai") this.campLoot(this.camps.get(s.id)!, winners, t);
-    if (kind === "nha") this.sack(s, winners, t);
+    if (kind === "nha") {
+      this.sack(s, winners, t);
+      this.scrollDid(t, (x) => scrollSacked(x, s.id - BASE_ID, this.strongest((a) => a.muc === s.id), this.placeOf(s.id)!, t));
+    }
     this.release(s.id, t, true);
     this.closeStand(s, t, false);
     if (kind === "trai") this.moveCamp(s.id - CAMP_ID, this.camps.get(s.id)!.lan + 1, t + CONFIG.camp.respawnMs);
@@ -726,6 +779,7 @@ export class Realm {
     p.bao = t + CONFIG.siege.shieldMs;
     this.touchPlayer(p);
     this.news.nha.add(p.id);
+    if (holdsScroll(this.scroll, p.id)) this.scrollChanged();
     this.clearCampsNear(p.base, t);
     this.targetGone(BASE_ID + p.id, t);
     for (const a of [...this.armies.values()]) if (a.owner === p.id && a.state === "ve") this.goHome(a, t);
@@ -747,6 +801,64 @@ export class Realm {
       this.moveCamp(c.id - CAMP_ID, c.lan, Math.max(t, c.tu));
       this.targetGone(c.id, t);
     }
+  }
+
+  // ---------------------------------------------------------------- Bí kíp
+
+  /** Phe được cộng điểm giữ sách. Có bang thì là mã bang, không thì mỗi người một phe mang số âm để không trùng mã bang nào. */
+  scrollSide(owner: number): number {
+    return -owner;
+  }
+
+  private unit(a: Army): ScrollUnit {
+    return { army: a.id, owner: a.owner, side: this.scrollSide(a.owner) };
+  }
+
+  private scrollChanged(): void {
+    this.dirty.add(SCROLL_ROW);
+    this.news.sach = true;
+  }
+
+  /** Quân đứng yên cạnh sách thì bắt đầu nhặt. */
+  private grab(a: Army, t: number): void {
+    if (a.state === "dung" && !a.thua && scrollArrive(this.scroll, this.unit(a), a.path[0]!, t) === null) this.scrollChanged();
+  }
+
+  private stopGrab(id: number): void {
+    if (!this.scroll.grabs.some((g) => g.army === id)) return;
+    scrollLeave(this.scroll, id);
+    this.scrollChanged();
+  }
+
+  /** Đạo quân còn đông nhất trong những đạo quân đang đánh khớp điều kiện này: họ lấy được sách. */
+  private strongest(f: (a: Army) => boolean): ScrollUnit | null {
+    const a = [...this.armies.values()].filter((x) => x.f && f(x) && !defeated(x.f)).sort((x, y) => y.f!.n - x.f!.n || x.id - y.id)[0];
+    return a ? this.unit(a) : null;
+  }
+
+  /** Cho bí kíp chạy một bước, rồi lo cho đạo quân vừa nhận hoặc vừa mất sách. */
+  private scrollDid(t: number, f: (s: ScrollState) => ScrollEvent | ScrollEvent[] | null): void {
+    const s = this.scroll, before = s.phase === "mang" ? s.army : null, did = f(s), events = did ? [did].flat() : [];
+    if (!events.length) return;
+    this.scrollChanged();
+    this.news.suSach.push(...events);
+    if (events.some((e) => e.type !== "hien")) this.urgent = true;
+    for (const e of events) if (e.type === "hoc_duoc") this.report(e.owner, { luc: t, loai: "su_kien", o: this.players.get(e.owner)!.base, thang: true, chu: `Đã lĩnh hội trọn bộ ${SCROLL_BOOKS[e.book]!.name}. ${SCROLL_BOOKS[e.book]!.text} tới hết mùa, tính từ lần xuất quân sau.` });
+    const after = s.phase === "mang" ? s.army : null;
+    if (before !== after) {
+      const lost = this.armies.get(before ?? -1), got = this.armies.get(after ?? -1);
+      if (lost) {
+        // Hết phải mang nặng thì đi nhanh lại từ chỗ đang đứng
+        if (lost.state === "di" || lost.state === "ve") { lost.path = restOfPath(lost, t); lost.t0 = t; lost.speed = this.speedOf(lost, t); }
+        this.touch(lost);
+        this.rechase(lost.id, t);
+      }
+      if (got) {
+        this.endPeace(this.players.get(got.owner)!);
+        this.touch(got);
+      }
+    }
+    if (s.phase === "dat") for (const a of [...this.armies.values()].sort((x, y) => x.id - y.id)) this.grab(a, t);
   }
 
   // ---------------------------------------------------------------- Bẫy và do thám
@@ -870,10 +982,26 @@ export class Realm {
     let t = this.beat ?? Infinity;
     for (const e of this.events.values()) t = Math.min(t, e.t);
     for (const s of this.scouts) t = Math.min(t, s.den);
+    t = Math.min(t, nextScrollEvent(this.scroll), this.nextBot()?.[1] ?? Infinity);
     return t === Infinity ? null : t;
   }
 
-  /** Xử lý mọi sự kiện đã tới giờ, đúng thứ tự thời gian. Cùng giờ thì: quân tới nơi, thám tử, rồi mới tới nhịp đánh. */
+  /** Bot có lượt sớm nhất. Cùng giờ thì mã nhỏ đi trước. */
+  private nextBot(): [id: number, at: number] | null {
+    let best: [number, number] | null = null;
+    if (this.botsOn && !this.botBusy) for (const [id, at] of this.turns) if (!best || at < best[1] || (at === best[1] && id < best[0])) best = [id, at];
+    return best;
+  }
+
+  /** Một lượt của môn phái máy. Số ngẫu nhiên chỉ tùy thế giới, bot và giờ, nên ngủ rồi tính bù cũng ra đúng lượt đó. */
+  private playBot(id: number, t: number): void {
+    this.turns.set(id, nextBotTurn(id, t));
+    this.botBusy = true;
+    botPlay(this, id, t, createRng(hash2(id, t / 1000, this.seed) * 2 ** 32), scrollView(this.scroll));
+    this.botBusy = false;
+  }
+
+  /** Xử lý mọi sự kiện đã tới giờ, đúng thứ tự thời gian. Cùng giờ thì: bí kíp, quân tới nơi, thám tử, nhịp đánh, rồi mới tới lượt bot. */
   advance(now: number): void {
     for (;;) {
       let when = Infinity, who = -1;
@@ -883,11 +1011,18 @@ export class Realm {
       if (spy) when = spy.den;
       const beat = this.beat !== null && this.beat < when;
       if (beat) when = this.beat!;
+      const book = nextScrollEvent(this.scroll) <= when;
+      if (book) when = nextScrollEvent(this.scroll);
+      const bot = this.nextBot(), turn = bot && bot[1] < when ? bot[0] : null;
+      if (turn !== null) when = bot![1];
       if (when > now) break;
-      if (beat) this.fight(when);
+      if (turn !== null) this.playBot(turn, when);
+      else if (book) this.scrollDid(when, (s) => advanceScroll(s, when));
+      else if (beat) this.fight(when);
       else if (spy) this.scouted(spy, when);
       else this.happen(this.armies.get(who)!, this.events.get(who)!, when);
     }
+    this.botAt = Math.max(this.botAt, now);
     const old = this.traps.filter((b) => b.het <= now);
     if (old.length) {
       this.traps = this.traps.filter((b) => b.het > now);
@@ -913,7 +1048,7 @@ export class Realm {
     const muc = a.muc, foe = kindOf(muc) === "quan" ? this.armies.get(muc) : undefined;
     // Quân đuổi tới nơi mà mục tiêu đã đi khỏi chỗ hẹn thì đuổi tiếp
     if (foe && dist(this.at(a, t), this.at(foe, t)) > CONFIG.combat.reach + 0.6) {
-      const path = this.approach(this.at(a, t), a.speed, SECTS[this.players.get(a.owner)!.sect].crossesMountains, muc, t);
+      const path = this.approach(this.at(a, t), a.speed, this.straight(a), muc, t);
       if (path && pathLength(path) > 0.1) return this.go(a, path, muc, t);
       if (dist(this.at(a, t), this.at(foe, t)) > CONFIG.combat.reach + 2) return this.goHome(a, t);
     }

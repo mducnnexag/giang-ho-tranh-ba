@@ -5,8 +5,11 @@
 export const HOUR_MS = 3_600_000, DAY_MS = 24 * HOUR_MS;
 const SHIFT = 7 * HOUR_MS;
 
-/** Khung giờ tranh đoạt mỗi tối: bí kíp, danh sơn, cửa ải. Từ đúng 20:00:00 tới trước 22:00:00 */
-export const WAR_HOURS = { from: 20, to: 22 } as const;
+/**
+ * Khung giờ tranh đoạt mỗi tối: bí kíp, danh sơn, cửa ải. Từ đúng 20:00:00 tới trước 22:00:00.
+ * Chỉ máy chủ kiểm thử và bản chơi thử mới đổi, một lần lúc khởi động: 0 tới 24 là mở cả ngày.
+ */
+export const WAR_HOURS: { from: number; to: number } = { from: 20, to: 22 };
 
 export interface VnTime {
   /** Số thứ tự ngày, đổi lúc 0:00 giờ Việt Nam */
