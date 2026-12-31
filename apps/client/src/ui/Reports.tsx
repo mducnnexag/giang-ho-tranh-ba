@@ -5,7 +5,7 @@ import { ago, duration, num, sectName, where } from "./text";
 const KIND: Record<Report["loai"], string> = { dep_trai: "Dẹp trại sơn tặc", giao_tranh: "Giao tranh", cong: "Công tổng đàn", thu: "Giữ tổng đàn", danh_son: "Tranh danh sơn", do_tham: "Do thám", bay: "Dính bẫy", su_kien: "Tin tức" };
 
 function headline(r: Report): string {
-  const foe = r.doi?.[0], names = r.doi?.map((d) => (d.phai ? d.ten : `Trại cấp ${d.cap}`)).join(", ");
+  const foe = r.doi?.[0], names = r.doi?.map((d) => (d.phai || !d.cap ? d.ten : `Trại cấp ${d.cap}`)).join(", ");
   if (r.loai === "bay") return r.thang ? `${foe?.ten ?? "Có người"} dính bẫy của bạn` : `Dính bẫy của ${foe?.ten ?? "Đường Môn"}`;
   if (r.loai === "do_tham") return r.tham ? `Do thám ${r.tham.ten}` : "Do thám: không thấy gì";
   if (r.loai === "su_kien") return r.chu ?? "Tin tức";
@@ -28,7 +28,7 @@ function Detail({ r, onGo }: { r: Report; onGo: (o: Point) => void }) {
           {r.ta.giay > 0 && <><dt>Đánh trong</dt><dd>{duration(r.ta.giay * 1000)}</dd></>}
         </dl>
       )}
-      {r.doi?.map((d) => <p key={d.id}>{d.phai ? `${d.ten}, phái ${sectName(d.phai)}` : `Sơn tặc cấp ${d.cap}`}: từ {num(d.n0)} còn {num(d.n)} người.</p>)}
+      {r.doi?.map((d) => <p key={d.id}>{d.phai ? `${d.ten}, phái ${sectName(d.phai)}` : d.cap ? `Sơn tặc cấp ${d.cap}` : d.ten}: từ {num(d.n0)} còn {num(d.n)} người.</p>)}
       {r.thuong && <p class="good">Được {lootText(r.thuong)}.</p>}
       {r.mat && <p class="bad">Mất {lootText(r.mat)}.</p>}
       {r.tham && (

@@ -48,8 +48,9 @@ export interface ArmyView {
   /** Quân của mình: con số chính xác theo bậc, và người đồng hành */
   quan?: Tiers;
   dong?: HeroId | null;
-  /** Hội quân có phần của mình: ai góp đạo quân số mấy */
+  /** Hội quân có phần của mình: ai góp đạo quân số mấy, và hiệp khách nào của mình đang đi trong đó */
   doi?: [owner: number, slot: number][];
+  ban?: HeroId[];
   /** Quân của mình đi lấy tàn quyển: 0 = đang trên đường, còn lại = giờ lấy xong */
   lay?: number;
 }
@@ -116,7 +117,7 @@ function armyView(r: Realm, a: Army, me: number): ArmyView {
   const lead = a.phan[0]!, p = r.players.get(a.owner)!, mine = a.phan.some((x) => x.owner === me);
   const base = { id: a.id, owner: a.owner, slot: a.slot, name: p.name, sect: p.sect, state: a.state, path: a.path, t0: a.t0, speed: a.speed, he: lead.he, muc: a.muc, thua: a.thua, tuong: lead.tuong[0] };
   if (mine) return { ...base, quan: a.phan.reduce<Tiers>((s, x) => [s[0] + x.quan[0], s[1] + x.quan[1], s[2] + x.quan[2]], [0, 0, 0]), dong: lead.tuong[1],
-    ...(a.phan.length > 1 && { doi: a.phan.map((x): [number, number] => [x.owner, x.slot]) }), ...(a.lay && { lay: r.night.grabs.find((g) => g.army === a.id)?.done ?? 0 }) };
+    ...(a.phan.length > 1 && { doi: a.phan.map((x): [number, number] => [x.owner, x.slot]), ban: a.phan.find((x) => x.owner === me)!.tuong.filter((h) => h !== null) }), ...(a.lay && { lay: r.night.grabs.find((g) => g.army === a.id)?.done ?? 0 }) };
   return { ...base, khoang: roughly(a.phan.reduce((s, x) => s + countTroops(troopsOf(x.he, x.quan)), 0)) };
 }
 

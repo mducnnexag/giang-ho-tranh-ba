@@ -27,6 +27,7 @@ button:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; }
 .label.hostile { background: var(--seal); border-left-color: #ffd9b0; }
 .label.mine { background: #fff3cf; color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
 .label.army.mine { border-left: 0; }
+.label.mate { background: var(--jade); color: #fff; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud button, #hud section, #hud form { pointer-events: auto; }

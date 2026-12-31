@@ -4,6 +4,7 @@ import type { Game } from "../game/game";
 import { withAtmosphere } from "./atmosphere";
 import type { CameraRig } from "./camera";
 import type { Ground } from "./ground";
+import { ALLY } from "./guild-marks";
 import type { Labels } from "./labels";
 import { Pool } from "./pool";
 import type { Clearing } from "./scatter";
@@ -44,28 +45,28 @@ export class Bases {
   private readonly far: Pool;
   private readonly ring: Pool;
   private seen = -1;
-  private items: { id: number; x: number; y: number; z: number; color: number; mine: boolean }[] = [];
+  private items: { id: number; x: number; y: number; z: number; color: number; mine: boolean; mate: boolean; name: string }[] = [];
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 5);
 
   constructor(private readonly ground: Ground, private readonly labels: Labels, private readonly onMoved: (points: Clearing[]) => void) {
     const mat = withAtmosphere(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { tint: true });
     this.near = new Pool(full(), mat, 60);
     this.far = new Pool(lite(), mat, CONFIG.world.maxPlayers + 10);
-    this.ring = new Pool(paint(new THREE.RingGeometry(3.5, 3.95, 32).rotateX(-Math.PI / 2), WHITE), withAtmosphere(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), { tint: true }), 1);
+    this.ring = new Pool(paint(new THREE.RingGeometry(3.5, 3.95, 32).rotateX(-Math.PI / 2), WHITE), withAtmosphere(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), { tint: true }), 40);
     this.group.add(this.near.mesh, this.far.mesh, this.ring.mesh);
   }
 
   private sync(game: Game): void {
     this.seen = game.version;
-    const mark = () => this.items.map((b) => `${b.id},${b.x},${b.z}`).join();
+    const mark = () => this.items.map((b) => `${b.id},${b.x},${b.z},${b.mate},${b.name}`).join();
     const before = mark();
-    this.items = [...game.bases.values()].map((b) => ({ id: b.id, x: b.x, y: this.ground.at(b.x, b.z), z: b.z, color: ROOF[b.sect], mine: b.id === game.me?.id }));
+    this.items = [...game.bases.values()].map((b) => ({ id: b.id, x: b.x, y: this.ground.at(b.x, b.z), z: b.z, color: ROOF[b.sect], mine: b.id === game.me?.id, mate: game.isMate(b.id), name: game.tagOf(b.id) + b.name }));
     if (mark() === before) return;
     const keep = new Set<string>();
     for (const b of this.items) {
       const key = `base${b.id}`;
       keep.add(key);
-      this.labels.set(key, { place: { type: "base", id: b.id }, text: game.bases.get(b.id)!.name, kind: b.mine ? "base mine" : "base", pos: new THREE.Vector3(b.x, b.y + 4.2, b.z), levels: b.mine ? ["near", "mid", "far"] : ["near", "mid"], rank: b.mine ? 5 : 50 });
+      this.labels.set(key, { place: { type: "base", id: b.id }, text: b.name, kind: b.mine ? "base mine" : b.mate ? "base mate" : "base", pos: new THREE.Vector3(b.x, b.y + 4.2, b.z), levels: b.mine ? ["near", "mid", "far"] : ["near", "mid"], rank: b.mine ? 5 : 50 });
     }
     this.labels.prune("base", keep);
     this.onMoved(this.items.map((b) => ({ x: b.x, z: b.z, r: CLEAR })));
@@ -81,7 +82,7 @@ export class Bases {
       this.sphere.center.set(b.x, b.y, b.z);
       if (!frustum.intersectsSphere(this.sphere)) continue;
       (near ? this.near : this.far).add(b.x, b.y, b.z, 0, scale, b.color);
-      if (b.mine) this.ring.add(b.x, b.y + 0.32, b.z, 0, scale, 0xffe9a8);
+      if (b.mine || b.mate) this.ring.add(b.x, b.y + 0.32, b.z, 0, scale, b.mine ? 0xffe9a8 : ALLY);
     }
     for (const p of [this.near, this.far, this.ring]) p.end();
   }

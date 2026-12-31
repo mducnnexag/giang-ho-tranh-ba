@@ -136,6 +136,7 @@ export class Connection implements Net {
         this.greet(m);
         break;
       case "online":
+        this.on.message(m); // ai trong bang đang online
         if (this.state.status === "online") this.set({ ...this.state, online: m.online });
         break;
       case "xong":

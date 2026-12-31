@@ -65,6 +65,12 @@ export class Labels {
     this.order = [...this.items.values()].sort((a, b) => a.rank - b.rank);
   }
 
+  /** Đổi chữ của một nhãn có sẵn. */
+  rename(key: string, text: string): void {
+    const l = this.items.get(key);
+    if (l && l.text !== text) this.set(key, { place: l.place, text, kind: l.kind, pos: l.pos, levels: l.levels, rank: l.rank });
+  }
+
   /** Bỏ mọi nhãn có tiền tố này mà không nằm trong danh sách giữ lại. */
   prune(prefix: string, keep: Set<string>): void {
     for (const [key, l] of this.items) {
@@ -92,7 +98,7 @@ export class Labels {
 
   /** Các khung giao diện đang che cảnh. Chữ không hiện dưới chúng. */
   private readHud(): void {
-    this.hud = [...document.querySelectorAll(".top, .where, .zoom, .pill, .perf, .card, .toast, .join, .dialog, .alarm, .resbar")].map((e) => {
+    this.hud = [...document.querySelectorAll(".top, .where, .zoom, .pill, .perf, .card, .toast, .join, .dialog, .alarm, .resbar, .guild, .chat")].map((e) => {
       const r = e.getBoundingClientRect();
       return [r.left, r.top, r.right, r.bottom];
     });
