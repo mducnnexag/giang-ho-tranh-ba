@@ -260,7 +260,7 @@ describe("bẫy và do thám", () => {
     const d = add(r, "Đường", "duong_mon", NOON, 1), t = add(r, "An", "thieu_lam", NOON, 2);
     const from = near(d.base, 5), army = stand(r, t, from, 600, NOON);
     const goal = near(from, 18, 2), mid: Point = [(from[0] + goal[0]) / 2, (from[1] + goal[1]) / 2];
-    expect(r.setTrap(d.id, mid, NOON)).toBeNull();
+    expect(r.setTrap(d.id, mid, NOON - CONFIG.trap.armMs)).toBeNull();
     expect(r.visibleTraps(t.id)).toEqual([]);
     expect(r.visibleTraps(d.id)).toHaveLength(1);
     r.march(t.id, 0, goal, NOON);
@@ -278,6 +278,46 @@ describe("bẫy và do thám", () => {
     expect(army.t0 - plain).toBeLessThan(6100);
     expect(r.reports.get(t.id)![0]!.loai).toBe("bay");
     expect(r.reports.get(d.id)![0]).toMatchObject({ loai: "bay", thang: true });
+  });
+
+  it("bẫy cần 30 giây mới có hiệu lực, nổ rồi phải chờ 10 phút mới đặt được cái thay thế", () => {
+    const d = add(r, "Đường", "duong_mon", NOON, 1), t = add(r, "An", "thieu_lam", NOON, 2);
+    const from = near(d.base, 5), army = stand(r, t, from, 600, NOON), goal = near(from, 18, 2), mid: Point = [(from[0] + goal[0]) / 2, (from[1] + goal[1]) / 2];
+    // Đặt ngay trước mặt quân đang đi thì không kịp
+    r.march(t.id, 0, goal, NOON);
+    expect(r.setTrap(d.id, mid, NOON)).toBeNull();
+    run(r, NOON + 5 * 60_000);
+    expect([r.traps.length, army.phan[0]!.quan[0]]).toEqual([1, 600]);
+    // Đi ngược lại thì trúng
+    const back = NOON + 5 * 60_000;
+    for (let i = 0; i < 2; i++) expect(r.setTrap(d.id, near(d.base, 8, 3 + i * 2), back)).toBeNull();
+    r.march(t.id, 0, from, back);
+    run(r, back + 60_000);
+    expect([r.traps.length, army.phan[0]!.quan[0]]).toEqual([2, 576]);
+    const boom = d.nap![0]! - CONFIG.trap.reloadMs;
+    expect(boom).toBeGreaterThan(back);
+    expect(r.setTrap(d.id, near(d.base, 8), back + 60_000)).toBe("bay_dang_nap");
+    expect(r.setTrap(d.id, near(d.base, 8), boom + CONFIG.trap.reloadMs - 1)).toBe("bay_dang_nap");
+    expect(r.setTrap(d.id, near(d.base, 8), boom + CONFIG.trap.reloadMs)).toBeNull();
+    expect(r.setTrap(d.id, near(d.base, 8), boom + CONFIG.trap.reloadMs)).toBe("het_bay");
+  });
+
+  it("quân đang được bảo hộ đi qua bẫy thì không sao, tự bỏ bảo hộ giữa đường thì dính", () => {
+    const d = add(r, "Đường", "duong_mon", NOON, 1), t = add(r, "An", "thieu_lam", NOON, 2), v = add(r, "Bình", "thieu_lam", NOON, 3);
+    t.moi = NOON + HOUR;
+    t.eco.cap.tong_dan = 8;
+    const from = near(d.base, 5), army = stand(r, t, from, 600, NOON), goal = near(from, 18, 2), mid: Point = [(from[0] + goal[0]) / 2, (from[1] + goal[1]) / 2];
+    r.setTrap(d.id, mid, NOON - CONFIG.trap.armMs);
+    r.march(t.id, 0, goal, NOON);
+    run(r, NOON + 60_000);
+    expect([r.traps.length, army.phan[0]!.quan[0]]).toEqual([1, 600]);
+    r.march(t.id, 0, from, NOON + 60_000);
+    stand(r, v, near(v.base, 5), 100, NOON + 60_000);
+    t.eco.quan = troopsOf("quyen", [10, 0, 0]);
+    expect(r.march(t.id, 1, { muc: v.id * 8 }, NOON + 61_000)).toBeNull();
+    expect(t.moi).toBe(0);
+    r.advance(NOON + 2 * 60_000);
+    expect([r.traps.length, army.phan[0]!.quan[0]]).toEqual([0, 576]);
   });
 
   it("do thám thấy bẫy, thấy quân ở nhà và tài nguyên", () => {

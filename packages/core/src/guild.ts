@@ -289,13 +289,13 @@ export function guildSeen(s: GuildState, player: number, now: number): boolean {
 
 /* ---------- Giúp nhau ---------- */
 
-export function askHelp(s: GuildState, player: number, viec: string, total: number, end: number, now: number): GuildError | null {
+export function askHelp(s: GuildState, player: number, viec: string, total: number, end: number, now: number, by: number[] = []): GuildError | null {
   const g = guildOf(s, player);
   if (!g) return "chua_co_bang";
   if (end <= now) return "viec_sap_xong";
   s.help = s.help.filter((h) => h.end > now);
   if (s.help.some((h) => h.player === player && h.viec === viec)) return "da_nho";
-  s.help.push({ id: s.next++, guild: g.id, player, viec, total, end, by: [] });
+  s.help.push({ id: s.next++, guild: g.id, player, viec, total, end, by: [...by] });
   return null;
 }
 

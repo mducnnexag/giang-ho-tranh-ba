@@ -102,7 +102,7 @@ describe("việc trong thế giới tính vào mùa", () => {
     p[0]!.eco.cap.tong_dan = 10;
     let t = start;
     for (const v of [2, 3, 4]) {
-      p[v - 1]!.eco.quan = troopsOf("quyen", [0, 0, 0]);
+      p[v - 1]!.eco.quan = troopsOf("quyen", [CONFIG.combat.realMen, 0, 0]); // có người giữ nhà mới tính là cướp
       expect(r.march(1, 0, { muc: BASE_ID + v }, t)).toBeNull();
       t = r.armyOf(1, 0)!.t0 + 3 * 60_000 * 4;
       while (r.armyOf(1, 0)) r.advance((t += 60_000));
@@ -112,7 +112,7 @@ describe("việc trong thế giới tính vào mùa", () => {
     // Người 5 chặn đánh quân của người 1
     p[4]!.eco.quan = troopsOf("khinh", [6000, 3000, 3000]);
     p[4]!.eco.cap.tong_dan = 10;
-    p[0]!.eco.quan = troopsOf("quyen", [60, 0, 0]);
+    p[0]!.eco.quan = troopsOf("quyen", [CONFIG.combat.realMen, 0, 0]);
     const fame = p[4]!.eco.danhVong, b = p[0]!.base;
     r.march(1, 0, [b[0] + 4, b[1]], t);
     r.advance((t += 30_000));

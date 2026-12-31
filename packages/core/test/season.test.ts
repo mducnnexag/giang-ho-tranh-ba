@@ -126,14 +126,12 @@ describe("Chính - Tà", () => {
 
 describe("trần điểm mỗi ngày", () => {
   const now = START + 8 * DAY;
-  it.each(["cuu_vien", "cuop", "ha_quan", "thu_thang", "dep_trai", "thua_cong"] as const)("%s: quá hạn mức thì giảm, làm thêm nữa thì không được gì, hôm sau tính lại", (loai) => {
+  it.each(["cuu_vien", "cuop", "ha_quan", "thu_thang", "dep_trai", "thua_cong"] as const)("%s: quá hạn mức trong ngày thì không được gì nữa, hôm sau tính lại", (loai) => {
     const s = createSeason(START), d = SEASON_DEEDS[loai], many = (from: number, n: number, t: number) => { for (let i = 0; i < n; i++) seasonEvent(s, { loai, nguoi: 1, nan: 100 + from + i }, t); };
     many(0, d.daily, now);
-    expect(s.nguoi[1]!.diem).toBe(d.daily * d.points);
-    many(d.daily, d.daily, now);
     const { diem, nghieng } = s.nguoi[1]!;
-    expect(diem).toBe(d.daily * (d.points + Math.ceil(d.points * SEASON.tired)));
-    many(d.daily * 2, 200, now);
+    expect(diem).toBe(d.daily * d.points);
+    many(d.daily, 200, now);
     expect(s.nguoi[1]).toMatchObject({ diem, nghieng });
     many(0, 1, now + DAY);
     expect(s.nguoi[1]!.diem).toBe(diem + d.points);
@@ -206,6 +204,29 @@ describe("truy nã", () => {
     drainSeason(s);
     seasonEvent(s, { loai: "ha_quan", nguoi: 3, nan: 1 }, now + DAY);
     expect(drainSeason(s)[0]).toEqual({ loai: "danh_vong", nguoi: 3, so: 30, ke: 1 });
+  });
+  it("vừa rời bang chưa đủ 24 giờ thì hạ người bang cũ cũng không lĩnh được", () => {
+    const s = wanted(), t = now + 4 * HOUR;
+    seasonJoin(s, 2, null, t);
+    seasonJoin(s, 2, 6, t + HOUR);
+    seasonEvent(s, { loai: "ha_quan", nguoi: 2, nan: 1 }, t + 2 * HOUR);
+    expect(s.truyNa).toHaveLength(1);
+    // Người bị truy nã đổi bang trước thì cũng vậy
+    seasonJoin(s, 4, 5, t);
+    seasonJoin(s, 1, null, t + 2 * HOUR);
+    seasonEvent(s, { loai: "ha_quan", nguoi: 4, nan: 1 }, t + 3 * HOUR);
+    expect(s.truyNa).toHaveLength(1);
+    s.truyNa[0]!.den = t + 3 * DAY;
+    drainSeason(s);
+    seasonEvent(s, { loai: "ha_quan", nguoi: 4, nan: 1 }, t + 27 * HOUR);
+    expect(drainSeason(s)[0]).toMatchObject({ loai: "danh_vong", nguoi: 4 });
+  });
+  it("nhà không đủ quân giữ thì phá được cũng không tính là hạ được người bị truy nã", () => {
+    const s = wanted();
+    seasonEvent(s, { loai: "cuop", nguoi: 3, nan: 1, vang: true }, now + 4 * HOUR);
+    expect(s.truyNa).toHaveLength(1);
+    seasonEvent(s, { loai: "cuop", nguoi: 3, nan: 1 }, now + 5 * HOUR);
+    expect(s.truyNa.filter((b) => b.nguoi === 1)).toHaveLength(0);
   });
   it("hết hạn thì tự gỡ", () => {
     const s = wanted();

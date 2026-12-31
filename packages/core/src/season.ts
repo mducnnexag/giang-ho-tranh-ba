@@ -28,6 +28,9 @@ export interface SeasonMember {
   /** Trong ngày đó: mỗi việc đã làm với mỗi đối thủ mấy lần, và đã nhận bao nhiêu Danh Vọng truy nã */
   gap?: Record<string, number>;
   thuong?: number;
+  /** Vào bang đang ở từ lúc nào. Những bang vừa rời, và rời lúc nào */
+  vao?: number;
+  cu?: [bang: number, luc: number][];
   /** Điểm chiến trường Nam - Bắc */
   tran: number;
 }
@@ -215,6 +218,10 @@ const sideStarted = (s: SeasonState): boolean => s.moc >= 2 && s.moc < AWARDED;
 export function seasonJoin(s: SeasonState, id: number, bang: number | null, now: number): void {
   advanceSeason(s, now);
   const m = member(s, id);
+  if (m.bang !== bang) {
+    if (m.bang !== null) m.cu = [...(m.cu ?? []).filter(([g, luc]) => g !== m.bang && (now - luc) * s.tocDo < DAY), [m.bang, now]];
+    m.vao = now;
+  }
   m.bang = bang;
   if (bang !== null) {
     const g = guild(s, bang);
@@ -327,6 +334,8 @@ export interface SeasonEvent {
   nguoi: number;
   /** Người bị cướp, bị đánh bại */
   nan?: number;
+  /** Nhà người bị cướp không đủ quân giữ, nên không tính là hạ được người đó */
+  vang?: boolean;
   /** Cỡ việc: cấp trại, cấp tổng đàn mới; Nam - Bắc thì 2 là thắng, 1 là thua hoặc hòa. Bỏ trống là 1 */
   so?: number;
 }
@@ -337,26 +346,28 @@ export function seasonEvent(s: SeasonState, e: SeasonEvent, now: number): void {
   if (s.moc >= AWARDED) return;
   const d = SEASON_DEEDS[e.loai], m = member(s, e.nguoi), day = Math.floor(Math.max(0, elapsed(s, now)) / DAY);
   if (m.ngay !== day) { m.ngay = day; m.dem = {}; delete m.gap; delete m.thuong; }
-  const k = worth(m, e, d.daily), points = Math.ceil(d.points * clean(e.so, d.max) * k);
-  lean(m, d.lean * k);
-  if (e.loai === "nam_bac") m.tran += points;
-  gain(s, m, points);
+  if (counts(m, e, d.daily)) {
+    const points = Math.ceil(d.points * clean(e.so, d.max));
+    lean(m, d.lean);
+    if (e.loai === "nam_bac") m.tran += points;
+    gain(s, m, points);
+  }
   if (e.loai === "cuop") raid(s, e.nguoi, m, now);
   // Thắng quân, giữ được nhà hay phá được nhà của người bị truy nã đều tính là hạ được người đó
-  if ((e.loai === "ha_quan" || e.loai === "thu_thang" || e.loai === "cuop") && e.nan !== undefined) hunt(s, e.nguoi, m, e.nan);
+  if ((e.loai === "ha_quan" || e.loai === "thu_thang" || e.loai === "cuop") && e.nan !== undefined && !e.vang) hunt(s, e.nguoi, m, e.nan, now);
 }
 
-/** Việc này còn đáng mấy phần: đủ, giảm, hay hết vì đã làm quá nhiều trong ngày. */
-function worth(m: SeasonMember, e: SeasonEvent, daily: number): number {
+/** Việc này còn được tính không, hay hôm nay đã làm quá nhiều rồi. */
+function counts(m: SeasonMember, e: SeasonEvent, daily: number): boolean {
   if (e.nan !== undefined) {
     const key = `${e.loai}:${e.nan}`, met = (m.gap ??= {})[key] ?? 0;
-    if (met >= SEASON.sameFoe) return 0;
+    if (met >= SEASON.sameFoe) return false;
     m.gap[key] = met + 1;
   }
   const n = m.dem[e.loai] ?? 0;
-  if (n >= daily * SEASON.spent) return 0;
+  if (n >= daily) return false;
   m.dem[e.loai] = n + 1;
-  return n < daily ? 1 : SEASON.tired;
+  return true;
 }
 
 function lean(m: SeasonMember, by: number): void {
@@ -394,10 +405,16 @@ function raid(s: SeasonState, id: number, m: SeasonMember, now: number): void {
   s.tin.push({ loai: "truy_na", nguoi: id, thuong });
 }
 
-/** Hạ người bị truy nã thì nhận thưởng. Người cùng bang không được nhận, để khỏi tự dàn cảnh. */
-function hunt(s: SeasonState, id: number, m: SeasonMember, target: number): void {
+/** Những bang người này đã ở trong 24 giờ qua. */
+const lately = (s: SeasonState, m: SeasonMember, now: number): number[] =>
+  [...(m.bang === null ? [] : [m.bang]), ...(m.cu ?? []).filter(([, luc]) => (now - luc) * s.tocDo < DAY).map(([bang]) => bang)];
+
+/** Hạ người bị truy nã thì nhận thưởng. Người đang hoặc vừa cùng bang trong 24 giờ không được nhận, để khỏi tự dàn cảnh. */
+function hunt(s: SeasonState, id: number, m: SeasonMember, target: number, now: number): void {
   const b = s.truyNa.find((k) => k.nguoi === target), t = s.nguoi[target];
-  if (!b || !t || target === id || (m.bang !== null && m.bang === t.bang)) return;
+  if (!b || !t || target === id) return;
+  const theirs = lately(s, t, now);
+  if (lately(s, m, now).some((g) => theirs.includes(g))) return;
   const again = m.san.includes(target), got = m.thuong ?? 0, so = Math.min(SEASON.bounty.daily - got, Math.round(b.thuong * (again ? SEASON.bounty.again : 1)));
   if (!again) m.san.push(target);
   t.cuop = [];
@@ -431,10 +448,10 @@ const topOf = (list: [number, SeasonMember][], by: (m: SeasonMember) => number):
   return best;
 };
 
-/** Bên giữ đỉnh lâu nhất thắng. Bang thắng thì người nhiều điểm mùa nhất trong bang lên ngôi. Không ai giữ thì lấy người đầu bảng. */
+/** Bên giữ đỉnh lâu nhất thắng. Bang thắng thì người nhiều điểm mùa nhất trong bang lên ngôi, chỉ xét ai đã ở bang từ lúc mở luận kiếm. Không ai giữ thì lấy người đầu bảng. */
 function crown(s: SeasonState): void {
-  const all = members(s);
-  const pool = (key: string) => all.filter(([id, m]) => key === `b${m.bang}` || key === `n${id}`);
+  const all = members(s), open = seasonTime(s, SEASON.finalOpen);
+  const pool = (key: string) => all.filter(([id, m]) => (key === `b${m.bang}` && (m.vao ?? 0) <= open) || key === `n${id}`);
   const score = (key: string) => (key[0] === "b" ? s.bang[Number(key.slice(1))]?.diem : s.nguoi[Number(key.slice(1))]?.diem) ?? 0;
   const ranked = Object.keys(s.dinh.tich).filter((k) => s.dinh.tich[k]! > 0 && pool(k).length).sort((a, b) => s.dinh.tich[b]! - s.dinh.tich[a]! || score(b) - score(a) || (a < b ? -1 : 1));
   const list = ranked.length ? pool(ranked[0]!) : all;

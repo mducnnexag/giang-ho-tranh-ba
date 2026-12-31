@@ -1,12 +1,13 @@
 /**
- * RÀ SOÁT BẢO MẬT. Mỗi bài dưới đây chứng minh một lỗi ĐANG CÓ: bài xanh nghĩa là khai thác được.
- * Sửa xong lỗi nào thì bài đó đỏ, khi ấy đổi các dòng có chữ "SAI" thành kết quả đúng ghi ngay bên cạnh.
+ * RÀ SOÁT BẢO MẬT. Mỗi bài dựng lại đúng một cách khai thác.
+ * Bài còn chữ "SAI" là lỗi ĐANG CÓ, xanh nghĩa là khai thác được. Sửa xong thì bài đó đỏ, khi ấy đổi các dòng có chữ "SAI" thành kết quả đúng ghi ngay bên cạnh.
+ * Bài không còn chữ "SAI" là lỗi đã sửa, giữ lại để không ai làm hỏng lần nữa.
  * Chỉ dùng những hàm mà applyOrder gọi, tức đúng những gì một client tự viết gửi lên được.
  */
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  BASE_ID, CAMP_ID, META_ROW, PEAK, REALM_ROWS, Realm, answerInvite, banditReward, cancelUpgrade, cellAt, cleanName, countTroops, createGuild, hash2, leaveGuild, placeCamp,
-  positionAt, resourcesAt, seasonTime, SEASON, troopsOf, upgrade, vnAt, vnDay, type Army, type Player, type Point, type SectId,
+  BASE_ID, CAMP_ID, CONFIG, META_ROW, PEAK, REALM_ROWS, Realm, answerInvite, banditReward, cancelUpgrade, cellAt, cleanName, countTroops, createGuild, hash2, leaveGuild, placeCamp,
+  positionAt, resourcesAt, seasonTime, SEASON, storage, troopsOf, upgrade, vnAt, vnDay, type Army, type Player, type Point, type SectId,
 } from "../src";
 
 const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
@@ -92,9 +93,8 @@ describe("sập máy chủ", () => {
 });
 
 describe("nhân lợi ích, lách luật", () => {
-  it("B1 bẫy đặt là nổ ngay và đặt lại vô hạn: 600 người đi ngang chỉ còn 12, kể cả quân người mới đang được bảo hộ", () => {
+  it("B1 đặt bẫy liên tục trước mặt quân đang đi: bẫy chưa kịp có hiệu lực, và nổ rồi phải chờ mới đặt lại", () => {
     const duong = add("Đường", 1, "duong_mon"), moi = add("Người Mới", 2);
-    moi.moi = NOON + 24 * HOUR;
     moi.base = near(duong.base, 12);
     moi.eco.cap.y_quan = 10;
     const to = near(moi.base, 20);
@@ -108,10 +108,10 @@ describe("nhân lợi ích, lách luật", () => {
     }
     r.advance(t);
     const left = countTroops(troopsOf("quyen", a.phan[0]!.quan));
-    expect(left).toBeLessThan(600 * 0.15); // SAI. Đúng: SPEC 3.4 tối đa 3 bẫy, tức còn khoảng 0,96^3 = 88%
+    expect(left).toBeGreaterThanOrEqual(Math.floor(600 * 0.96 ** 3)); // SPEC 3.4: nhiều nhất 3 bẫy
   });
 
-  it("B2 rời bang rồi vào lại thì xóa được dấu 'đã giúp': hai tài khoản xây xong tòa nhà hàng chục giờ trong vài giây", () => {
+  it("B2 rời bang rồi vào lại vẫn còn dấu 'đã giúp': một người chỉ giúp được một việc một lần", () => {
     const main = add("Chính", 1), alt = add("Phụ", 2);
     guild("Hoa Khai", NOON, alt, main);
     main.eco.cap = { ...main.eco.cap, tong_dan: 9, luyen_vo: 9, tang_kinh: 9, nong_trang: 9 };
@@ -121,20 +121,23 @@ describe("nhân lợi ích, lách luật", () => {
     expect(full).toBeGreaterThan(30 * HOUR);
     const id = r.guildId(alt.id)!;
     let t = NOON, orders = 0;
-    while (main.eco.cap.tong_dan === 9 && orders < 2000) {
+    let helped = 0;
+    while (main.eco.cap.tong_dan === 9 && orders < 200) {
       expect(r.askHelp(main.id, "tong_dan", t)).toBeNull();
-      expect(r.help(alt.id, null, t)).toBeNull();
+      if (r.help(alt.id, null, t) === null) helped++;
       r.bang(t, (s) => leaveGuild(s, main.id, t));
       r.invite(alt.id, main.name, t);
       r.bang(t, (s) => answerInvite(s, main.id, id, true, t));
       orders += 5; // 3 lệnh của Chính, 2 lệnh của Phụ
       t += 600;
     }
-    expect(main.eco.cap.tong_dan).toBe(10); // SAI. Đúng: SPEC 3.11 tối đa 10 lượt, mỗi người một lượt cho một việc
-    expect(t - NOON).toBeLessThan(5 * MIN); // SAI. Việc 35 giờ xong trong 4 phút
+    expect(main.eco.cap.tong_dan).toBe(9);
+    expect(helped).toBe(1); // SPEC 3.11: tối đa 10 lượt, mỗi người một lượt cho một việc
+    expect(job.giup).toEqual([alt.id]);
+    expect(job.t1 - job.t0).toBe(full - Math.round(full / 100));
   });
 
-  it("B3 chia quân làm ba đạo cùng đánh một trại: việc Kỳ Nhân, điểm mùa và lượt rơi mảnh võ học đều nhân ba", () => {
+  it("B3 chia quân làm ba đạo cùng đánh một trại: việc Kỳ Nhân, điểm mùa và lượt trong ngày vẫn chỉ tính một", () => {
     world({ mua: { tuan: 1 } });
     const p = add("An", 1, "thieu_lam", 2000), camp = [...r.camps.values()].find((c) => c.cap === 1)!;
     p.eco.cap.tong_dan = 8;
@@ -144,12 +147,12 @@ describe("nhân lợi ích, lách luật", () => {
     for (const [slot, men] of [[1, 1], [2, 1], [0, 1500]] as const) { expect(r.march(p.id, slot, { muc: camp.id }, NOON, squad(men))).toBeNull(); rush(r.armyOf(p.id, slot)!, slot ? NOON + SEC - 1 : NOON + SEC - 2); }
     r.advance(NOON + 2 * MIN);
     expect(r.camps.get(camp.id)!.lan).toBe(1); // chỉ dẹp đúng một trại
-    expect(p.eco.viec.tienDo).toBeGreaterThan(1); // SAI. Đúng: 1
-    expect(r.season!.nguoi[p.id]!.diem - before).toBeGreaterThan(1); // SAI. Đúng: 1 (cấp 1 x 1 điểm)
-    expect(p.trai[1]).toBeGreaterThan(1); // và lượt trong ngày cũng bị đếm dư
+    expect(p.eco.viec.tienDo).toBe(1);
+    expect(r.season!.nguoi[p.id]!.diem - before).toBe(1); // cấp 1 x 1 điểm
+    expect(p.trai[1]).toBe(1);
   });
 
-  it("B4 chủ xướng hội quân đổi hướng cả đạo: bắt quân người khác đi đánh nhà người ta mà chủ quân vẫn được bảo hộ, và giữ quân không trả", () => {
+  it("B4 chủ xướng hội quân đổi hướng thì phần người khác tự về nhà, không bị kéo đi đánh ai", () => {
     const lead = add("Chủ", 1), newbie = add("Mới", 2), victim = add("Nạn Nhân", 3), T = EVENING;
     newbie.moi = T + 20 * HOUR;
     victim.eco.quan = troopsOf("quyen", [50, 0, 0]);
@@ -162,32 +165,89 @@ describe("nhân lợi ích, lách luật", () => {
     expect(a.phan.map((x) => x.owner)).toEqual([lead.id, newbie.id]);
 
     const t = T + 3 * MIN + SEC;
-    expect(r.march(lead.id, 0, { muc: BASE_ID + victim.id }, t)).toBeNull(); // SAI. Đúng: đạo hội quân chỉ được đi tiếp tới mục tiêu đã rủ, hoặc về
+    expect(r.march(lead.id, 0, { muc: camp.id }, t)).toBeNull(); // nhắc lại đúng mục tiêu đã rủ thì không tan
+    expect(a.phan).toHaveLength(2);
+    expect(r.march(lead.id, 0, { muc: BASE_ID + victim.id }, t)).toBeNull();
+    expect(a.phan.map((x) => x.owner)).toEqual([lead.id]);
+    expect(r.armyOf(newbie.id, 0) ?? { state: "ve" }).toMatchObject({ state: "ve" });
     rush(a, t);
     r.advance(t + 5 * MIN);
-    expect(r.reports.get(newbie.id)!.some((b) => b.loai === "cong" && b.thang)).toBe(true); // quân của Mới đã phá nhà Nạn Nhân
-    expect(newbie.moi).toBeGreaterThan(t); // SAI. Đúng: đã đi đánh người thì hết bảo hộ
+    expect(r.reports.get(newbie.id)?.some((b) => b.loai === "cong")).toBeFalsy();
+    expect(r.reports.get(lead.id)!.some((b) => b.loai === "cong")).toBe(true);
+    expect(newbie.moi).toBeGreaterThan(t); // không đánh ai nên vẫn được bảo hộ
+    r.advance(t + HOUR);
+    expect(countTroops(newbie.eco.quan)).toBe(600);
   });
 
-  it("B5 người góp quân không có cách nào gọi quân về: chủ xướng cho đạo hội quân đứng giữa đồng thì quân, hiệp khách và lượt đạo của họ bị giữ mãi", () => {
+  it("B4b góp quân đi đánh tổng đàn hay danh sơn thì mọi người góp đều hết bảo hộ", () => {
+    const lead = add("Chủ", 1), newbie = add("Mới", 2), victim = add("Nạn Nhân", 3), T = EVENING;
+    guild("Hoa Khai", NOON, lead, newbie);
+    let t = T;
+    for (const muc of [BASE_ID + victim.id, 30_204]) {
+      newbie.moi = t + 20 * HOUR;
+      expect(r.gather(lead.id, 0, muc, 3, t)).toBeNull();
+      expect(r.joinRally(newbie.id, 0, r.rallies.list[0]!.id, t)).toBeNull();
+      expect(newbie.moi).toBeGreaterThan(t);
+      r.advance((t += 3 * MIN));
+      expect(newbie.moi).toBe(0);
+      for (const id of [newbie.id, lead.id]) { expect(r.recall(id, 0, t)).toBeNull(); const a = r.armyOf(id, 0); if (a) rush(a, t); }
+      r.advance((t += SEC));
+      expect(r.armies.size).toBe(0);
+    }
+  });
+
+  it("B4c người còn bảo hộ tới giữ danh sơn của bang thì hết bảo hộ", () => {
+    const lead = add("Chủ", 1), newbie = add("Mới", 2), id = guild("Hoa Khai", NOON, lead, newbie);
+    Object.assign(r.sites[204]!, { guild: id, since: NOON });
+    newbie.moi = NOON + 20 * HOUR;
+    expect(r.march(newbie.id, 0, near(newbie.base, 8), NOON)).toBeNull();
+    expect(newbie.moi).toBeGreaterThan(NOON);
+    expect(r.march(newbie.id, 0, { muc: 30_204 }, NOON + SEC)).toBeNull();
+    expect(newbie.moi).toBe(0);
+  });
+
+  it("B5 người góp quân rút được phần mình khi đang đi, và không ai giữ được quân của họ", () => {
     const lead = add("Chủ", 1), b = add("Bạn", 2);
     b.eco.hiepKhach = [{ id: "thach_tam", cap: 5, kinhNghiem: 0 }];
     guild("Hoa Khai", NOON, lead, b);
     expect(r.gather(lead.id, 0, [...r.camps.values()][0]!.id, 3, NOON)).toBeNull();
     expect(r.joinRally(b.id, 0, r.rallies.list[0]!.id, NOON)).toBeNull();
     const t = NOON + 3 * MIN + SEC;
-    expect(r.march(lead.id, 0, near(lead.base, 8), t)).toBeNull(); // SAI như trên
-    const days = t + 3 * 24 * HOUR;
-    r.advance(days);
-    expect(r.recall(b.id, 0, days)).toBe("khong_co_quan"); // SAI. Đúng: tách phần của mình ra và đi về
-    expect(r.quitRally(b.id, 1, days)).toBe("khong_co_hoi_quan");
-    r.bang(days, (s) => leaveGuild(s, b.id, days)); // rời bang cũng không ăn thua
-    r.advance(days + HOUR);
-    expect(countTroops(b.eco.quan)).toBe(0);
-    expect(r.march(b.id, 0, near(b.base, 8), days + HOUR, squad(1))).toBe("dao_quan_ban");
+    r.advance(t);
+    const a = r.armyOf(lead.id, 0)!, before = positionAt(a, t);
+    expect(a.phan).toHaveLength(2);
+    expect(r.recall(b.id, 0, t)).toBeNull();
+    // Phần của Bạn thành đạo riêng đi về, phần của Chủ đi tiếp từ đúng chỗ đó
+    expect(a).toMatchObject({ state: "di", phan: [{ owner: lead.id }] });
+    expect(dist(positionOf(a, t), [before.x, before.z])).toBeLessThan(0.01);
+    expect(r.armyOf(b.id, 0)).toMatchObject({ state: "ve", phan: [{ owner: b.id, tuong: ["thach_tam", null] }] });
+    r.advance(t + HOUR);
+    expect(countTroops(b.eco.quan)).toBe(600);
+    expect(r.march(b.id, 0, near(b.base, 8), t + HOUR, squad(1))).toBeNull();
   });
 
-  it("B6 quá 20 trại mỗi ngày thưởng chỉ còn 30%, nhưng đi hội quân do tài khoản phụ xướng thì vẫn nhận đủ", () => {
+  it("B5b rời bang thì phần đang góp cũng về; đang đánh dở thì phải đợi xong trận", () => {
+    const lead = add("Chủ", 1), b = add("Bạn", 2), c = add("Cò", 3);
+    guild("Hoa Khai", NOON, lead, b, c);
+    const camp = [...r.camps.values()].find((k) => k.cap === 5)!;
+    expect(r.gather(lead.id, 0, camp.id, 3, NOON)).toBeNull();
+    for (const p of [b, c]) expect(r.joinRally(p.id, 0, r.rallies.list[0]!.id, NOON)).toBeNull();
+    const t = NOON + 3 * MIN + SEC;
+    r.advance(t);
+    expect(r.bang(t, (s) => leaveGuild(s, b.id, t))).toBeNull();
+    const a = r.armyOf(lead.id, 0)!;
+    expect(a.phan.map((x) => x.owner)).toEqual([lead.id, c.id]);
+    expect(r.armyOf(b.id, 0)?.state ?? "ve").toBe("ve");
+    rush(a, t);
+    r.advance(t + 2 * SEC);
+    expect(a.f).not.toBeNull();
+    expect(r.recall(c.id, 0, t + 2 * SEC)).toBe("hoi_quan_dang_danh");
+    r.advance(t + HOUR);
+    expect(r.armies.size).toBe(0);
+    expect(countTroops(c.eco.quan) + countTroops(c.eco.thuong)).toBe(600);
+  });
+
+  it("B6 quá 20 trại mỗi ngày thưởng chỉ còn 30%, đi hội quân do người khác xướng cũng vậy, và không kéo phần người khác xuống", () => {
     const alt = add("Phụ", 1, "thieu_lam", 1), main = add("Chính", 2, "thieu_lam", 600), camp = [...r.camps.values()].find((c) => c.cap === 1)!;
     guild("Hoa Khai", NOON, alt, main);
     main.trai = [DAY, 100]; // hôm nay đã dẹp 100 trại
@@ -197,10 +257,25 @@ describe("nhân lợi ích, lách luật", () => {
     rush(r.armyOf(alt.id, 0)!, NOON + 3 * MIN);
     r.advance(NOON + 6 * MIN);
     const got = r.reports.get(main.id)![0]!.thuong!.luong, full = banditReward(1).luong;
-    expect(got).toBeGreaterThan(full * 0.95); // SAI. Đúng: khoảng full x CONFIG.camp.afterThat = 30%
+    expect(got).toBeLessThanOrEqual(Math.ceil(full * CONFIG.camp.afterThat));
   });
 
-  it("B7 góp một người vào trận dẹp trại cấp 10 của người khác: hưởng trọn điểm mùa, việc Kỳ Nhân và lượt rơi mảnh như người đánh thật", () => {
+  it("B6b hai người góp bằng nhau: người đã dẹp nhiều nhận 30% phần mình, người kia nhận đủ phần mình", () => {
+    const boss = add("Chủ", 1), friend = add("Bạn", 2), camp = [...r.camps.values()].find((c) => c.cap === 1)!;
+    guild("Hoa Khai", NOON, boss, friend);
+    boss.trai = [DAY, 100];
+    expect(r.gather(boss.id, 0, camp.id, 3, NOON)).toBeNull();
+    expect(r.joinRally(friend.id, 0, r.rallies.list[0]!.id, NOON)).toBeNull();
+    r.advance(NOON + 3 * MIN);
+    rush(r.armyOf(boss.id, 0)!, NOON + 3 * MIN);
+    r.advance(NOON + 6 * MIN);
+    const got = (p: Player) => r.reports.get(p.id)!.find((b) => b.loai === "dep_trai")!.thuong!.luong, half = banditReward(1).luong / 2;
+    expect(got(friend)).toBeCloseTo(half, -1);
+    expect(got(boss)).toBeCloseTo(half * CONFIG.camp.afterThat, -1);
+    expect([boss.trai[1], friend.trai[1]]).toEqual([101, 1]);
+  });
+
+  it("B7 góp một người vào trận dẹp trại cấp 10 của người khác thì không được tính công", () => {
     world({ mua: { tuan: 1 } });
     const main = add("Mạnh", 1), alts = Array.from({ length: 10 }, (_, i) => add(`Ké ${"abcdefghij"[i]}`, 20 + i, "thieu_lam", 1)), camp = [...r.camps.values()].find((c) => c.cap === 10)!;
     main.eco.cap.tong_dan = 10; main.eco.quan = { quyen: [0, 0, 6000], khinh: [0, 0, 6000], am: [0, 0, 6000] };
@@ -213,11 +288,12 @@ describe("nhân lợi ích, lách luật", () => {
     for (const p of alts) rush(r.armyOf(p.id, 0)!, NOON + 2 * SEC);
     r.advance(NOON + 10 * MIN);
     const points = alts.map((p) => r.season!.nguoi[p.id]!.diem), pieces = alts.filter((p) => Object.keys(p.vo.manh).length).length;
-    expect(points).toEqual(alts.map(() => 10)); // SAI. Đúng: gần 0, hoặc chia theo phần quân như thưởng
-    expect(pieces).toBeGreaterThan(3); // SAI. Mảnh võ học Thượng thừa cho người góp 1 quân
+    expect(points).toEqual(alts.map(() => 0));
+    expect(pieces).toBe(0);
+    expect(r.season!.nguoi[main.id]!.diem).toBe(10);
   });
 
-  it("B8 tự dàn trận thua để cày điểm mùa: đạo một người không bao giờ mất ai, quá 20 lần mỗi ngày vẫn được 2 điểm mỗi lần, không có trần", () => {
+  it("B8 tự dàn trận thua để cày điểm mùa: đạo một người ra cho đánh thì không được điểm nào", () => {
     world({ mua: { tuan: 1 } });
     const main = add("Chính", 1), alt = add("Phụ", 2);
     main.base = near(alt.base, 14);
@@ -236,10 +312,10 @@ describe("nhân lợi ích, lách luật", () => {
     const gained = r.season!.nguoi[main.id]!.diem - start;
     expect(countTroops(alt.eco.quan) + countTroops(alt.eco.thuong) + (r.armyOf(alt.id, 0) ? 1 : 0)).toBe(600); // Phụ không mất ai
     expect(wins).toBeGreaterThan(150);
-    expect(gained).toBeGreaterThan(400); // SAI. Đúng: 0. Để so: giữ một danh sơn trọn ngày được 240 điểm cho cả bang
+    expect(gained).toBe(0); // để so: giữ một danh sơn trọn ngày được 240 điểm cho cả bang
   });
 
-  it("B9 tự dựng người bị truy nã rồi tự lĩnh thưởng: phá ba nhà trống của tài khoản phụ, khác bang là được", () => {
+  it("B9 phá nhà trống của tài khoản phụ không tính là cướp, hạ một người lính không lĩnh được thưởng truy nã", () => {
     world({ mua: { tuan: 3 } });
     const raider = add("Cướp", 1), main = add("Chính", 2), empties = [3, 4, 5].map((k) => add(`Nhà Trống ${"abc"[k - 3]}`, k, "thieu_lam", 0));
     let t = EVENING;
@@ -250,64 +326,87 @@ describe("nhân lợi ích, lách luật", () => {
       rush(r.armyOf(raider.id, 0)!, t + SEC);
       t += 2 * SEC; r.advance(t);
     }
-    expect(r.season!.truyNa.map((b) => b.nguoi)).toEqual([raider.id]); // SAI. Đúng: nhà trống không quân, không mất gì thì không tính là một lần cướp
+    expect(r.season!.truyNa).toEqual([]);
+    expect(empties.map((v) => v.bao)).toEqual([0, 0, 0]);
+    r.season!.truyNa.push({ nguoi: raider.id, thuong: SEASON.bounty.base, den: t + 24 * HOUR, lan: 3 }); // cứ cho là đã bị truy nã thật
     const fame = main.eco.danhVong;
     expect(r.march(raider.id, 0, near(raider.base, 6), t, one)).toBeNull();
     expect(r.march(main.id, 0, { muc: raider.id * 8 }, t)).toBeNull();
     rush(r.armyOf(main.id, 0)!, t); r.armyOf(main.id, 0)!.path = [positionOf(r.armyOf(raider.id, 0)!, t)];
     r.advance(t + 5 * SEC);
-    expect(main.eco.danhVong - fame).toBe(SEASON.bounty.base); // SAI. 60 Danh Vọng cho trận với đúng một người lính
+    expect(r.reports.get(main.id)![0]).toMatchObject({ loai: "giao_tranh", thang: true });
+    expect(main.eco.danhVong).toBe(fame);
+    expect(r.season!.truyNa).toHaveLength(1);
   });
 
-  it("B10 nhờ tài khoản phụ 'phá nhà' bằng một người lúc 20:00: khỏi mất gì mà được bảo hộ 8 giờ, trùm hết khung giờ tranh đoạt", () => {
+  it("B10 nhờ tài khoản phụ 'phá nhà' lúc 20:00: chưa mất thật thì không có khiên, và hủy việc chờ chỉ hoàn tới sức chứa kho", () => {
     const main = add("Chính", 1), alt = add("Phụ", 2), t = vnAt(DAY, 20);
     // Quân đem gửi ngoài đồng, tài nguyên gửi vào hàng chờ xây (hoàn đủ khi hủy)
     main.eco.cap = { ...main.eco.cap, tong_dan: 8, luyen_vo: 8, tang_kinh: 7, nong_trang: 7, lam_truong: 7, mo_sat: 7, y_quan: 7, tuu_quan: 7 };
-    main.eco.kho = { luong: 60_000, go: 60_000, sat: 36_000 };
+    main.eco.kho = { ...storage(main.eco) }; // kho đầy, không ai có nhiều hơn mức này được
     for (const ct of ["lam_truong", "mo_sat", "tuu_quan", "y_quan"] as const) expect(r.manage(main.id, t - MIN, (e) => upgrade(e, ct, t - MIN))).toBeNull();
     const kept = main.eco.cho.length;
     expect(kept).toBe(2);
     expect(r.march(main.id, 0, near(main.base, 10), t - 10 * SEC, squad(600))).toBeNull();
     const before = resourcesAt(main.eco, t).luong;
+    const home = main.base;
     expect(r.march(alt.id, 0, { muc: BASE_ID + main.id }, t, one)).toBeNull();
     rush(r.armyOf(alt.id, 0)!, t);
     r.advance(t + SEC);
-    expect(main.bao).toBeGreaterThan(vnAt(DAY, 22)); // SAI. Đúng: khiên chỉ tặng khi mất thật, ví dụ có quân thủ bị hạ hoặc mất tài nguyên đáng kể
-    const lost = before - resourcesAt(main.eco, t + SEC).luong;
-    for (const ct of ["tuu_quan", "y_quan"] as const) expect(r.manage(main.id, t + 2 * SEC, (e) => cancelUpgrade(e, ct, t + 2 * SEC))).toBeNull();
-    // Phần gửi trong hàng chờ quay lại đủ, và chưa ai từng thấy nó khi do thám hay khi cướp
-    expect(resourcesAt(main.eco, t + 2 * SEC).luong - (before - lost)).toBeGreaterThan(7000);
-    expect(alt.eco.quan.quyen[0]).toBeGreaterThanOrEqual(599);
+    // Một người lính thì không lấy được gì
+    expect([main.bao, main.base]).toEqual([0, home]);
+    expect(resourcesAt(main.eco, t + SEC).luong).toBeGreaterThanOrEqual(before);
+    rush(r.armyOf(alt.id, 0)!, t + SEC);
+    r.advance(t + 2 * SEC);
+    // Đủ người thì lấy được phần ngoài kho kín, nhưng nhà trống mất ít nên vẫn chưa có khiên
+    expect(r.march(alt.id, 0, { muc: BASE_ID + main.id }, t + 2 * SEC, squad(300))).toBeNull();
+    rush(r.armyOf(alt.id, 0)!, t + 2 * SEC);
+    r.advance(t + 3 * SEC);
+    expect(r.reports.get(main.id)![0]!.mat!.luong).toBeGreaterThan(0);
+    expect(main.bao).toBe(0);
+    main.eco.kho = { ...storage(main.eco) }; // kho đầy lại
+    for (const ct of ["tuu_quan", "y_quan"] as const) expect(r.manage(main.id, t + 4 * SEC, (e) => cancelUpgrade(e, ct, t + 4 * SEC))).toBeNull();
+    expect(resourcesAt(main.eco, t + 4 * SEC)).toEqual(storage(main.eco));
   });
 
-  it("B11 miễn đánh vĩnh viễn: cứ chạm một người lính của tài khoản phụ rồi rút, 15 giây lại một lần, không ai chặn được đạo quân nữa", () => {
+  it("B10b nhà có quân giữ mà thua, hoặc nhà trống bị lấy nhiều trong ngày, thì vẫn dời đi và có khiên như cũ", () => {
+    const foe = add("Địch", 1, "thieu_lam", 600), manned = add("Có Quân", 2, "thieu_lam", 100), rich = add("Giàu", 3, "thieu_lam", 0);
+    let t = EVENING;
+    const hit = (v: Player) => { expect(r.march(foe.id, 0, { muc: BASE_ID + v.id }, t, squad(400))).toBeNull(); rush(r.armyOf(foe.id, 0)!, t); r.advance((t += 5 * MIN)); if (r.armyOf(foe.id, 0)) { rush(r.armyOf(foe.id, 0)!, t); r.advance((t += SEC)); } };
+    hit(manned);
+    expect(manned.bao).toBeGreaterThan(t + 7 * HOUR);
+    rich.eco.kho = { ...storage(rich.eco) };
+    hit(rich);
+    expect(rich.bao).toBeGreaterThan(t + 7 * HOUR);
+  });
+
+  it("B11 chạm quân của tài khoản phụ rồi rút thì chỉ được miễn với đúng tài khoản đó, người khác vẫn chặn được", () => {
     const main = add("Chính", 1), alt = add("Phụ", 2), hunter = add("Thợ Săn", 3, "thieu_lam", 600), at = near(main.base, 10);
     expect(r.march(main.id, 0, at, NOON, squad(300))).toBeNull();
     expect(r.march(alt.id, 0, at, NOON, one)).toBeNull();
     expect(r.march(hunter.id, 0, at, NOON)).toBeNull();
     for (const p of [main, alt, hunter]) rush(r.armyOf(p.id, 0)!, NOON);
-    let t = NOON + SEC, tries = 0, caught = 0;
+    const t = NOON + SEC;
     r.advance(t);
-    for (let k = 0; k < 40; k++) { // 40 lần x 14 giây, hơn 9 phút
-      // Hai lệnh sát nhau: chạm vào Phụ rồi rút ra ngay tại chỗ
-      expect(r.march(main.id, 0, { muc: alt.id * 8 }, t)).toBeNull();
-      r.advance(t + 1);
-      expect(r.armyOf(main.id, 0)!.f).not.toBeNull();
-      const p = r.armyOf(main.id, 0)!.path[0]!;
-      expect(r.march(main.id, 0, [p[0] + (k % 2 ? 1.1 : -1.1), p[1]], t + 2)).toBeNull();
-      expect(r.armyOf(main.id, 0)!.mien).toBeGreaterThan(t + 14 * SEC);
-      for (let s = 3; s < 14; s += 2) { // Thợ Săn đánh liên tục
-        if (r.march(hunter.id, 0, { muc: main.id * 8 }, t + s * SEC) === null) tries++;
-        r.advance(t + s * SEC + SEC);
-        if (r.armyOf(main.id, 0)?.f) caught++;
-      }
-      t += 14 * SEC;
-    }
-    expect(tries).toBeGreaterThan(200);
-    expect(caught).toBe(0); // SAI. Đúng: mỗi quãng chỉ được miễn một lần, hết 15 giây là đánh được
+    expect(r.march(main.id, 0, { muc: alt.id * 8 }, t)).toBeNull();
+    r.advance(t + 1);
+    expect(r.armyOf(main.id, 0)!.f).not.toBeNull();
+    const p = r.armyOf(main.id, 0)!.path[0]!;
+    expect(r.march(main.id, 0, [p[0] + 1.1, p[1]], t + 2)).toBeNull();
+    // Phụ vừa đánh nhau thì chưa đánh lại được, Thợ Săn thì đánh được ngay
+    expect([r.denied(alt.id, main.id * 8, t + 3), r.denied(alt.id, main.id * 8, t + 3 + CONFIG.combat.escapeMs)]).toEqual(["vua_thoat", null]);
+    expect(r.denied(hunter.id, main.id * 8, t + 3)).toBeNull();
+    expect(r.march(hunter.id, 0, { muc: main.id * 8 }, t + 2 * SEC)).toBeNull();
+    r.advance(t + 6 * SEC);
+    expect(r.armyOf(main.id, 0)!.f).not.toBeNull();
+    // Thoát khỏi Thợ Săn thì tới lượt Thợ Săn phải chờ, còn hạn của Phụ vẫn như cũ
+    const q = r.armyOf(main.id, 0)!.path[0]!;
+    expect(r.march(main.id, 0, [q[0] + 1.1, q[1]], t + 7 * SEC)).toBeNull();
+    expect(r.denied(hunter.id, main.id * 8, t + 8 * SEC)).toBe("vua_thoat");
+    expect(r.denied(alt.id, main.id * 8, t + 3 + CONFIG.combat.escapeMs)).toBeNull();
   });
 
-  it("B12 đánh thuê ngôi Minh Chủ: người đầu bảng xin vào bang đang giữ đỉnh một giây trước giờ khép là lên ngôi, không cần giữ núi phút nào", () => {
+  it("B12 ngôi Minh Chủ chỉ xét người đã ở bang từ lúc mở luận kiếm, vào bang phút chót thì không được", () => {
     world({ mua: { tuan: 4 } });
     const boss = add("Giữ Núi", 1), star = add("Đầu Bảng", 2), s = r.season!, id = guild("Hoa Khai", NOON, boss), close = seasonTime(s, SEASON.finalClose);
     s.nguoi[boss.id]!.diem = 900; s.nguoi[star.id]!.diem = 2000; // khác phe thì vào bang bị trừ 20%, vẫn thừa
@@ -317,7 +416,7 @@ describe("nhân lợi ích, lách luật", () => {
     expect(r.invite(boss.id, star.name, close - 2 * SEC)).toBeNull();
     expect(r.bang(close - SEC, (g) => answerInvite(g, star.id, id, true, close - SEC))).toBeNull();
     r.advance(close + 1);
-    expect(s.minhChu).toBe(star.id); // SAI (nên xét lại). Đúng: chỉ chọn trong những người đã ở bang từ lúc mở luận kiếm
+    expect(s.minhChu).toBe(boss.id);
   });
 });
 

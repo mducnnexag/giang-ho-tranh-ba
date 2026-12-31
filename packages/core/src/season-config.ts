@@ -16,10 +16,6 @@ export const SEASON = {
   /** Hết mùa thì nghỉ một ngày. Minh Chủ phải chọn luật trước hạn này */
   pickRule: 28 * DAY + 20 * HOUR,
   rest: DAY,
-  /** Quá số lần mỗi ngày thì việc chỉ còn đáng chừng này */
-  tired: 0.25,
-  /** Quá chừng này lần hạn mức thì hôm đó không còn điểm và danh tiếng nữa */
-  spent: 2,
   /** Mỗi việc với cùng một đối thủ chỉ tính chừng này lần một ngày, để không nuôi điểm cho nhau */
   sameFoe: 3,
   /** Danh tiếng nghiêng tối đa về mỗi bên */
@@ -86,7 +82,7 @@ export interface SeasonDeedInfo {
   points: number;
   /** Danh tiếng: dương về Chính, âm về Tà */
   lean: number;
-  /** Số lần mỗi ngày được tính đủ */
+  /** Số lần mỗi ngày được tính. Quá số này thì không còn điểm và danh tiếng */
   daily: number;
   /** Cỡ việc lớn nhất, ví dụ cấp trại 1-10 */
   max: number;

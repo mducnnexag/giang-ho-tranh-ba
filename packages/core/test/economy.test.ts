@@ -117,16 +117,29 @@ describe("xây dựng", () => {
     expect(upgrade(e, "tong_dan", 0)).toBeNull();
   });
   it("hủy việc chờ thì hoàn đủ, việc cần tới nó cũng hủy theo", () => {
-    const e = rich(grown(3)), before = { ...e.kho };
+    const e = grown(3);
+    e.kho = { ...storage(e) };
+    const before = { ...e.kho };
     e.cap.tang_kinh = e.cap.y_quan = e.cap.tuu_quan = 2;
     e.xay = [{ ct: "y_quan", cap: 3, t0: 0, t1: HOUR }, { ct: "tuu_quan", cap: 3, t0: 0, t1: HOUR }];
-    upgrade(e, "tang_kinh", 0);
-    upgrade(e, "tong_dan", 0);
+    expect(upgrade(e, "tang_kinh", 0)).toBeNull();
+    expect(upgrade(e, "tong_dan", 0)).toBeNull();
     expect(e.cho.map((j) => j.ct)).toEqual(["tang_kinh", "tong_dan"]);
     expect(cancelUpgrade(e, "y_quan", 0)).toBe("khong_co_viec_xay");
     expect(cancelUpgrade(e, "tang_kinh", 0)).toBeNull();
     expect(e.cho).toEqual([]);
     expect(e.kho).toEqual(before);
+  });
+  it("hủy việc chờ khi kho đã đầy lại thì chỉ hoàn tới sức chứa, nên hàng chờ không làm kho kín được", () => {
+    const e = grown(3), room = storage(e);
+    e.kho = { ...room };
+    e.cap.tang_kinh = e.cap.y_quan = e.cap.tuu_quan = 2;
+    e.xay = [{ ct: "y_quan", cap: 3, t0: 0, t1: HOUR }, { ct: "tuu_quan", cap: 3, t0: 0, t1: HOUR }];
+    expect(upgrade(e, "tang_kinh", 0)).toBeNull();
+    expect(e.kho.luong).toBeLessThan(room.luong);
+    e.kho = { ...room, luong: room.luong - 10 };
+    expect(cancelUpgrade(e, "tang_kinh", 0)).toBeNull();
+    expect(e.kho).toEqual(room);
   });
   it("tốc độ xây chỉ áp dụng cho việc khởi công sau đó, kể cả việc chờ", () => {
     const e = rich(grown(3)), one = upgradeTime("y_quan", 4);
