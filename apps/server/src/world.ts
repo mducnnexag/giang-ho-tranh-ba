@@ -2,13 +2,11 @@ import { DurableObject } from "cloudflare:workers";
 import { META_ROW, Realm, WAR_HOURS, nextArenaEvent, type Area } from "@giang-ho/core";
 import { PING, PONG, PROTOCOL_VERSION, applyOrder, arenaMessage, duelViews, meView, parseClientMessage, scrollMessage, seasonMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
 import { createAdmin, isAdminPath, type AdminHost } from "./admin";
-import { Bucket, FREE_WRITES, quietAlarm, savePeriod, seasonOptions, today, type DayCount } from "./guard";
+import { Bucket, FREE_WRITES, findSeat, isLocal, netOf, quietAlarm, savePeriod, seasonOptions, today, type DayCount, type Seat } from "./guard";
 import type { Env } from "./index";
 
 /** Những gì nhớ theo từng kết nối. Nằm trong WebSocket nên máy chủ ngủ dậy vẫn còn. */
-interface Session {
-  ip: string;
-  id?: number;
+interface Session extends Seat {
   phien?: string;
   o?: Area;
   /** Đang mở màn chiến trường Nam - Bắc */
@@ -25,7 +23,6 @@ interface Meta {
   bot?: number;
 }
 
-const MAX_SOCKETS = 400;
 const MAX_WRONG_INVITES = 20;
 /** Gửi thay đổi cho mọi người tối đa mỗi giây một lần */
 const BROADCAST_MS = 1000;
@@ -49,6 +46,8 @@ export class World extends DurableObject<Env> {
   private metaDirty = false;
   private readonly born = Date.now();
   private readonly buckets = new WeakMap<WebSocket, Bucket>();
+  /** Số online đã báo lần trước. Máy chủ ngủ dậy thì quên, cùng lắm báo thừa một lần */
+  private lastOnline = -1;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private castTimer: ReturnType<typeof setTimeout> | undefined;
   private beatTimer: ReturnType<typeof setTimeout> | undefined;
@@ -75,12 +74,15 @@ export class World extends DurableObject<Env> {
 
   override async fetch(request: Request): Promise<Response> {
     if (isAdminPath(new URL(request.url).pathname)) return this.admin(request, this.env.KHOA_QUAN_TRI);
-    if (this.ctx.getWebSockets().length >= MAX_SOCKETS) return new Response("Máy chủ đã đầy", { status: 503 });
-    // Chỉ giữ bản băm có muối của IP, đủ để đếm mà không biết IP thật
-    const ip = (await sha256(this.meta.muoi + (request.headers.get("CF-Connecting-IP") ?? ""))).slice(0, 16);
+    // Chỉ giữ bản băm có muối của mạng, đủ để đếm mà không biết IP thật
+    const from = request.headers.get("CF-Connecting-IP") ?? "", ip = (await sha256(this.meta.muoi + netOf(from))).slice(0, 16), now = Date.now();
+    const open = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
+    const seat = findSeat(open.map((ws) => ws.deserializeAttachment() as Session), ip, isLocal(from), now);
+    if ("tuChoi" in seat) return new Response(seat.tuChoi === 429 ? "Mạng này đã mở quá nhiều kết nối" : "Máy chủ đã đầy", { status: seat.tuChoi });
+    if (seat.nhuong !== null) open[seat.nhuong]!.close(1008, "treo lau");
     const { 0: client, 1: server } = new WebSocketPair();
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ ip } satisfies Session);
+    server.serializeAttachment({ ip, luc: now } satisfies Session);
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -88,8 +90,13 @@ export class World extends DurableObject<Env> {
     const now = Date.now();
     let bucket = this.buckets.get(ws);
     if (!bucket) this.buckets.set(ws, (bucket = new Bucket(5, 15, now)));
+    if (!bucket.take(now)) {
+      // Trả lời vài chục lần cho client thật biết mà chậm lại, còn cứ gửi mãi thì ngắt
+      if (!bucket.flooding) return this.fail(ws, parseClientMessage(data)?.n ?? null, "qua_nhanh");
+      if (ws.readyState === WebSocket.OPEN) ws.close(1008, "gui qua nhanh");
+      return;
+    }
     const m = parseClientMessage(data);
-    if (!bucket.take(now)) return this.fail(ws, m?.n ?? null, "qua_nhanh");
     if (!m) return this.fail(ws, null, "sai_dinh_dang");
     const s = ws.deserializeAttachment() as Session;
     if (m.t === "hello") return this.hello(ws, s, m);
@@ -187,7 +194,7 @@ export class World extends DurableObject<Env> {
     if (m.phienBan !== PROTOCOL_VERSION) return this.fail(ws, m.n, "sai_phien_ban");
     const player = m.ma && this.realm.findByKey(await sha256(m.ma));
     if (m.ma && !player) this.fail(ws, m.n, "sai_ma");
-    this.enter(ws, { ip: s.ip, phien: m.phien, id: player ? player.id : undefined }, m.n);
+    this.enter(ws, { ip: s.ip, luc: s.luc, phien: m.phien, id: player ? player.id : undefined }, m.n);
   }
 
   private async join(ws: WebSocket, s: Session, m: ClientMessage & { t: "lapPhai" }): Promise<void> {
@@ -235,6 +242,7 @@ export class World extends DurableObject<Env> {
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
+    ws.close(1000); // chào lại một câu để máy bên kia đóng ngay, không phải chờ 10 giây
     this.castOnline(ws);
   }
 
@@ -354,6 +362,9 @@ export class World extends DurableObject<Env> {
   private castOnline(except: WebSocket): void {
     // Người vừa vào vẫn được tính, người vừa rời thì không
     const online = this.online(except.readyState === WebSocket.OPEN ? undefined : except);
+    // Khách ghé xem, chào lại hay mở thêm cửa sổ thì con số không đổi, khỏi báo cho mọi người. Người vừa vào đã có số trong lời chào
+    if (online === this.lastOnline) return;
+    this.lastOnline = online;
     for (const ws of this.ctx.getWebSockets()) if (ws !== except) this.send(ws, { t: "online", online });
   }
 

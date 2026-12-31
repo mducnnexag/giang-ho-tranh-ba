@@ -15,7 +15,7 @@ function line(e: ScrollEvent, name: (id: number | null) => string, me: number): 
     case "mat": return e.unit ? `${name(e.unit.owner)} đã đoạt bí kíp từ tay ${e.from === me ? "bạn" : name(e.from)}!` : `${name(e.from)} đánh rơi bí kíp ở ${where(...e.place)}!`;
     case "ve_nha": return `${name(e.owner)} đã đưa bí kíp về tổng đàn.`;
     case "tam_dung": return `Hết giờ tranh đoạt. ${name(e.owner)} giữ bí kíp tới tối mai.`;
-    case "ve_trung_tam": return `Bí kíp đã trở lại vùng trung tâm, ${timeOf(e.when)} lại xuất hiện.`;
+    case "ve_trung_tam": return `${e.why === "du_diem" ? `${name(e.from)} giữ mãi mà không luyện thành. ` : ""}Bí kíp đã trở lại vùng trung tâm, ${timeOf(e.when)} lại xuất hiện.`;
     case "hoc_duoc": return `${name(e.owner)} đã lĩnh hội ${SCROLL_BOOKS[e.book]!.name}!`;
   }
 }

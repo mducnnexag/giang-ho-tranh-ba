@@ -1,4 +1,4 @@
-import { ARENA, MAP, Realm, SCROLL, SEASON, armyInArea, nextArenaTime, type Player, type Point } from "@giang-ho/core";
+import { ARENA, BASE_ID, MAP, REALM_ROWS, Realm, SCROLL, SEASON, armyInArea, createRng, nextArenaTime, troopsOf, type Player, type Point } from "@giang-ho/core";
 import { describe, expect, it } from "vitest";
 import { MAX_MESSAGE_CHARS, PROTOCOL_VERSION, applyOrder, arenaMessage, normalizeCode, parseClientMessage, roughly, scrollMessage, seasonMessage, snapshot, updates, type OrderMessage, type ServerMessage } from "../src";
 
@@ -129,7 +129,75 @@ describe("chỉ gửi thứ người chơi được thấy", () => {
     r.march(b.id, 0, [b.base[0] + 5, b.base[1]], 0);
     const id = b.id * 8, corner: [number, number, number, number] = [Math.floor(far[0] / 32), Math.floor(far[1] / 32), Math.floor(far[0] / 32) + 1, Math.floor(far[1] / 32) + 1];
     expect(armyInArea(r.armies.get(id)!, corner)).toBe(false);
-    expect(updates(r, a.id, corner)).toMatchObject([{ t: "thayDoi", xoa: [id] }]);
+    // Người đang nhìn chỗ khác thì không nhận được gì, kể cả tin là có quân vừa động
+    expect(updates(r, a.id, corner)).toEqual([]);
+    expect(updates(r, a.id, WHOLE)).toMatchObject([{ t: "thayDoi", quan: [{ id }] }]);
+    const near: [number, number, number, number] = [Math.floor(b.base[0] / 32), Math.floor(b.base[1] / 32), Math.floor(b.base[0] / 32) + 1, Math.floor(b.base[1] / 32) + 1];
+    r.news.clear();
+    r.recall(b.id, 0, 2000);
+    r.advance(60_000);
+    expect(r.armies.has(id)).toBe(false);
+    expect(updates(r, a.id, near)).toMatchObject([{ t: "thayDoi", xoa: [id] }]);
+    expect(updates(r, a.id, corner)).toEqual([]);
+    r.news.clear();
+    expect(r.news.dau.has(id)).toBe(false);
+  });
+
+  it("máy chủ vừa thức dậy vẫn nhớ quân nào đang ở đâu để báo xóa", () => {
+    const { r, a, b } = world();
+    r.march(b.id, 0, [b.base[0] + 5, b.base[1]], 0);
+    const copy = new Realm(), id = b.id * 8;
+    for (let i = 0; i < REALM_ROWS; i++) copy.load(i, r.row(i));
+    copy.start(1000, 1);
+    copy.news.clear();
+    copy.recall(b.id, 0, 2000);
+    copy.advance(60_000);
+    expect(updates(copy, a.id, WHOLE)).toMatchObject([{ t: "thayDoi", xoa: [id] }]);
+  });
+
+  it("người xem luôn thấy đúng những gì máy chủ cho thấy, dù đi, đánh, về, dời vùng nhìn lung tung", () => {
+    const r = new Realm();
+    r.start(0, 3);
+    const rng = createRng(11), p = Array.from({ length: 8 }, (_, i) => r.join(`Người ${i}`, (["thieu_lam", "duong_mon", "con_lon"] as const)[i % 3]!, `k${i}`, 0, i + 1) as Player);
+    for (const q of p) { q.moi = 0; q.eco.quan = troopsOf("quyen", [3000, 0, 0]); q.eco.cap.tong_dan = 8; }
+    type Area = [number, number, number, number];
+    const eyes = p.map((q) => ({ id: q.id, area: WHOLE as Area, quan: new Set<number>(), nha: new Set<number>() }));
+    let wasted = 0;
+    const hear = (e: (typeof eyes)[number], list: ServerMessage[]) => {
+      for (const m of list) {
+        if (m.t === "khuVuc") { e.quan = new Set(m.quan.map((x) => x.id)); e.nha = new Set(m.nha.map((x) => x.id)); }
+        if (m.t !== "thayDoi") continue;
+        for (const x of m.quan ?? []) e.quan.add(x.id);
+        for (const x of m.nha ?? []) e.nha.add(x.id);
+        for (const id of m.xoa ?? []) if (!(id < BASE_ID ? e.quan.delete(id) : e.nha.delete(id - BASE_ID))) wasted++;
+      }
+    };
+    const look = (e: (typeof eyes)[number]) => { const x = Math.floor(rng() * 6), z = Math.floor(rng() * 6); e.area = [x, z, x + 2, z + 2]; hear(e, [snapshot(r, e.id, e.area)]); };
+    eyes.forEach(look);
+    r.news.clear();
+    let now = 0, fights = 0;
+    for (let i = 0; i < 3000; i++) {
+      now += Math.floor(rng() * 20_000);
+      const q = p[Math.floor(rng() * 8)]!, foe = p[Math.floor(rng() * 8)]!, k = rng(), slot = Math.floor(rng() * 2);
+      if (k < 0.3) r.march(q.id, slot, [20 + rng() * 210, 20 + rng() * 210], now);
+      else if (k < 0.5) r.march(q.id, slot, { muc: foe.id * 8 + slot }, now);
+      else if (k < 0.6) { foe.bao = 0; r.march(q.id, slot, { muc: BASE_ID + foe.id }, now); }
+      else if (k < 0.65) r.recall(q.id, slot, now);
+      else if (k < 0.85) look(eyes[Math.floor(rng() * 8)]!);
+      else r.advance(now);
+      if (rng() < 0.75) continue; // nhiều thay đổi dồn vào một lần gửi
+      for (const e of eyes) hear(e, updates(r, e.id, e.area));
+      if (r.fighting) fights++;
+      r.news.clear();
+      for (const e of eyes) {
+        const m = snapshot(r, e.id, e.area) as ServerMessage & { t: "khuVuc" };
+        expect([...e.quan].sort()).toEqual(m.quan.map((x) => x.id).sort());
+        expect([...e.nha].sort()).toEqual(m.nha.map((x) => x.id).sort());
+      }
+      if (i % 50 === 0) for (const q of p) q.eco.quan = troopsOf("quyen", [3000, 0, 0]);
+    }
+    expect(fights).toBeGreaterThan(50);
+    expect(wasted).toBeLessThan(400);
   });
 
   it("đang đánh nhau thì người xem thấy phần quân còn lại và nội lực", () => {

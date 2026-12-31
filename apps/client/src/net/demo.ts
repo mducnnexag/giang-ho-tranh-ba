@@ -1,4 +1,4 @@
-import { BOT_SECTS, MAX_SLOTS, Realm, STANCE_IDS, WAR_HOURS, newScroll, type Area, type SectId } from "@giang-ho/core";
+import { MAX_SLOTS, Realm, STANCE_IDS, WAR_HOURS, newScroll, type Area, type SectId } from "@giang-ho/core";
 import { applyOrder, arenaMessage, meView, scrollMessage, seasonMessage, snapshot, updates, type ErrorCode, type OrderMessage } from "@giang-ho/protocol";
 import type { Net, NetEvents, Order } from "./net";
 
@@ -25,7 +25,6 @@ export class DemoNet implements Net {
     Object.assign(WAR_HOURS, { from: 0, to: 24 });
     // Bốn mươi giây đầu để người chơi dựng phái và nhìn quanh, rồi sách mới hiện
     this.realm.scroll = { ...newScroll(now, now), when: now + 40_000 };
-    this.gossip(now);
     this.realm.news.clear();
     on.state({ status: "demo" });
     setInterval(() => this.tick(), 500);
@@ -75,15 +74,6 @@ export class DemoNet implements Net {
   openArena(): void {
     this.realm.openArena(Date.now());
     this.push();
-  }
-
-  /** Giang hồ có sẵn chuyện để xem: bảng điểm, phe phái, vài người đang bị truy nã. */
-  private gossip(now: number): void {
-    for (let i = 1; i <= BOT_SECTS.length; i++) {
-      for (let k = 0; k < 2 + ((i * 7) % 9); k++) this.realm.deed({ loai: "dep_trai", nguoi: i, so: 1 + ((i + k) % 6) }, now);
-      if (i % 4 === 3) for (let k = 0; k < 3 + (i % 4); k++) this.realm.deed({ loai: "cuop", nguoi: i }, now);
-      this.realm.chooseSide(i, i % 2 ? "ta" : "chinh", now);
-    }
   }
 
   private tick(): void {

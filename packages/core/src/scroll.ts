@@ -78,6 +78,8 @@ export interface ScrollState {
 
 export type ScrollError = "khong_co_sach" | "qua_xa" | "dang_nghi";
 
+/** Vì sao sách về trung tâm. du_diem = môn phái máy giữ đủ điểm, mà máy thì không học được */
+export type ScrollBack = "het_gio" | "du_gio" | "du_diem" | "khong_ai_nhat";
 export type ScrollEvent =
   | { type: "hien"; at: number; place: Point }
   | { type: "nhat"; at: number; unit: ScrollUnit }
@@ -86,7 +88,7 @@ export type ScrollEvent =
   | { type: "ve_nha"; at: number; owner: number; side: number }
   /** 22:00, sách ở Tàng Kinh Các được bảo hộ và ngừng tính điểm tới tối mai */
   | { type: "tam_dung"; at: number; owner: number }
-  | { type: "ve_trung_tam"; at: number; why: "het_gio" | "du_gio" | "khong_ai_nhat"; from: number | null; when: number }
+  | { type: "ve_trung_tam"; at: number; why: ScrollBack; from: number | null; when: number }
   | { type: "hoc_duoc"; at: number; book: number; side: number; owner: number };
 
 let spots: Point[] | null = null;
@@ -254,10 +256,13 @@ export function nextScrollEvent(s: ScrollState): number {
   return Math.min(nextWarEnd(s.since), s.since + SCROLL.maxKeepMs - (s.kept[s.owner!] ?? 0), s.since + s.goal * SCROLL.pointMs - (s.points[s.side!] ?? 0));
 }
 
-/** Xử lý mọi việc đã tới giờ, đúng thứ tự. Gọi trước mỗi sự kiện và mỗi lần thức dậy. Sách chưa về tới nhà lúc 22:00 thì trở lại trung tâm. */
-export function advanceScroll(s: ScrollState, now: number): ScrollEvent[] {
+/**
+ * Xử lý mọi việc đã tới giờ, đúng thứ tự. Gọi trước mỗi sự kiện và mỗi lần thức dậy. Sách chưa về tới nhà lúc 22:00 thì trở lại trung tâm.
+ * learns: người này có học được sách không. Môn phái máy thì không: giữ đủ điểm là mất hết điểm và nhả sách ra cho người khác tranh.
+ */
+export function advanceScroll(s: ScrollState, now: number, learns: (owner: number) => boolean = () => true): ScrollEvent[] {
   const out: ScrollEvent[] = [];
-  const back = (at: number, why: "het_gio" | "du_gio" | "khong_ai_nhat") => {
+  const back = (at: number, why: ScrollBack) => {
     const from = s.owner;
     sendBack(s, at);
     out.push({ type: "ve_trung_tam", at, why, from, when: s.when });
@@ -277,7 +282,12 @@ export function advanceScroll(s: ScrollState, now: number): ScrollEvent[] {
     else {
       const owner = s.owner!, side = s.side!;
       settle(s, t);
-      if (s.points[side]! >= s.goal * SCROLL.pointMs) {
+      const full = s.points[side]! >= s.goal * SCROLL.pointMs;
+      if (full && !learns(owner)) {
+        delete s.points[side];
+        s.rest[owner] = nextWarStart(t);
+        back(t, "du_diem");
+      } else if (full) {
         const book = s.book;
         s.learned.push({ book, side, owner, at: t });
         out.push({ type: "hoc_duoc", at: t, book, side, owner });

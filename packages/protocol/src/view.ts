@@ -120,6 +120,13 @@ const isMine = (r: Realm, me: number, id: number | null): boolean =>
 const seesArmy = (r: Realm, a: Army, me: number, area: Area | null): boolean =>
   a.phan.some((p) => p.owner === me) || isMine(r, me, a.muc) || carriesScroll(r.scroll, a.id) || (!!area && armyInArea(a, area));
 
+/**
+ * Người này có thể đang thấy đạo quân vừa đi khuất hay vừa biến mất không. Chỉ khi đó mới báo xóa, nếu không thì ai cũng
+ * biết quân ở xa vừa động. Chưa có dấu nào (máy chủ vừa thức) thì cứ báo cho chắc.
+ */
+const sawArmy = (r: Realm, id: number, me: number, area: Area | null): boolean =>
+  r.news.dau.get(id)?.some((d) => d.sach || d.ai.includes(me) || (!!area && armyInArea(d, area))) ?? true;
+
 const trapViews = (r: Realm, me: number): TrapView[] => r.visibleTraps(me).map(({ id, x, z, het, owner }) => ({ id, x, z, het, cuaToi: owner === me }));
 
 const round = (x: number) => Math.round(x * 1000) / 1000;
@@ -187,11 +194,11 @@ export function updates(r: Realm, me: number, area: Area | null, watching = fals
   for (const id of news.quan) {
     const a = r.armies.get(id);
     if (a && seesArmy(r, a, me, area)) quan.push(armyView(r, a, me));
-    else xoa.push(id);
+    else if (sawArmy(r, id, me, area)) xoa.push(id);
   }
   const nha = [...news.nha].filter((id) => id === me || (area && pointInArea(r.players.get(id)!.base, area))).map((id) => baseView(r, id));
   // Tổng đàn dời khỏi vùng nhìn thì cũng phải báo, nếu không người xem còn thấy nhà cũ
-  const moved = [...news.nha].filter((id) => !nha.some((b) => b.id === id)).map((id) => BASE_ID + id);
+  const moved = news.doi.filter(([id, cu]) => area && pointInArea(cu, area) && !nha.some((b) => b.id === id)).map(([id]) => BASE_ID + id);
   // Trại vừa dời: gửi cả khi chỗ mới nằm ngoài vùng nhìn, để trại cũ biến mất
   const trai = [...news.trai].map((id) => r.camps.get(id)!);
   const change = {

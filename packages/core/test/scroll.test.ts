@@ -180,6 +180,16 @@ describe("giữ sách", () => {
     expect(scrollMods({ learned: [...s.learned, ...s.learned] }, 1)).toEqual(scrollMods(s, 1)); // học lại quyển cũ thì không cộng dồn
     expect(scrollMods(s, 2).cong).toBe(0);
   });
+  it("môn phái máy giữ đủ điểm thì không học được: mất điểm của mình, nhả sách ra ngay, và nghỉ tối đó", () => {
+    const { s, t } = kept(), done = t + 60 * MIN;
+    s.points[2] = 20 * MIN;
+    expect(advanceScroll(s, done, (id) => id !== 1)).toMatchObject([{ type: "ve_trung_tam", at: done, why: "du_diem", from: 1, when: done + SCROLL.noticeMs }]);
+    expect(s).toMatchObject({ phase: "cho", book: 0, learned: [], points: { 2: 20 * MIN } });
+    expect(s.points[1]).toBeUndefined();
+    advanceScroll(s, s.when);
+    expect(scrollArrive(s, unit(1), s.place, s.when)).toBe("dang_nghi");
+    expect(scrollArrive(s, unit(2), s.place, s.when)).toBeNull();
+  });
   it("chơi theo bang: người trong bang góp chung, cần 480 điểm tức ít nhất 4 người giữ đủ", () => {
     const s = newScroll(5, NOON, SCROLL.goal.guild);
     let day = 0;

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  BASE_ID, CAMP_ID, CONFIG, DAY_MS, MAP, REALM_ROWS, Realm, SCROLL, SCROLL_BOOKS, META_ROW, TROOPS, SEASON, SEASON_DEEDS, advanceEconomy, botWantsScroll, cellAt, countTroops, createRng, findPath, isBot, isWalkable, pathLength, pickBase, scrollPoints, seasonMidnight, troopsOf, vnAt, vnDay,
+  BASE_ID, CAMP_ID, CONFIG, DAY_MS, MAP, REALM_ROWS, Realm, SCROLL, SCROLL_BOOKS, META_ROW, TROOPS, SEASON, SEASON_DEEDS, advanceEconomy, botWantsScroll, cellAt, countTroops, createRng, findPath, isBot, isWalkable, pathLength, pickBase, scrollPoints, seasonMidnight, seasonView, troopsOf, vnAt, vnDay,
   type Army, type Player, type Point, type SectId,
 } from "../src";
 
@@ -261,6 +261,62 @@ it("bot, bí kíp và người thật cùng chơi: ngủ rồi tính bù ra kế
   expect([...awake.camps.values()].every((c) => isWalkable(c.x, c.z) && cellAt(c.x, c.z) !== null)).toBe(true);
 });
 
+describe("môn phái máy không tranh ngôi với người thật", () => {
+  const start = seasonMidnight(NOON), names = { nguoi: String, bang: String };
+  /** Hai tuần cuối mùa nén còn nửa ngày */
+  const withBots = () => {
+    const w = new Realm({ mua: { tuan: 3, tocDo: 28 } });
+    w.botsOn = true;
+    w.start(start, 42);
+    return { w, bot: [...w.players.values()].filter(isBot).map((p) => p.id) };
+  };
+
+  it("người thật duy nhất thì đứng hạng 1, thành Minh Chủ và có danh hiệu, dù máy làm nhiều việc hơn", () => {
+    const { w, bot } = withBots(), an = add(w, "An", "thieu_lam", start);
+    for (let k = 0; k < 40; k++) for (const id of bot) { w.deed({ loai: "dep_trai", nguoi: id, so: 9 }, start + k); w.deed({ loai: "cuop", nguoi: id }, start + k); }
+    w.peak(bot[0]!, start + 50);
+    w.deed({ loai: "dep_trai", nguoi: an.id, so: 1 }, start + 60);
+    const view = seasonView(w.season!, { id: an.id }, names, start + 60);
+    expect(view.hangNguoi).toMatchObject([{ id: an.id, hang: 1 }]);
+    expect(view).toMatchObject({ toi: { hang: 1 }, truyNa: [], phe: { chinh: { nguoi: 0, diem: 0 }, ta: { nguoi: 0, diem: 0 } } });
+    expect(w.season!.dinh.ai).toBeNull();
+    w.advance(start + DAY_MS / 2);
+    expect(w.season!.minhChu).toBe(an.id);
+    expect([w.season!.hoSo, w.season!.nguoi].map((o) => Object.keys(o).map(Number))).toEqual([[an.id], [an.id]]);
+    w.advance(start + DAY_MS);
+    expect([w.season!.so, Object.keys(w.season!.nguoi).map(Number)]).toEqual([2, [an.id]]);
+  });
+
+  it("người thật cướp của máy vẫn bị truy nã như thường", () => {
+    const { w } = withBots(), an = add(w, "An", "thieu_lam", start);
+    for (let k = 0; k < SEASON.bounty.raids; k++) w.deed({ loai: "cuop", nguoi: an.id }, start + k);
+    expect(w.season!.truyNa).toMatchObject([{ nguoi: an.id }]);
+  });
+
+  it("máy giữ sách đủ điểm thì sách bay về trung tâm, điểm về 0, và tối đó người thật vẫn có sách để tranh", () => {
+    const w = new Realm(), now = vnAt(DAY, 20, 5);
+    w.botsOn = true;
+    w.start(NOON, 42);
+    const id = [...w.players.values()].find(isBot)!.id, an = add(w, "An");
+    w.advance(now);
+    Object.assign(w.scroll, { phase: "giu", army: null, owner: id, side: w.scrollSide(id), since: now, grabs: [], points: { [w.scrollSide(an.id)]: 7 * SCROLL.pointMs } });
+    w.advance(now + 30 * MIN);
+    expect(scrollPoints(w.scroll, w.scrollSide(id), now + 30 * MIN)).toBe(30);
+    w.news.clear();
+    const done = now + SCROLL.goal.solo * MIN;
+    w.advance(done);
+    expect(w.news.suSach).toMatchObject([{ type: "ve_trung_tam", why: "du_diem", from: id }]);
+    expect(w.scroll).toMatchObject({ phase: "cho", owner: null, learned: [], points: { [w.scrollSide(an.id)]: 7 * SCROLL.pointMs }, rest: { [id]: vnAt(DAY + 1, 20) } });
+    expect(scrollPoints(w.scroll, w.scrollSide(id), done)).toBe(0);
+    w.advance(done + SCROLL.noticeMs);
+    expect(w.scroll.phase).toBe("dat");
+    // Người thật giữ đủ thì vẫn học được
+    Object.assign(w.scroll, { phase: "giu", army: null, owner: an.id, side: w.scrollSide(an.id), since: vnAt(DAY + 1, 20), grabs: [] });
+    w.advance(vnAt(DAY + 1, 20, SCROLL.goal.solo));
+    expect(w.scroll.learned).toMatchObject([{ owner: an.id }]);
+  });
+});
+
 describe("bí kíp và mùa giải", () => {
   const MUA = { mua: {} }, start = seasonMidnight(NOON);
   const season = (tuan: number) => { const w = new Realm({ mua: { tuan } }); w.start(NOON, 42); return w; };
@@ -313,11 +369,12 @@ describe("bí kíp và mùa giải", () => {
     const awake = make();
     let sleepy = make();
     const rng = createRng(3), rows = (w: Realm) => Array.from({ length: REALM_ROWS }, (_, i) => JSON.parse(w.row(i)) as unknown);
-    let seen = 0;
+    let seen = 0, learned = 0;
     for (let now = NOON; now < NOON + 3 * DAY_MS;) {
       now += Math.floor(rng() * 5 * HOUR);
       run(awake, now);
       seen += awake.news.suSach.filter((e) => e.type === "hien").length;
+      learned += awake.scroll.learned.length;
       awake.news.clear();
       const copy = new Realm({ mua: { tocDo: 14 } });
       copy.botsOn = true; copy.botAt = sleepy.botAt;
@@ -329,5 +386,8 @@ describe("bí kíp và mùa giải", () => {
       expect(rows(sleepy)).toEqual(rows(awake));
     }
     expect([awake.season!.so, seen > 0]).toEqual([2, true]);
+    // Cả mùa chỉ có máy chơi: không ai có tên, không ai lên ngôi, và sách vẫn còn nguyên cho người thật
+    expect(awake.season).toMatchObject({ nguoi: {}, hoSo: {}, truyNa: [], minhChu: null });
+    expect(learned).toBe(0);
   });
 });

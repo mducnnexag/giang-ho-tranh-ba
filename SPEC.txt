@@ -364,6 +364,11 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
    - Tổng Đàn của bot bị chặn theo số ngày đã chơi, để không bỏ xa người thật.
    - Mỗi người thật bị cả đám bot chặn đánh nhiều nhất một lần mỗi ngày. Bot không đụng người còn
      bảo hộ, chơi chưa đủ 2 ngày, hoặc Tổng Đàn dưới cấp 4. Bot không công tổng đàn.
+   - Bot không có tên trong mùa giải: không xếp hạng, không danh hiệu, không làm Võ Lâm Minh Chủ, không
+     chọn phe, không bị truy nã. Người thật thắng bot thì vẫn được điểm.
+   - Bot giữ bí kíp vẫn có điểm để tạo sức ép, nhưng không bao giờ học xong. Đủ điểm thì bot về 0 điểm,
+     nghỉ tới tối hôm sau, còn sách về trung tâm. Nhờ vậy tối nào người thật cũng có sách để tranh.
+   - Bot không dùng võ học và kinh mạch, để người mới có đối thủ vừa sức mà tập.
    - Từ 19:40 bot ở nhà. Mỗi tối khoảng 3 bot ra tranh bí kíp và đuổi theo người mang sách.
    - Số ngẫu nhiên của một lượt chỉ tùy thế giới, mã bot và giờ, nên ngủ rồi tính bù ra đúng lượt đó.
 
@@ -572,7 +577,12 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   - Máy chủ tự tính mọi thứ. Client gửi kết quả hay thời gian thì bỏ qua.
   - Không gửi cho client điều nó không được biết: bẫy của địch, số quân chính xác của địch
     chưa do thám (chỉ gửi khoảng, ví dụ 1.000-5.000).
-  - Giới hạn 5 lệnh/giây mỗi người, tối đa 5 tài khoản mới mỗi IP mỗi ngày.
+  - Giới hạn 5 lệnh/giây mỗi người, gửi dồn dập mãi (đều đều trên 30 lệnh/giây) thì ngắt kết nối.
+  - Đếm theo mạng: IPv4 là một địa chỉ, IPv6 là cả dải /64. Mỗi mạng tối đa 5 tài khoản mới mỗi ngày và
+    16 kết nối cùng lúc. Chạy trên chính máy mình thì không đếm kết nối.
+  - Hết chỗ thì kết nối chưa đăng nhập treo lâu nhất (quá 2 phút) phải nhường. Không hẹn giờ đi dọn, vì
+    kết nối treo không tốn gì khi máy chủ ngủ. Người đã vào chơi không bao giờ bị đuổi.
+  - Chỉ báo số online khi con số đổi. Quân hay tổng đàn ở ngoài vùng nhìn có động thì không gửi gì cả.
   - Tên và chat luôn hiển thị dạng văn bản thuần, không chèn HTML.
 
 
