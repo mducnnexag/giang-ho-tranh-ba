@@ -55,6 +55,16 @@ describe("bí kíp trong thế giới", () => {
     expect(reload(r, NOON).dirty.size).toBe(0);
   });
 
+  it("chỗ sách ra không bao giờ nằm trong trại sơn tặc", () => {
+    for (let d = 0, t = NOON; d < 12; d++, t = r.scroll.when + 3 * HOUR) {
+      for (const c of r.camps.values()) expect(Math.hypot(c.x - r.scroll.place[0], c.z - r.scroll.place[1])).toBeGreaterThanOrEqual(CONFIG.camp.spacing - 0.01);
+      run(r, r.scroll.when);
+      expect(r.scroll.phase).toBe("dat");
+      run(r, vnAt(DAY + d, 22));
+      expect(r.scroll.phase).toBe("cho");
+    }
+  });
+
   it("đứng yên 60 giây thì nhặt được, rời chỗ thì phải đếm lại, và ai cũng được báo", () => {
     const p = add(r, "An"), t = r.scroll.when, a = stand(r, p, r.scroll.place, 600, t - MIN);
     run(r, t);

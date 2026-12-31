@@ -1,4 +1,4 @@
-import { SCROLL, SCROLL_BOOKS, inWarHours, scrollPoints, vnDay, type Point, type ScrollView } from "@giang-ho/core";
+import { SCROLL, SCROLL_BOOKS, inWarHours, nextWarEnd, scrollPoints, vnDay, type Point, type ScrollView } from "@giang-ho/core";
 import { useState } from "preact/hooks";
 import { useClock } from "./economy-text";
 import { duration, num, timeOf, where } from "./text";
@@ -40,7 +40,7 @@ function story({ scroll: s, me, nameOf, at }: ScrollPanelProps, t: number): [tit
       const open = inWarHours(t), points = `${scrollPoints(s, s.side!, t)}/${s.goal} điểm`;
       return [`${who} đang giữ bí kíp`, open ? `${points}, còn giữ được ${duration(SCROLL.maxKeepMs - s.kept - Math.max(0, t - s.since))}` : `${points}, được bảo hộ tới ${timeOf(s.since)}`, mine
         ? (open ? "Mỗi phút giữ được 1 điểm. Giữ quân ở nhà, vì lúc này ai cũng công được tổng đàn bạn." : `Từ ${timeOf(s.since)} lại tính điểm, và ai cũng công được tổng đàn bạn. Nhớ cho quân về nhà trước.`)
-        : (open ? "Phá được tổng đàn này trước 22:00 thì sách về tay bạn." : `Từ ${timeOf(s.since)} mới công được tổng đàn này.`)];
+        : (open ? `Phá được tổng đàn này trước ${timeOf(nextWarEnd(t))} thì sách về tay bạn.` : `Từ ${timeOf(s.since)} mới công được tổng đàn này.`)];
     }
   }
 }

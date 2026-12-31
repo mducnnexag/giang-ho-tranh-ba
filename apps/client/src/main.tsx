@@ -18,6 +18,7 @@ import { errorText, type Net, type NetEvents, type Order } from "./net/net";
 import type { Place } from "./scene/labels";
 import { World } from "./scene/world";
 import { Hud, type Choice, type HudActions, type HudState } from "./ui/Hud";
+import { scrollNews } from "./ui/scroll-news";
 import { duration } from "./ui/text";
 
 const DEMO = import.meta.env.VITE_OFFLINE === "1";
@@ -213,6 +214,10 @@ const events: NetEvents = {
     game.apply(m);
     if (net) cues.hear(m, net.now());
     if (m.t === "bao") return toast(m.noiDung);
+    if (m.t === "biKip" && game.me) {
+      const news = scrollNews(m, game.me.id);
+      if (news) toast(news.text, news.bad);
+    }
     if (m.t === "chao" && !m.toi && state.hasCode) set({ hasCode: false });
     if (game.me && !landed) {
       landed = true;

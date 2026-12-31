@@ -202,7 +202,7 @@ export class Realm {
       this.dirty.add(WORLD_ROW);
     }
     for (const a of this.armies.values()) this.schedule(a);
-    if (!this.hadScroll) { this.scroll = newScroll(this.seed, now); this.dirty.add(SCROLL_ROW); }
+    if (!this.hadScroll) { this.scroll = newScroll(this.seed, now); this.dirty.add(SCROLL_ROW); this.clearCampsNear(this.scroll.place, now); }
     if (this.scrollNow && this.scroll.phase === "cho") this.scroll.when = Math.min(this.scroll.when, now + 5000);
     this.botAt ||= now;
     for (const id of this.turns.keys()) this.turns.set(id, nextBotTurn(id, this.botAt));
@@ -788,7 +788,7 @@ export class Realm {
 
   private moveCamp(slot: number, lan: number, tu: number): void {
     const others = [...this.camps.values()].filter((c) => c.id !== CAMP_ID + slot).map((c): Point => [c.x, c.z]);
-    const c = placeCamp(slot, lan, tu, [...this.bases(), ...others], this.seed);
+    const c = placeCamp(slot, lan, tu, [...this.bases(), ...others, this.scroll.place], this.seed);
     this.camps.set(c.id, c);
     this.news.trai.add(c.id);
     this.dirty.add(CAMP_ROW);
@@ -859,9 +859,12 @@ export class Realm {
       }
       if (got) {
         this.endPeace(this.players.get(got.owner)!);
+        if (got.state !== "di" && got.state !== "ve") got.speed = this.speedOf(got, t); // đang đứng: để máy người chơi tính đúng giờ về
         this.touch(got);
       }
     }
+    // Chỗ sách ra phải trống, đừng để nằm giữa trại sơn tặc
+    if (s.phase === "cho" || events.some((e) => e.type === "hien")) this.clearCampsNear(s.place, t);
     if (s.phase === "dat") for (const a of [...this.armies.values()].sort((x, y) => x.id - y.id)) this.grab(a, t);
   }
 

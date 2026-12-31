@@ -1,4 +1,4 @@
-import { BASE_ID, CONFIG, SECTS, advanceEconomy, armySlots, arrivalTime, findPath, kindOf, marchSpeed, pathLength, positionAt, shorten, travelTime, type Camp, type Economy, type Point, type HeroId, type Report, type TroopId } from "@giang-ho/core";
+import { BASE_ID, CONFIG, SECTS, WAR_HOURS, advanceEconomy, armySlots, arrivalTime, carriesScroll, findPath, kindOf, marchSpeed, pathLength, positionAt, shorten, travelTime, type Camp, type Economy, type Point, type HeroId, type Report, type TroopId } from "@giang-ho/core";
 import type { ArmyView, BaseView, BattleView, Me, ServerMessage, TrapView } from "@giang-ho/protocol";
 
 export interface Plan {
@@ -22,6 +22,8 @@ export class Game {
   reports: Report[] = [];
   /** Báo cáo có mã lớn hơn số này là chưa đọc */
   readUpTo = 0;
+  /** Tình hình bí kíp, null khi máy chủ chưa báo */
+  scroll: (ServerMessage & { t: "biKip" }) | null = null;
   /** Tăng mỗi khi danh sách thay đổi, để phần vẽ biết lúc nào cần dựng lại */
   version = 0;
   /** Trại đổi thì hiếm, tách riêng để khỏi dựng lại cây cối mỗi giây */
@@ -31,6 +33,7 @@ export class Game {
     switch (m.t) {
       case "chao":
         this.setMe(m.toi);
+        if (m.gioChien) [WAR_HOURS.from, WAR_HOURS.to] = m.gioChien;
         break;
       case "toi":
         this.setMe(m.toi);
@@ -59,9 +62,24 @@ export class Game {
         this.reports = [...m.bao.filter((r) => !known.has(r.id)), ...this.reports].sort((a, b) => b.id - a.id).slice(0, CONFIG.report.keep);
         break;
       }
+      case "biKip":
+        this.scroll = m;
+        break;
       default: return;
     }
     this.version++;
+  }
+
+  /** Sách đang ở đâu: chỗ nằm, đạo quân đang mang, hay tổng đàn đang giữ. */
+  scrollAt(now: number): Point | null {
+    const s = this.scroll?.sach, a = s?.phase === "mang" ? this.armies.get(s.army!) : undefined;
+    if (a) { const p = positionAt(a, now); return [p.x, p.z]; }
+    return s?.place ?? this.scroll?.nha ?? null;
+  }
+
+  /** Tên người có dính tới bí kíp, kể cả người ở xa chưa thấy bao giờ. */
+  scrollName(id: number): string {
+    return this.scroll?.ten[id] ?? this.bases.get(id)?.name ?? "Một môn phái";
   }
 
   private setMe(me: Me | null): void {
@@ -119,7 +137,7 @@ export class Game {
   plan(target: Point, gap: number, now: number, from?: ArmyView, he?: TroopId): Plan | null {
     if (!this.me) return null;
     const at = from && positionAt(from, now);
-    let path = findPath(at ? [at.x, at.z] : this.me.base, target, SECTS[this.me.sect].crossesMountains);
+    let path = findPath(at ? [at.x, at.z] : this.me.base, target, SECTS[this.me.sect].crossesMountains && !(from && this.scroll && carriesScroll(this.scroll.sach, from.id)));
     if (path && gap) path = shorten(path, gap);
     if (!path || pathLength(path) < CONFIG.march.minDistance) return null;
     return { to: path.at(-1)!, path, ms: travelTime(path, from?.speed || marchSpeed(from?.he ?? he ?? SECTS[this.me.sect].troop)) };

@@ -1,4 +1,4 @@
-import { CONFIG, HEROES, MAP, NO_MODS, SECTS, TIER_NAMES, TROOPS, TROOP_IDS, banditReward, campTroops, countTroops, forecast, heroMods, heroSpells, inWarHours, nextWarStart, troopsOf, type Part, type Tiers, type TroopId } from "@giang-ho/core";
+import { CONFIG, HEROES, MAP, NO_MODS, SECTS, TIER_NAMES, TROOPS, TROOP_IDS, banditReward, campTroops, countTroops, forecast, heroMods, heroSpells, inWarHours, nextWarStart, scrollExposed, troopsOf, type Part, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ComponentChildren } from "preact";
 import type { Game } from "../game/game";
 import type { Place } from "../scene/labels";
@@ -10,6 +10,7 @@ const RING = { outer: "Vùng ngoài", inner: "Vùng trong", center: "Trung tâm"
 /** Vì sao chưa đánh được thứ này. null = đánh được */
 function barred(g: Game, p: Place, now: number): string | null {
   const shield = p.type === "base" ? g.bases.get(p.id)?.bao ?? 0 : 0;
+  if (p.type === "base" && g.scroll && scrollExposed(g.scroll.sach, p.id, now)) return null;
   if (p.type === "base" && shield > now) return `Đang được bảo hộ, còn ${duration(shield - now)}.`;
   if (p.type === "base" && !inWarHours(now)) return `Chỉ công được tổng đàn từ 20:00 đến 22:00. Còn ${duration(nextWarStart(now) - now)}.`;
   return null;
@@ -137,8 +138,9 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     );
   } else {
     if (!g.me) return null;
-    title = where(place.x, place.z);
-    kind = `Điểm đến ${Math.round(place.x)}, ${Math.round(place.z)}`;
+    const book = g.scroll?.sach.place, here = !!book && Math.hypot(book[0] - place.x, book[1] - place.z) < 0.5;
+    title = here ? "Bí kíp" : where(place.x, place.z);
+    kind = here ? `Ở ${where(place.x, place.z)}. Tới nơi rồi đứng yên thì nhặt được` : `Điểm đến ${Math.round(place.x)}, ${Math.round(place.z)}`;
     const left = SECTS[g.me.sect].traps - g.traps.filter((b) => b.cuaToi && b.het > s.now).length;
     body = SECTS[g.me.sect].traps > 0 && <button type="button" class="ghost" disabled={s.sending || left <= 0} onClick={a.trap}>{left > 0 ? `Đặt bẫy ở đây (còn ${left})` : "Đã đặt hết bẫy"}</button>;
   }

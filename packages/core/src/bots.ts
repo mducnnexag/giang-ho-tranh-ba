@@ -7,7 +7,7 @@ import {
 } from "./economy";
 import { BUILDING_IDS, banditReward, type BuildingId, type Tier } from "./economy-config";
 import { HERO_IDS, heroMods, heroSpells, type HeroId, type OwnedHero } from "./heroes";
-import { DAY_MS, WAR_HOURS, vnAt, vnDay, vnTime } from "./hours";
+import { DAY_MS, WAR_HOURS, inWarHours, vnAt, vnDay, vnTime } from "./hours";
 import { cellAt } from "./map";
 import { positionAt } from "./march";
 import { autoMuster, forecast, type Muster } from "./muster";
@@ -37,8 +37,9 @@ export const BOT = {
   /** Giữ quân tới chừng này phần sức chứa rồi mới xây, và nhiều nhất chừng này phần */
   fill: { first: 0.5, full: 0.85 },
   camp: {
-    /** Mỗi ngày dẹp nhiều nhất chừng này trại, tùy bot và tùy hôm */
+    /** Mỗi ngày dẹp nhiều nhất chừng này trại, tùy bot và tùy hôm, chia đều từ giờ `spread[0]` tới `spread[1]` để lúc nào cũng có quân qua lại */
     perDay: [8, 14],
+    spread: [6, 19],
     /** Chỉ dẹp trại trong tầm này, và chỉ khi tính ra còn ít nhất chừng này phần quân */
     range: 70,
     keep: 0.75,
@@ -214,6 +215,7 @@ export function isBotPrey(realm: Realm, a: Army, us: Part, now: number): boolean
 /** Từ sát giờ tranh đoạt tới 22:00 thì quân ở nhà. */
 export function botCurfew(now: number): boolean {
   const day = vnDay(now);
+  if (WAR_HOURS.to - WAR_HOURS.from >= 24) return false; // bản chơi thử mở cả ngày
   return now >= vnAt(day, WAR_HOURS.from) - BOT.curfewMin * MINUTE && now < vnAt(day, WAR_HOURS.to);
 }
 /** Tối nay bot này có ra tranh bí kíp không. */
@@ -254,7 +256,7 @@ export function botPlay(realm: Realm, id: number, now: number, rng: () => number
     realm.setTrap(id, [p.base[0] + Math.cos(goc) * xa, p.base[1] + Math.sin(goc) * xa], now);
   }
 
-  const home = botCurfew(now), scrolling = home && scroll !== null && scroll.phase !== "giu" && botWantsScroll(id, now);
+  const home = botCurfew(now), scrolling = (home || inWarHours(now)) && scroll !== null && scroll.phase !== "giu" && botWantsScroll(id, now);
   for (const a of mine()) {
     const waiting = scrolling && scroll.phase === "dat" && a.state !== "ve" && dist(a.path.at(-1)!, scroll.place!) <= SCROLL.reach;
     const chasing = scrolling && scroll.phase === "mang" && a.muc === scroll.army;
@@ -266,7 +268,8 @@ export function botPlay(realm: Realm, id: number, now: number, rng: () => number
   const { hour } = vnTime(now), today = vnDay(now), huntHour = BOT.hunt.from + Math.floor(hash2(id, today, 31) * (BOT.hunt.to - BOT.hunt.from));
   // Còn được bảo hộ người mới thì bot cũng không gây sự, và chưa rời trại quá số chuyến trong ngày
   let hunting = hour === huntHour && p.moi <= now && rng() < BOT.hunt.chance;
-  const [few, many] = BOT.camp.perDay, most = few + Math.floor(hash2(id, today, 53) * (many - few + 1));
+  const [few, many] = BOT.camp.perDay, all = few + Math.floor(hash2(id, today, 53) * (many - few + 1));
+  const [dawn, dusk] = BOT.camp.spread, most = Math.min(all, 1 + Math.floor((all * Math.max(0, now - vnAt(today, dawn))) / ((dusk - dawn) * 3_600_000)));
   let trips = p.trai[0] === today ? p.trai[1] : 0;
   for (let slot = 0; slot < armySlots(e); slot++) {
     if (realm.armyOf(id, slot)) continue;

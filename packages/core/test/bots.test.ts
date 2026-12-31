@@ -116,7 +116,7 @@ it("mười bot chơi 7 ngày: lên Tổng Đàn 5-7, đúng luật, nhẹ ổ �
     expect(p.eco.hiepKhach.length).toBeGreaterThanOrEqual(2);
     expect(p.eco.viec.xong).toBeGreaterThan(15);
     expect(countTroops(p.eco.quan)).toBeGreaterThan(2500);
-    expect(p.trai[1]).toBeGreaterThan(5);
+    expect(p.trai[1]).toBeGreaterThan(2); // mới 12 giờ trưa, còn nửa số chuyến để dành buổi chiều
   }
   // Tối nào cũng ở nhà. Người đi xa lúc 19:40 có thể về trễ vài phút
   expect(nights).toBeGreaterThan(500);

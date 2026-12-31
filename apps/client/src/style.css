@@ -24,6 +24,7 @@ button:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; }
 .label.base, .label.army { background: rgb(29 43 42 / 0.82); color: #fdf8e8; font-weight: 600; font-size: 13px; padding: 1px 8px; border-radius: 3px; }
 .label.army { border-left: 3px solid #fdf8e8; }
 .label.camp { color: #4a2417; font-weight: 600; font-size: 12.5px; padding: 0 6px; text-shadow: 0 0 3px #f3f1e3, 0 0 6px #f3f1e3, 0 0 10px #f3f1e3; }
+.label.scroll { background: #ffd05a; color: var(--ink); font-weight: 600; font-size: 13px; padding: 2px 9px; border-radius: 3px; box-shadow: 0 0 0 1.5px var(--ink); }
 .label.hostile { background: var(--seal); border-left-color: #ffd9b0; }
 .label.mine { background: #fff3cf; color: var(--ink); box-shadow: 0 0 0 1.5px var(--ink); }
 .label.army.mine { border-left: 0; }

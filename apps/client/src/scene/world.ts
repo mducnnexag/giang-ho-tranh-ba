@@ -11,6 +11,7 @@ import { Ground } from "./ground";
 import { Labels, type Place } from "./labels";
 import { createLandmarks } from "./landmarks";
 import { Scatter, type Clearing } from "./scatter";
+import { ScrollMark } from "./scroll-mark";
 import { Terrain } from "./terrain";
 import { createWater } from "./water";
 
@@ -59,6 +60,7 @@ export class World {
   private bases!: Bases;
   private camps!: Camps;
   private ground!: Ground;
+  private scrollMark!: ScrollMark;
   private areaKey = "";
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -111,6 +113,8 @@ export class World {
     this.camps = new Camps(this.ground, this.labels, clear("trai"));
     this.armies = new Armies(this.ground, this.labels, now());
     this.scene.add(this.bases.group, this.camps.group, this.armies.group);
+    this.scrollMark = new ScrollMark(this.ground, this.labels);
+    this.scene.add(this.scrollMark.group);
   }
 
   preview(plan: Plan | null): void {
@@ -175,6 +179,7 @@ export class World {
       this.bases.update(this.game, this.rig, this.frustum);
       this.camps.update(this.game, this.now(), this.rig, this.frustum);
       this.armies.update(this.game, this.now(), ms / 1000, this.rig, this.frustum, this.canvas.clientWidth, this.canvas.clientHeight);
+      this.scrollMark.update(this.game, this.now(), this.rig, (id) => this.armyPosition(id));
       this.reportArea();
     }
     this.scatter.update(this.rig.distance < FULL_TREES ? "full" : "lite", near, this.frustum);
@@ -274,6 +279,8 @@ export class World {
     for (const b of this.game?.bases.values() ?? []) if (!far || b.id === me) look({ type: "base", id: b.id }, b.x, b.z, Math.max(3.4, small));
     if (best) return best;
     if (!far) for (const c of this.game?.camps.values() ?? []) if (c.tu <= this.now()) look({ type: "camp", id: c.id }, c.x, c.z, Math.max(2.4, small));
+    const book = this.game?.scroll?.sach.place;
+    if (book && !far) look({ type: "ground", x: book[0], z: book[1] }, book[0], book[1], Math.max(2.4, small));
     if (best) return best;
     if (far) {
       const region = regionAt(x, z);

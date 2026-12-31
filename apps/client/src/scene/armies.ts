@@ -80,12 +80,12 @@ export class Armies {
     const list: Route[] = [], threats = new Set(game.incoming()), own = [...game.armies.values()].filter((a) => a.owner === game.me?.id).length;
     const keep = new Set<string>();
     for (const a of game.armies.values()) {
-      const mine = a.owner === game.me?.id, key = `army${a.id}`, hostile = threats.has(a);
+      const mine = a.owner === game.me?.id, key = `army${a.id}`, hostile = threats.has(a), book = game.scroll?.sach.army === a.id; // mang bí kíp thì đã có nhãn riêng
       if (a.path.length > 1 && !(mine && this.plan)) list.push({ path: a.path, color: mine ? MINE : hostile ? FOE : SECTS[a.sect].color, alpha: mine || hostile ? 1 : 0.62, t0: (a.t0 - this.epoch) / 1000, speed: a.speed });
       keep.add(key);
       const m = this.at.get(a.id) ?? { pos: new THREE.Vector3(), turn: NaN };
       this.at.set(a.id, m);
-      this.labels.set(key, { place: { type: "army", id: a.id }, text: mine ? (own > 1 ? `Đạo ${a.slot + 1}` : "Quân của bạn") : `Quân ${a.name}`, kind: mine ? "army mine" : hostile ? "army hostile" : "army", pos: m.pos, levels: mine || hostile ? ["near", "mid", "far"] : ["near", "mid"], rank: mine ? 1 : hostile ? 2 : 40 });
+      this.labels.set(key, { place: { type: "army", id: a.id }, text: mine ? (own > 1 ? `Đạo ${a.slot + 1}` : "Quân của bạn") : `Quân ${a.name}`, kind: mine ? "army mine" : hostile ? "army hostile" : "army", pos: m.pos, levels: book ? [] : mine || hostile ? ["near", "mid", "far"] : ["near", "mid"], rank: mine ? 1 : hostile ? 2 : 40 });
     }
     for (const id of this.at.keys()) if (!game.armies.has(id)) this.at.delete(id);
     this.labels.prune("army", keep);

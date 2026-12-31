@@ -10,6 +10,7 @@ import { Join, SaveCode, SectMark, type JoinProps } from "./Join";
 import { MusterDialog } from "./Muster";
 import { Reports } from "./Reports";
 import { ResourceBar } from "./ResourceBar";
+import { ScrollPanel } from "./ScrollPanel";
 import { QuestPill, SectPanel, type SectActions, type SectTab } from "./SectPanel";
 import { SoundSettings } from "./SoundSettings";
 import { duration, num } from "./text";
@@ -149,6 +150,9 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
       {me && !busy && !s.panel && !s.picked && !s.showStats && <div class="quest-slot"><QuestPill economy={me.eco} now={s.now} onOpen={() => a.openSect("ky_nhan")} /></div>}
       {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} sending={s.sending} a={a.sect} />}
       {!busy && <Alarm s={s} a={a} />}
+      {me && !busy && !s.panel && s.game.scroll && (
+        <ScrollPanel scroll={s.game.scroll.sach} now={s.now} me={me.id} side={s.game.scroll.toi} nameOf={(id) => s.game.scrollName(id)} sideName={(id) => s.game.scroll!.phe[id] ?? ""} at={s.game.scrollAt(s.now)} onGo={a.goPoint} />
+      )}
       {!busy && s.picked && !s.panel && <Card s={s} a={a} place={s.picked} />}
       {!busy && s.panel === "bao_cao" && <Reports list={s.game.reports} readUpTo={s.game.readUpTo} now={s.now} onClose={a.closePanel} onGo={a.goPoint} />}
       {!busy && s.panel === "chon_quan" && fresh && <MusterDialog g={s.game} now={s.now} verb="Xuất quân" onGo={(m) => a.send(fresh, m)} onClose={a.closePanel} />}
