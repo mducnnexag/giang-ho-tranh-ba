@@ -61,7 +61,7 @@ export function ChatBox({ me, lines, hasGuild, onOpen, onSay }: ChatBoxProps) {
             {name}{fresh(c) > 0 && (c !== "bang" || hasGuild) && <b class="bao" aria-label={`${fresh(c)} tin mới`}>{fresh(c)}</b>}
           </button>
         ))}
-        <button type="button" class="dong-the" aria-label="Thu gọn" onClick={() => setOpen(false)}><span class="dau-x" /></button>
+        <button type="button" class="dong-the" aria-label="Thu gọn" onClick={() => setOpen(false)}><span class="nut-x" /></button>
       </div>
       <div class="log" role="log" tabIndex={0} ref={log} onScroll={(e) => { const k = e.currentTarget; stick.current = k.scrollHeight - k.scrollTop - k.clientHeight < 40; }}>
         {shown.length === 0 && <p class="nhat">Chưa ai nói gì.</p>}

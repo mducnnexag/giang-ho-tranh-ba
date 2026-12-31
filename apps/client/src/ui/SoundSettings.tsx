@@ -25,7 +25,7 @@ export function SoundSettings() {
   );
   return (
     <div class="sound-panel">
-      <h3>Âm thanh</h3>
+      <h3 class="vua-chu">Âm thanh</h3>
       {slider("Nhạc nền", "music")}
       {slider("Hiệu ứng", "effects")}
       <button type="button" class="nut" onClick={() => change(() => sound.toggle())}>{now.on ? "Tắt âm thanh" : "Bật âm thanh"}</button>

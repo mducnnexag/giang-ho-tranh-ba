@@ -10,6 +10,15 @@ export const overlap = (a: Box, b: Box): number => Math.max(0, Math.min(a.x + a.
 /** Vòng chọn dẹt vì bản đồ nhìn nghiêng */
 export const FLAT = 0.67;
 
+/** Chỗ gần nhất mà không đè lên món nào ở mép màn hình. Không có chỗ trống hẳn thì lấy chỗ đè ít nhất. */
+function clear(want: Box, avoid: Box[], view: Box): Box {
+  const moves = avoid.flatMap((k) => [{ y: k.y - want.h - 4 }, { x: k.x + k.w + 4 }, { x: k.x - want.w - 4 }, { y: k.y + k.h + 4 }]);
+  const cost = (b: Box) => (want.h ? avoid.reduce((s, k) => s + overlap(b, k) * 20, 0) : 0) + Math.hypot(b.x - want.x, b.y - want.y);
+  let best = inside(want, view), least = cost(best);
+  if (want.h && avoid.some((k) => overlap(best, k))) for (const m of moves) { const b = inside({ ...want, ...m }, view), c = cost(b); if (c < least) { least = c; best = b; } }
+  return best;
+}
+
 /**
  * Xếp thẻ và vòng nút quanh mục tiêu. Nút nằm dưới chân, thẻ nằm bên nào thoáng nhất.
  * Cả hai không bao giờ ra khỏi view, kể cả khi mục tiêu đã trôi khỏi màn hình.
@@ -18,15 +27,17 @@ export const FLAT = 0.67;
 export function around(t: Spot, view: Box, card: { w: number; h: number }, ring: { w: number; h: number }, avoid: Box[], last: Side | null = null): { card: Box; ring: Box; side: Side } {
   const wide = view.w > view.h, disc: Box = { x: t.x - t.r, y: Math.min(t.top, t.y - t.r * FLAT), w: t.r * 2, h: 0 };
   disc.h = t.y + t.r * FLAT - disc.y;
-  let arc = inside({ x: t.x - ring.w / 2, y: t.y + t.r * FLAT + 8, ...ring }, view);
-  // Trúng nút khác ở mép thì nhích lên trên
-  for (const b of avoid) if (ring.h && overlap(arc, b)) { const up = inside({ ...arc, y: b.y - ring.h - 4 }, view); if (!avoid.some((k) => overlap(up, k))) arc = up; }
+  const arc = clear({ x: t.x - ring.w / 2, y: t.y + t.r * FLAT + 8, ...ring }, avoid, view);
   const spots: [Side, number, number][] = [
     ["right", t.x + t.r + 20, t.y + 24 - card.h], ["left", t.x - t.r - 20 - card.w, t.y + 24 - card.h],
     ["above", t.x - card.w / 2, disc.y - card.h - 10], ["below", t.x - card.w / 2, arc.y + arc.h + 10],
   ];
   if (!wide) spots.push(...spots.splice(0, 2));
   let best: { card: Box; side: Side } | null = null, least = Infinity;
+  const weigh = (b: Box, side: Side, x: number, y: number, i: number) => {
+    const cost = overlap(b, arc) * 3 + overlap(b, disc) + avoid.reduce((s, k) => s + overlap(b, k) * 2, 0) + Math.hypot(b.x - x, b.y - y) * 4 + i * 120 + (last && side !== last ? 1500 : 0);
+    if (cost < least) { least = cost; best = { card: b, side }; }
+  };
   spots.forEach(([side, x, y], i) => {
     const want = { x, y, ...card };
     let b = inside(want, view);
@@ -35,8 +46,9 @@ export function around(t: Spot, view: Box, card: { w: number; h: number }, ring:
       const dodge = side === "right" ? inside({ ...b, x: arc.x + arc.w + 6 }, view) : side === "left" ? inside({ ...b, x: arc.x - card.w - 6 }, view) : b;
       if (overlap(dodge, arc) < overlap(b, arc)) b = dodge;
     }
-    const cost = overlap(b, arc) * 3 + overlap(b, disc) + avoid.reduce((s, k) => s + overlap(b, k) * 2, 0) + Math.hypot(b.x - x, b.y - y) * 4 + i * 120 + (last && side !== last ? 1500 : 0);
-    if (cost < least) { least = cost; best = { card: b, side }; }
+    weigh(b, side, x, y, i);
+    // Đè lên món ở mép màn hình thì thử trượt ra khỏi món đó
+    for (const k of avoid) if (overlap(b, k)) for (const move of [{ y: k.y + k.h }, { y: k.y - card.h }, { x: k.x + k.w }, { x: k.x - card.w }]) weigh(inside({ ...b, ...move }, view), side, x, y, i);
   });
   return { ...best!, ring: arc };
 }

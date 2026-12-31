@@ -6,13 +6,6 @@ import "@fontsource/alegreya-sans/latin-800.css";
 import "@fontsource/alegreya-sans/vietnamese-800.css";
 import "@fontsource/philosopher/latin-700.css";
 import "@fontsource/philosopher/vietnamese-700.css";
-// Hai phông cũ, chỉ còn các bảng chưa đổi áo dùng
-import "@fontsource/be-vietnam-pro/latin-400.css";
-import "@fontsource/be-vietnam-pro/vietnamese-400.css";
-import "@fontsource/be-vietnam-pro/latin-600.css";
-import "@fontsource/be-vietnam-pro/vietnamese-600.css";
-import "@fontsource/charm/latin-700.css";
-import "@fontsource/charm/vietnamese-700.css";
 import "./ui/skin/kit.css";
 import "./style.css";
 import { autoMuster, BASE_ID, CONFIG, HEROES, isQuestDone, MARTIALS, POST_ID, questCredits, SITE, SITE_LIST, type HeroId, type Point } from "@giang-ho/core";
@@ -50,7 +43,7 @@ const invite = new URLSearchParams(location.hash.slice(1)).get("moi") ?? "";
 const state: HudState = {
   net: DEMO ? { status: "demo" } : { status: "connecting" },
   game, now: Date.now(), view: null, stats: null, measuring: false, bench: null,
-  picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", look: null, sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code, luan: null,
+  picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", guildTab: "nguoi", look: null, sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code, luan: null,
 };
 const set = (patch: Partial<HudState>) => {
   if (patch.panel !== undefined && (patch.panel === "nam_bac") !== (state.panel === "nam_bac")) net?.watchArena(patch.panel === "nam_bac");
@@ -228,13 +221,16 @@ const actions: HudActions = {
   invite: (id) => void manage({ t: "moiVao", ten: game.people.get(id)![1] }, "Đã mời vào bang."),
   openGuild: () => {
     world.pick(null);
-    set({ panel: "bang" });
+    set({ panel: "bang", guildTab: "nguoi" });
   },
   openScroll: () => {
     world.pick(null);
     set({ panel: "bi_kip" });
   },
-  openNight: () => actions.openGuild(),
+  openNight: () => {
+    actions.openGuild();
+    set({ guildTab: "kinh" });
+  },
   say: (kenh, chu) => ask({ t: "noi", kenh, chu }),
   guild: {
     close: () => set({ panel: null }),

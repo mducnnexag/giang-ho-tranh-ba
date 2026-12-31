@@ -47,7 +47,7 @@ export function ResourceBar({ economy, now }: ResourceBarProps) {
   const [open, setOpen] = useState(false), at = useClock(now), e = economyAt(economy, at);
   const have = resourcesAt(e, at), rate = production(e), room = storage(e);
   return (
-    <div class="tai-nguyen">
+    <div class="tai-nguyen troi">
       <span class="dai" /><span class="chi" />
       <dl aria-label="Tài nguyên">
         {RESOURCE_IDS.map((id) => <Amount key={id} id={id} have={have[id]} room={room[id]} />)}

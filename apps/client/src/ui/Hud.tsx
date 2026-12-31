@@ -13,7 +13,7 @@ import { ChatBox } from "./ChatBox";
 import { Dock, Settings } from "./Dock";
 import { DuelDialog } from "./DuelDialog";
 import { Events } from "./Events";
-import { GuildPanel, type GuildActions } from "./GuildPanel";
+import { GuildPanel, type GuildActions, type GuildTab } from "./GuildPanel";
 import { Join, SaveCode, type JoinProps } from "./Join";
 import { MartialPanel, type MartialPanelProps } from "./MartialPanel";
 import { Medal, QuestLine } from "./Medal";
@@ -53,6 +53,8 @@ export interface HudState {
   nobody: string | null;
   panel: Panel;
   tab: SectTab;
+  /** Bảng bang hội mở ở thẻ nào */
+  guildTab: GuildTab;
   /** Công trình cần chỉ chỗ khi mở bảng Tổng đàn */
   look: BuildingId | null;
   sending: boolean;
@@ -127,7 +129,7 @@ function Guild({ s, a }: { s: HudState; a: HudActions }) {
   const g = s.game, me = g.me!, online = new Set(g.guild.online);
   if (!g.night) return null;
   return (
-    <GuildPanel now={s.now} me={me.id} guild={g.guild.bang} list={g.guilds} help={g.guild.nho} rallies={g.guild.hoi} sites={g.sites} sitesOpen={g.season?.pha.co.danhSon ?? true} night={g.night} freeSlots={g.freeSlots(s.now)} safe={Math.max(me.bao, me.moi)} on={a.guild}
+    <GuildPanel now={s.now} me={me.id} guild={g.guild.bang} list={g.guilds} help={g.guild.nho} rallies={g.guild.hoi} sites={g.sites} sitesOpen={g.season?.pha.co.danhSon ?? true} night={g.night} tab={s.guildTab} freeSlots={g.freeSlots(s.now)} safe={Math.max(me.bao, me.moi)} on={a.guild}
       player={(id) => { const p = g.people.get(id); return p ? { name: p[1], sect: p[2], base: [p[3], p[4]], online: online.has(id) } : null; }}
       jobs={me.eco.xay.map((j) => ({ viec: j.ct, total: j.t1 - j.t0, end: j.t1 }))} jobName={(v) => BUILDINGS[v as BuildingId]?.name ?? v}
       targetName={(muc) => { const t = targetName(g, muc) ?? "mục tiêu"; return t[0]!.toLocaleUpperCase("vi") + t.slice(1); }} />
@@ -150,7 +152,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
   return (
     <>
       {/* Mở bảng lớn thì chỉ còn dải tài nguyên. Đang chọn mục tiêu thì việc, sự kiện và trò chuyện lui đi. Chỉ giấu chứ không gỡ, để còn nhớ đã đọc tới đâu */}
-      <div class={`tp man-chinh${busy || s.panel ? " co-bang" : target ? " co-muc-tieu" : ""}${busy ? " dang-vao" : ""}`}>
+      <div class={`tp man-chinh${busy || s.panel || s.luan ? " co-bang" : target ? " co-muc-tieu" : ""}${busy ? " dang-vao" : ""}`}>
         <Medal s={s} a={a} />
         {me && !busy && <ResourceBar economy={me.eco} now={s.now} />}
         {me && !busy && <QuestLine s={s} a={a} />}
@@ -162,11 +164,11 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
         {me && !busy && <Alarm s={s} a={a} />}
         {target && <Card key={placeKey(target)} s={s} a={a} place={target} />}
       </div>
-      {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} look={s.look} sending={s.sending} a={a.sect} />}
+      {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} look={s.look} sending={s.sending} a={a.sect} help={s.game.guild.bang ? { asked: s.game.guild.nho.filter((h) => h.player === me.id && h.end > s.now).map((h) => h.viec as BuildingId), ask: a.guild.askHelp } : undefined} />}
       {me && !busy && s.panel === "vo_hoc" && <Martial s={s} a={a} />}
       {me && !busy && s.panel === "bang" && <Guild s={s} a={a} />}
       {me && !busy && s.panel === "bi_kip" && scroll && (
-        <div class="notices"><ScrollPanel scroll={scroll.sach} now={s.now} me={me.id} side={scroll.toi} nameOf={(id) => s.game.scrollName(id)} sideName={(id) => scroll.phe[id] ?? ""} at={s.game.scrollAt(s.now)} onGo={a.goPoint} {...{ onClose: a.closePanel }} /></div>
+        <ScrollPanel scroll={scroll.sach} now={s.now} me={me.id} side={scroll.toi} nameOf={(id) => s.game.scrollName(id)} sideName={(id) => scroll.phe[id] ?? ""} at={s.game.scrollAt(s.now)} onGo={a.goPoint} onClose={a.closePanel} />
       )}
       {!busy && s.panel === "bao_cao" && <Reports list={s.game.reports} readUpTo={s.game.readUpTo} now={s.now} onClose={a.closePanel} onGo={a.goPoint} />}
       {!busy && s.panel === "chon_quan" && fresh && <MusterDialog g={s.game} now={s.now} verb="Xuất quân" onGo={(m) => a.send(fresh, m)} onClose={a.closePanel} />}
@@ -177,7 +179,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
         <Join demo={s.net.status === "demo"} ready={s.net.status === "online" || s.net.status === "demo"} invite={s.invite} onJoin={a.join} onLogin={a.login} />
       )}
       {me && s.showCode && <SaveCode code={s.showCode.code} first={s.showCode.first} onDone={a.closeCode} />}
-      {me && !busy && s.luan && <DuelDialog key={`${s.luan.view.ben[0].id}-${s.luan.view.han}`} view={s.luan.view} tenDich={s.luan.ten} now={a.serverNow} busy={s.sending} onPick={a.pickStances} onClose={a.closeDuel} />}
+      {me && !busy && s.luan && <DuelDialog key={`${s.luan.view.ben[0].id}-${s.luan.view.han}`} view={s.luan.view} tenDich={s.luan.ten} now={a.serverNow} busy={s.sending} quan={(id) => s.game.armies.get(id)} onPick={a.pickStances} onClose={a.closeDuel} />}
       {s.toast && <p class={`toast tp troi${s.toast.bad ? " bad" : ""}`} role="alert" key={s.toast.text}><span class="dai" /><span class="chi" />{s.toast.bad && <b class="bao" aria-hidden="true">!</b>}{s.toast.text}</p>}
     </>
   );

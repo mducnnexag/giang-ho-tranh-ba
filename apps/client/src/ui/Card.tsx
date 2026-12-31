@@ -130,7 +130,7 @@ function Versus({ ta, dich, text = num(dich) }: { ta: number; dich: number; text
     </>
   );
 }
-const loss = (con: number): string => (con > 0.99 ? "dưới 1%" : `khoảng ${Math.round((1 - con) * 100)}%`);
+const loss = (con: number): string => (con > 0.99 ? "gần như không mất quân" : `mất khoảng ${Math.round((1 - con) * 100)}%`);
 const Guess = ({ good, children }: { good: boolean; children: ComponentChildren }) => <p class={`doan${good ? "" : " do"}`}><span class="sr">Dự đoán: </span>{children}</p>;
 
 function CampBody({ s, id }: { s: HudState; id: number }) {
@@ -139,7 +139,7 @@ function CampBody({ s, id }: { s: HudState; id: number }) {
   return (
     <>
       {mine ? <Versus ta={men(s.choices[0]!)} dich={n} /> : <p class="so">{num(n)} tên</p>}
-      {f && <Guess good={f.thang}>{f.thang ? `${f.con > 0.75 ? "Thắng dễ" : f.con > 0.4 ? "Thắng" : "Thắng sát nút"}, mất ${loss(f.con)}` : "Thua, hãy luyện thêm quân"}</Guess>}
+      {f && <Guess good={f.thang}>{f.thang ? `${f.con > 0.75 ? "Thắng dễ" : f.con > 0.4 ? "Thắng" : "Thắng sát nút"}, ${loss(f.con)}` : "Thua, hãy luyện thêm quân"}</Guess>}
       <p class="hang hai-dau"><span class="hang"><Icon ten={HE[he]} co={20} />{TROOPS[he].name}</span><span class="hang nhat">sợ<Icon ten={HE[fear]} co={20} chu={TROOPS[fear].name} />thắng<Icon ten={HE[beat]} co={20} chu={TROOPS[beat].name} /></span></p>
       <p class="hang hai-dau">{([["res-luong", r.luong, "Lương"], ["res-go", r.go, "Gỗ"], ["res-sat", r.sat, "Sắt"], ["res-danh-vong", r.danhVong, "Danh Vọng"]] as const).map(([ten, v, chu]) => <span class="hang" key={ten}><Icon ten={ten} co={20} chu={chu} />{num(v)}</span>)}</p>
     </>
@@ -166,7 +166,7 @@ function SiteBody({ s, id }: { s: HudState; id: number }) {
     <>
       <p class={ours ? "minh" : ""}>{holder ? (ours ? "Bang bạn đang giữ" : `Bang ${holder.name} đang giữ`) : "Lính gác trung lập"}{holder && h.shield > s.now && `, miễn chiến ${duration(h.shield - s.now)}`}.</p>
       {mine ? <Versus ta={men(s.choices[0]!)} dich={countTroops(npc)} /> : <p>{npc ? `${num(countTroops(npc))} lính gác, đủ cả ba hệ.` : guards.length ? `${guards.length}/${SITE.maxGuards} đạo quân giữ, ${many[0] === many[1] ? num(many[0]) : `khoảng ${range(many)}`} người.` : "Chưa có đạo quân nào ở lại giữ."}</p>}
-      {f && <Guess good={f.thang}>{f.thang ? `Thắng, mất ${loss(f.con)}` : "Đi một mình thì thua"}</Guess>}
+      {f && <Guess good={f.thang}>{f.thang ? `Thắng, ${loss(f.con)}` : "Đi một mình thì thua"}</Guess>}
       <p>{bonus ? <>Giữ được: <strong>{bonus.text}</strong>.</> : "Giữ được thì đi qua đây nhanh hơn 10%."}</p>
     </>
   );
@@ -275,8 +275,8 @@ function describe(s: HudState, a: HudActions, place: Place): Info | null {
 }
 
 const boxes = (root: DOMRect, list: string): Box[] => [...document.querySelectorAll(list)].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x - root.x, y: r.y - root.y, w: r.width, h: r.height }));
-/** Phần hình tràn ra ngoài khung thẻ: hai đuôi dải tên, nút đóng, nút Chi tiết */
-const OUT = { left: 16, top: 20, right: 24, bottom: 12, detail: 46 };
+/** Phần hình tràn ra ngoài khung thẻ: hai đuôi dải tên, nút đóng. Nút Chi tiết nằm dưới góc phải, mở ra rồi thì thành dòng Thu gọn trong thẻ. */
+const OUT = { left: 16, top: 20, right: 24, bottom: 12, detail: 82 };
 
 /** Thẻ giấy nhỏ và các nút tròn quanh nơi đang chọn. Bám theo mục tiêu mỗi khung hình, không bao giờ ra khỏi màn hình. */
 export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place }) {
@@ -287,8 +287,8 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     const step = () => {
       const el = root.current, t = a.spot(place), card = el?.querySelector<HTMLElement>(".card"), ring = el?.querySelector<HTMLElement>(".vong-nut"), mark = el?.querySelector<HTMLElement>(".vong-chon");
       if (!el || !t || !card) return;
-      const r = el.getBoundingClientRect(), low = card.querySelector(".chi-tiet") ? OUT.detail : OUT.bottom;
-      if (n++ % 15 === 0) avoid = boxes(r, ".man-chinh :is(.top, .tai-nguyen dl, .armies button, .flip, .where, .dock > .tron, .alarm)");
+      const r = el.getBoundingClientRect(), low = card.querySelector(".chi-tiet") && !card.classList.contains("mo") ? OUT.detail : OUT.bottom;
+      if (n++ % 15 === 0) avoid = boxes(r, ".man-chinh :is(.top, .tai-nguyen dl, .armies button, .flip, .muc-phong button, .where, .dock > .tron, .alarm)");
       const p = around({ x: t.x - r.x, y: t.y - r.y, r: t.r, top: t.top - r.y }, { x: 0, y: 0, w: r.width, h: r.height }, { w: card.offsetWidth + OUT.left + OUT.right, h: card.offsetHeight + OUT.top + low }, { w: ring?.offsetWidth ?? 0, h: ring?.offsetHeight ?? 0 }, avoid, side);
       side = p.side;
       card.style.transform = `translate(${Math.round(p.card.x + OUT.left)}px,${Math.round(p.card.y + OUT.top)}px)`;
@@ -320,7 +320,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
       )}
       <section class={`card the${more ? " mo" : ""}`} aria-label={info.title}>
         <header class="ten nho">{info.badge}<h2>{info.title}</h2></header>
-        <button type="button" class="dong-the" aria-label="Đóng" onClick={() => a.pick(null)}><span class="dau-x" /></button>
+        <button type="button" class="dong-the" aria-label="Đóng" onClick={() => a.pick(null)}><span class="nut-x" /></button>
         <div class="than">
           {info.kind && <p class="kind nhat">{info.kind}</p>}
           {info.who !== undefined && <Bounty g={g} id={info.who} now={s.now} />}
