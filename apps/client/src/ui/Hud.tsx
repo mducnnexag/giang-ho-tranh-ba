@@ -73,6 +73,8 @@ export interface HudActions {
   pick: (p: Place | null) => void;
   /** Nơi này đang ở đâu trên màn hình */
   spot: (p: Place) => Spot | null;
+  /** Cuộn bản đồ xuống cho nơi này thò ra dưới tấm thẻ đang cao tới y = need */
+  uncover: (p: Place, need: number) => void;
   /** Gọi step sau mỗi khung hình bản đồ. Trả về hàm để thôi gọi */
   follow: (step: () => void) => () => void;
   openSettings: () => void;

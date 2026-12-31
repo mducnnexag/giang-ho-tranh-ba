@@ -81,7 +81,8 @@ function Calendar({ p }: { p: P }) {
       {v.minhChu && <p class="canh-giua"><span class="nhat">Võ Lâm Minh Chủ</span> <b class="vua-chu">{v.minhChu.ten}{v.minhChu.toi && " (bạn)"}</b></p>}
       {v.pha.tuan === 4 && !v.minhChu ? (
         <div class="canh-giua">
-          <p class={c.luanKiem ? "thieu" : "tot"} title="Chỉ người đã ở bang từ lúc bắt đầu mới được chọn làm Minh Chủ">{c.luanKiem ? `Đang luận kiếm ở danh sơn trung tâm, còn ${span(seasonTime(v, SEASON.finalClose) - p.now)}` : p.now < final ? `Luận kiếm ở danh sơn trung tâm sau ${span(final - p.now)}` : "Luận kiếm đã xong"}</p>
+          <p class={c.luanKiem ? "thieu" : "tot"}>{c.luanKiem ? `Đang luận kiếm ở danh sơn trung tâm, còn ${span(seasonTime(v, SEASON.finalClose) - p.now)}` : p.now < final ? `Luận kiếm ở danh sơn trung tâm sau ${span(final - p.now)}` : "Luận kiếm đã xong"}</p>
+          {p.now < seasonTime(v, SEASON.finalClose) && <p class="nhat nho-chu">Vào bang sau giờ mở luận kiếm thì không được chọn làm Minh Chủ</p>}
           {v.luanKiem.length > 0 && <ol class="hang-nhat">{v.luanKiem.slice(0, 5).map((k, i) => <li key={k.ten}><span class="cap">{i + 1}</span><b>{k.ten}</b><span class={k.giu && c.luanKiem ? "tot" : "nhat"}>{k.giu && c.luanKiem ? "đang giữ" : "đã giữ"}</span><b>{span(k.ms)}</b></li>)}</ol>}
         </div>
       ) : w && <ul class="cua">{open.map(([ok, icon, text]) => <li key={text} class={ok ? "" : "dong-cua"}><Icon ten={icon} co={28} /><small>{text}</small><small class={ok ? "tot" : "nhat"}>{ok ? "đã mở" : "chưa mở"}</small></li>)}</ul>}
@@ -103,7 +104,7 @@ function Sides({ p }: { p: P }) {
           {me?.phe === id ? <p class="tot">phe bạn</p> : choose && me.quyen && <button type="button" class="nut" disabled={p.busy} onClick={() => p.onSide(id)}>{me.bang ? "Cả bang theo" : "Theo"} {SIDES[id].name}</button>}
         </section>
       ))}
-      <div class="nghieng" title={`Chạm vạch ${SEASON.skillAt[1]} và ${SEASON.skillAt[2]} bên phe mình thì mở kỹ năng 2 và 3.`}>
+      <div class="nghieng">
         <div class="can" style={{ "--at": `${50 + lean / 2}%` }}>{SEASON.skillAt.slice(1).flatMap((k) => [50 - k / 2, 50 + k / 2]).map((x) => <b key={x} style={{ left: `${x}%` }} />)}<i /></div>
         <p><b>{lean === 0 ? "Danh tiếng trung lập" : `Danh tiếng ${lean > 0 ? "Chính" : "Tà"} ${nf.format(Math.round(Math.abs(lean)))}`}</b></p>
         <p class="nhat nho-chu">Cướp tổng đàn thì về Tà. Dẹp trại, cứu viện thì về Chính.</p>

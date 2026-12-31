@@ -213,7 +213,8 @@ function Help({ p }: { p: P }) {
         {others.length ? <ul class="cuon">{others.map((h) => (
           <li key={h.id} class="dong-tin co-cuoi"><Icon ten={`ct-${h.viec}`} co={28} /><span><b>{nameOf(p, h.player)}</b><small>{p.jobName(h.viec)}, {duration(h.end - p.now)}</small></span><span class="cuoi">{h.by.includes(p.me) ? <i class="dau-dung" role="img" aria-label="Đã giúp" /> : `${h.by.length}/${GUILD.help.max}`}</span></li>
         ))}</ul> : <p class="nhat canh-giua">Anh em chưa nhờ việc nào</p>}
-        <button type="button" class={`nut${can.length ? " goi" : ""}`} disabled={!can.length} title="Mỗi lượt bớt 1% thời gian, ít nhất 1 phút" onClick={p.on.helpAll}>{can.length ? `Giúp tất cả (${can.length} việc)` : "Chưa có việc cần giúp"}</button>
+        <button type="button" class={`nut${can.length ? " goi" : ""}`} disabled={!can.length} onClick={p.on.helpAll}>{can.length ? `Giúp tất cả (${can.length} việc)` : "Chưa có việc cần giúp"}</button>
+        <small class="nhat canh-giua">Mỗi lượt giúp bớt 1% thời gian, ít nhất 1 phút</small>
       </div>
     </div>
   );
@@ -268,7 +269,7 @@ function Sites({ p, g, mine }: { p: P; g: Guild; mine: GuildMember }) {
             <p class="tot">{SITE_BONUS[s.id]!.text}</p>
             <p class="nhat hoa-dau">{status(s.id)}{h && h.shield > p.now && `, miễn chiến ${duration(h.shield - p.now)}`}</p>
             {ours && (
-              <div class="muc-thu" title="Thu càng nhẹ, quân giữ càng được thêm thủ">
+              <div class="muc-thu">
                 {boss(mine) && <button type="button" class="tron-nut" aria-label="Giảm mức thu" disabled={h.rate <= SITE.minRate} onClick={() => p.on.setRate(s.id, h.rate - 1)}>−</button>}
                 <p>Mức thu <b class="so-to">{h.rate}%</b><small class="nhat">thu nhẹ thì thủ mạnh hơn</small></p>
                 {boss(mine) && <button type="button" class="tron-nut" aria-label="Tăng mức thu" disabled={h.rate >= SITE.maxRate} onClick={() => p.on.setRate(s.id, h.rate + 1)}>+</button>}

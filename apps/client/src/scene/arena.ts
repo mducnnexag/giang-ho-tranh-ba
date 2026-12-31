@@ -1,6 +1,7 @@
 import { ARENA, ARENA_SIDES, SECTS, SECT_IDS, TROOP_IDS, createRng, hash2, type ArenaTarget, type ArenaViewData, type SectId, type TroopId } from "@giang-ho/core";
 import * as THREE from "three";
 import { MapControls } from "three/examples/jsm/controls/MapControls.js";
+import { HE, iconUrl } from "../ui/Icon";
 import { MIST, env, initAtmosphere, withAtmosphere } from "./atmosphere";
 import { blow, Crowd, manMaterial, Models } from "./models";
 import { Pool } from "./pool";
@@ -198,11 +199,11 @@ export class ArenaScene {
     return { el, name, bar, key: "", pos, w: 0, h: 0, x: 0, y: 0, on: false, rank: kind === "point" ? 1 : 9, target };
   }
 
-  private write(t: Tag, text: string, kind: string, fill: number): void {
-    const key = `${text}|${kind}`;
+  private write(t: Tag, text: string, kind: string, fill: number, icon = ""): void {
+    const key = `${text}|${kind}|${icon}`;
     if (key !== t.key) {
       t.key = key;
-      t.name.textContent = text;
+      t.name.replaceChildren(...(icon ? [Object.assign(new Image(16, 16), { src: iconUrl(icon)!, className: "i16", alt: "" })] : []), text);
       t.el.className = `atag ${kind}${t.on ? " on" : ""}`;
       t.w = t.el.offsetWidth;
       t.h = t.el.offsetHeight;
@@ -236,7 +237,7 @@ export class ArenaScene {
       const u = this.units[i]!, me = m.toi?.id === i;
       u.tag.target = mine !== null && q.phe !== mine ? { loai: "danh", id: i } : null;
       u.tag.rank = me ? 0 : q.bot ? 4 : 2;
-      this.write(u.tag, me ? "Bạn" : q.bot ? LETTER[q.he] : `${LETTER[q.he]} ${q.ten}`, `unit ${q.phe ? "bac" : "nam"}${me ? " me" : ""}`, q.n / ARENA.troops);
+      this.write(u.tag, me ? "Bạn" : q.bot ? "" : q.ten, `unit ${q.phe ? "bac" : "nam"}${me ? " me" : ""}`, q.n / ARENA.troops, HE[q.he]);
     });
     m.cuDiem.forEach((c, i) => this.write(this.points[i]!, ARENA.points[i]!.name, `point ${c.giu === null ? "" : c.giu ? "bac" : "nam"} ${c.muc < 0 ? "tobac" : "tonam"}`, Math.abs(c.muc) / ARENA.captureSeconds));
   }
@@ -437,5 +438,3 @@ export class ArenaScene {
     this.labels.replaceChildren();
   }
 }
-
-const LETTER: Record<TroopId, string> = Object.fromEntries(TROOP_IDS.map((h) => [h, { quyen: "Q", khinh: "K", am: "Á" }[h]])) as Record<TroopId, string>;

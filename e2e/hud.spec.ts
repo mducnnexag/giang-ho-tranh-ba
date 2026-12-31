@@ -160,6 +160,15 @@ for (const [width, height] of SCREENS) {
       await frames(page, 18);
       expect.soft((await touchZones(page)).filter((b) => !b.big), "nút quá nhỏ hoặc bị nút khác đè").toEqual([]);
       await page.getByRole("button", { name: "Chi tiết" }).click();
+      if (width < height) {
+        // Thẻ dài ra thì bản đồ cuộn xuống đúng phần bị che
+        await page.waitForFunction(() => !(window as any).world.rig.flying);
+        await frames(page, 18);
+        const gap = await page.evaluate((id) => (window as any).world.spot({ type: "camp", id }).top - document.querySelector(".card")!.getBoundingClientRect().bottom, camp.id);
+        expect.soft(gap, "thẻ mở rộng không che mục tiêu").toBeGreaterThanOrEqual(0);
+        expect.soft(gap, "chỉ cuộn đúng phần bị che").toBeLessThan(40);
+        expect.soft(await clashes(page), "mở phần chi tiết").toEqual([]);
+      }
       for (const [fx, fy] of [[0.5, 0.5], [0.94, 0.5], [0.06, 0.94], [0.94, 0.06]] as const) {
         await put(fx, fy);
         await frames(page, 18);
@@ -198,4 +207,35 @@ test("menu gập lại được và nhớ cho lần sau", async ({ page }) => {
   await expect(page.getByRole("button", { name: /^Bang hội/ })).toBeHidden();
   await page.getByRole("button", { name: /^Mở menu/ }).click();
   await expect(page.getByRole("button", { name: /^Bang hội/ })).toBeVisible();
+});
+
+test.describe("thưởng bay về thanh tài nguyên", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+  /** Cho thưởng bay từ một chỗ giữa màn hình, trả về số icon của từng lần và đường đi đo được. */
+  const reward = (page: Page, times: number) => page.evaluate(async (times) => {
+    const w = window as any, from = { x: 300, y: 260 }, t0 = performance.now();
+    const sent = Array.from({ length: times }, () => w.fly({ luong: 120, go: 80, sat: 40, danhVong: 3 }, from) as number), icons = [...document.querySelectorAll<HTMLElement>(".bay img")], box = (e: Element) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2] as const; };
+    const cells = [...document.querySelectorAll(".tai-nguyen [data-tn] img")].map(box), way = icons.map((e) => e.getAnimations()[0]!.effect!.getComputedTiming());
+    // Tua từng icon tới giữa đường rồi tới cuối đường để đo, không phải canh giờ
+    const at = icons.map((e, i) => { const a = e.getAnimations()[0]!; a.pause(); a.currentTime = way[i]!.delay! + (way[i]!.duration as number) / 2; const mid = box(e); a.currentTime = way[i]!.endTime as number - 0.01; const end = box(e); a.currentTime = 0; a.play(); return { mid, end }; });
+    await Promise.all(icons.flatMap((e) => e.getAnimations()).map((a) => a.finished));
+    return {
+      sent, icons: icons.length, left: document.querySelectorAll(".bay img").length, took: performance.now() - t0, longest: Math.max(...way.map((k) => k.endTime as number), 0), shortest: Math.min(...way.map((k) => k.duration as number)),
+      miss: Math.max(...at.map(({ end }) => Math.min(...cells.map((c) => Math.hypot(c[0] - end[0], c[1] - end[1])))), 0),
+      bend: Math.min(...at.map(({ mid, end }) => { const dx = end[0] - from.x, dy = end[1] - from.y; return Math.abs((mid[0] - from.x) * dy - (mid[1] - from.y) * dx) / Math.hypot(dx, dy); })),
+    };
+  }, times);
+
+  test("icon bay cong về đúng ô, không quá 12 cái cùng lúc, bay xong thì dọn sạch", async ({ page }) => {
+    await open(page);
+    const one = await reward(page, 1);
+    expect(one).toMatchObject({ sent: [8], icons: 8, left: 0 });
+    expect(one.shortest).toBeGreaterThanOrEqual(600);
+    expect(one.longest).toBeLessThanOrEqual(900);
+    expect(one.miss, "tới đúng ô").toBeLessThan(2);
+    expect(one.bend, "đường cong chứ không thẳng").toBeGreaterThan(20);
+    expect(await reward(page, 3)).toMatchObject({ sent: [8, 4, 0], icons: 12, left: 0 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await page.evaluate(() => [(window as any).fly({ luong: 120 }, { x: 300, y: 260 }), document.querySelectorAll(".bay img").length])).toEqual([0, 0]);
+  });
 });

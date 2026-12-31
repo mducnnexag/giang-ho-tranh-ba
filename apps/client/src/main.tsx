@@ -8,7 +8,7 @@ import "@fontsource/philosopher/latin-700.css";
 import "@fontsource/philosopher/vietnamese-700.css";
 import "./ui/skin/kit.css";
 import "./style.css";
-import { autoMuster, BASE_ID, CONFIG, HEROES, isQuestDone, MARTIALS, POST_ID, questCredits, SITE, SITE_LIST, type HeroId, type Point } from "@giang-ho/core";
+import { autoMuster, BASE_ID, CONFIG, HEROES, isQuestDone, MARTIALS, POST_ID, questCredits, questReward, RESOURCE_IDS, resourcesAt, SITE, SITE_LIST, storage, type HeroId, type Point, type Report } from "@giang-ho/core";
 import type { ErrorCode, LuanView } from "@giang-ho/protocol";
 import { render } from "preact";
 import { Cues } from "./audio/cues";
@@ -24,6 +24,7 @@ import { barred } from "./ui/Card";
 import { Hud, type Choice, type HudActions, type HudState } from "./ui/Hud";
 import { scrollNews } from "./ui/scroll-news";
 import { questTalk } from "./ui/economy-text";
+import { fly, hold, middle, release, type Gain } from "./ui/reward";
 import { questPlace } from "./ui/SectPanel";
 import { duration } from "./ui/text";
 
@@ -115,12 +116,32 @@ function replan(): void {
 }
 
 /** Lệnh trong tổng đàn: giữ nguyên bảng đang mở, chỉ báo khi có lỗi. */
-async function manage(o: Order, done?: string): Promise<void> {
-  if (!net || state.sending) return;
+async function manage(o: Order, done?: string): Promise<boolean> {
+  if (!net || state.sending) return false;
   set({ sending: true });
   const e = await net.order(o);
   set({ sending: false });
   if (e) toast(errorText(e), true); else if (done) toast(done);
+  return !e;
+}
+
+/** Phần thưởng thật sự vào được kho. Loại nào đầy kho rồi thì không nhận thêm, nên cũng không bay. */
+function fits(gain: Gain): Gain {
+  const now = net!.now(), e = game.economy(now)!, have = resourcesAt(e, now), room = storage(e);
+  return { ...Object.fromEntries(RESOURCE_IDS.filter((id) => have[id] < room[id]).map((id) => [id, gain[id]])), danhVong: gain.danhVong };
+}
+
+/** Báo cáo có thưởng vừa tới: thưởng bay từ chỗ đánh, hoặc từ nút Bang hội nếu là kho bang chia. */
+function pay(r: Report): void {
+  const at = (r.loai === "su_kien" && middle(".dock .mon img[src*='bang-hoi']")) || world.edge(...r.o);
+  if (r.thuong) fly(r.thuong, at);
+}
+
+/** Nhận thưởng Kỳ Nhân: bay từ nút vừa bấm. Số trên thanh tài nguyên đợi icon tới nơi. */
+async function claim(): Promise<void> {
+  const gain = fits(questReward(game.economy(net!.now())!)), at = middle(".sect-panel .nut.goi", ".viec img");
+  hold();
+  if ((await manage({ t: "nhanThuong" }, "Đã nhận thưởng.")) && at) fly(gain, at); else release();
 }
 
 /** Gửi lệnh, trả về câu lỗi để hiện ngay chỗ nhập. */
@@ -159,6 +180,7 @@ const actions: HudActions = {
   zoomBy: (f) => world.rig.zoomBy(f),
   pick: (p) => world.pick(p),
   spot: (p) => world.spot(p),
+  uncover: (p, need) => world.center(p, need),
   follow: (step) => {
     world.onFrame = step;
     return () => { if (world.onFrame === step) world.onFrame = () => {}; };
@@ -302,7 +324,7 @@ const actions: HudActions = {
     train: (he, bac, so) => void manage({ t: "luyen", he, bac, so }),
     heal: (so) => void manage({ t: "chua", so }),
     recruit: (id) => void manage({ t: "chieuMo", id }, `${HEROES[id].name} đã theo bạn.`),
-    claim: () => void manage({ t: "nhanThuong" }, "Đã nhận thưởng."),
+    claim: () => void claim(),
     swap: () => void manage({ t: "doiViec" }),
     martial: () => {
       martialFrom = "mon_phai";
@@ -378,7 +400,10 @@ const actions: HudActions = {
 const events: NetEvents = {
   state: (s) => set({ net: s }),
   message: (m) => {
+    // Báo cáo cũ gửi lại lúc vào game thì không tính là vừa nhận
+    const paid = m.t === "baoCao" && landed ? m.bao.filter((r) => r.thuong && net!.now() - r.luc < 8000 && !game.reports.some((k) => k.id === r.id)) : [];
     game.apply(m);
+    paid.forEach(pay);
     if (net) cues.hear(m, net.now());
     if (m.t === "luanVo" || m.t === "chao") syncDuel();
     if (m.t === "bao") return rumor(m.noiDung);
@@ -425,7 +450,7 @@ async function start(): Promise<void> {
     if (state.panel === "mua" && tick % 20 === 0) net!.askSeason();
     if (++tick % 4 === 0 && destination(state.picked)) replan(); else set({});
   }, 500);
-  if (import.meta.env.DEV || new URLSearchParams(location.hash.slice(1)).has("do")) Object.assign(window, { world, game, net, now: () => net!.now() });
+  if (import.meta.env.DEV || new URLSearchParams(location.hash.slice(1)).has("do")) Object.assign(window, { world, game, net, fly, now: () => net!.now() });
 }
 
 start().catch((e: unknown) => {
