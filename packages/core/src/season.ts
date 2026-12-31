@@ -1,4 +1,5 @@
-import { NO_MODS, type Mods } from "./combat";
+import { NO_MODS, countTroops, share, troopsOf, type Casualties, type Mods, type Troops } from "./combat";
+import { TROOP_IDS } from "./config";
 import { hash2 } from "./rng";
 import {
   SEASON_DEEDS, SEASON_GUILD_DEEDS, NORMAL_RULES, SEASON, SEASON_RULES, SEASON_RULE_IDS, SIDES, SEASON_TITLES,
@@ -298,6 +299,22 @@ export function sideMods(s: SeasonState, id: number, now: number): Mods {
 /** Phần quân trọng thương được tính lại thành bị thương nhẹ sau một trận. */
 export const sideHeal = (s: SeasonState, id: number, won: boolean, now: number): number => sideSkills(s, id, now).reduce((n, k) => n + k.heal[won ? 0 : 1], 0);
 
+/** Thương vong sau khi tính luật mùa và kỹ năng phe: bớt người chết thành trọng thương, bớt trọng thương thành bị nhẹ. */
+export function softened(c: Casualties, tyLeChet: number, heal: number): Casualties {
+  if (tyLeChet === 1 && !heal) return c;
+  const move = (from: Troops, to: Troops, part: number): [Troops, Troops] => {
+    const cells = TROOP_IDS.flatMap((h) => from[h]), n = share(Math.round(countTroops(from) * Math.min(1, Math.max(0, part))), cells);
+    const map = (q: Troops, sign: number): Troops => {
+      const out = troopsOf("quyen", [0, 0, 0]);
+      TROOP_IDS.forEach((h, i) => q[h].forEach((v, k) => (out[h][k] = v + sign * n[i * 3 + k]!)));
+      return out;
+    };
+    return [map(from, -1), map(to, 1)];
+  };
+  const [chet, more] = move(c.chet, c.nang, 1 - tyLeChet), [nang, con] = move(more, c.con, heal);
+  return { con, nang, chet, nhe: c.nhe + countTroops(more) - countTroops(nang) };
+}
+
 export interface SeasonEvent {
   loai: DeedId;
   nguoi: number;
@@ -319,7 +336,8 @@ export function seasonEvent(s: SeasonState, e: SeasonEvent, now: number): void {
   if (e.loai === "nam_bac") m.tran += points;
   gain(s, m, points);
   if (e.loai === "cuop") raid(s, e.nguoi, m, now);
-  if (e.loai === "ha_quan" && e.nan !== undefined) hunt(s, e.nguoi, m, e.nan);
+  // Thắng quân, giữ được nhà hay phá được nhà của người bị truy nã đều tính là hạ được người đó
+  if ((e.loai === "ha_quan" || e.loai === "thu_thang" || e.loai === "cuop") && e.nan !== undefined) hunt(s, e.nguoi, m, e.nan);
 }
 
 function lean(m: SeasonMember, by: number): void {
@@ -453,8 +471,9 @@ export function seasonBoard(s: SeasonState, loai: "nguoi" | "bang"): SeasonRow[]
   return list;
 }
 
-export const SEASON_KEEPS = ["tai_khoan", "ten", "phai", "hiep_khach", "danh_hieu", "trang_phuc", "thanh_vien_bang"] as const;
-export const SEASON_WIPES = ["cong_trinh", "quan", "thuong_binh", "tai_nguyen", "danh_vong", "nghien_cuu", "bay", "vo_hoc", "kinh_mach", "viec_ky_nhan", "bi_kip", "danh_son", "cua_ai", "bao_cao"] as const;
+export const SEASON_KEEPS = ["tai_khoan", "ten", "phai", "hiep_khach", "vo_hoc", "danh_hieu", "trang_phuc", "thanh_vien_bang", "bao_cao"] as const;
+/** vo_hoc giữ lại, trừ Tuyệt học của mùa. Danh sơn và cửa ải trả về cho lính gác. */
+export const SEASON_WIPES = ["cong_trinh", "quan", "thuong_binh", "tai_nguyen", "danh_vong", "nghien_cuu", "bay", "tuyet_hoc", "kinh_mach", "viec_ky_nhan", "bi_kip", "danh_son", "cua_ai"] as const;
 
 /** Kế hoạch chuyển mùa. Máy chủ làm theo: xóa mọi thứ trong xoa, giữ mọi thứ trong giu, rồi thay trạng thái mùa bằng muaSau. */
 export interface SeasonResetPlan {
