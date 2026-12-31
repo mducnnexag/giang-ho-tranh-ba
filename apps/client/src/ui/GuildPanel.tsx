@@ -82,6 +82,7 @@ function CreateForm({ p }: { p: P }) {
   const submit = async (e: Event) => {
     e.preventDefault();
     if (busy) return;
+    if (!name.trim() || !tag.trim()) return setError(name.trim() ? "Hãy đặt tên tắt cho bang." : "Hãy đặt tên bang.");
     setBusy(true);
     setError(await p.on.create(name, tag));
     setBusy(false);
@@ -90,8 +91,8 @@ function CreateForm({ p }: { p: P }) {
     <form onSubmit={submit} class="chi-tiet lap-bang" aria-label="Lập bang">
       <De ten="menu-bang-hoi" co={56} />
       <h3 class="vua-chu">Lập bang mới</h3>
-      <label class="dai-ten-nhap"><span class="sr">Tên bang</span><input value={name} placeholder="Tên bang" onInput={(e) => setName(e.currentTarget.value)} maxLength={24} autocomplete="off" required /></label>
-      <label class="dai-ten-nhap ngan"><span class="sr">Tên tắt</span><input value={tag} placeholder="Tên tắt" onInput={(e) => setTag(e.currentTarget.value)} maxLength={6} autocomplete="off" autocapitalize="characters" required /></label>
+      <label class="dai-ten-nhap"><span class="sr">Tên bang</span><input aria-required="true" value={name} placeholder="Tên bang" onInput={(e) => setName(e.currentTarget.value)} maxLength={24} autocomplete="off" /></label>
+      <label class="dai-ten-nhap ngan"><span class="sr">Tên tắt</span><input aria-required="true" value={tag} placeholder="Tên tắt" onInput={(e) => setTag(e.currentTarget.value)} maxLength={6} autocomplete="off" autocapitalize="characters" /></label>
       {error && <p class="thieu" role="alert">{error}</p>}
       <button type="submit" class="nut" disabled={busy}>{busy ? "Đang lập…" : "Lập bang"}</button>
     </form>

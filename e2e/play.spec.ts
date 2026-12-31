@@ -98,6 +98,11 @@ test("lập phái qua giao diện: báo lỗi rõ, bắt lưu mã, rồi vào l�
   const name = uniqueName();
   await visit(page);
   const submit = page.getByRole("button", { name: "Lập phái", exact: true });
+  // Bỏ trống thì game tự báo bằng tiếng Việt, không để trình duyệt hiện bong bóng của nó
+  await submit.click();
+  await expect(page.getByRole("alert")).toHaveText("Hãy đặt tên chưởng môn.");
+  await expect(page.getByLabel("Tên chưởng môn")).toBeFocused();
+  expect(await page.locator("input:invalid, input[required]").count()).toBe(0);
   await page.getByLabel("Tên chưởng môn").fill("<b>");
   await submit.click();
   await expect(page.getByRole("alert")).toContainText("2 đến 16 ký tự");
