@@ -5,7 +5,7 @@ import "@fontsource/be-vietnam-pro/latin-600.css";
 import "@fontsource/charm/vietnamese-700.css";
 import "@fontsource/charm/latin-700.css";
 import "./style.css";
-import { BASE_ID, CONFIG, HEROES, POST_ID, SITE, SITE_LIST, autoMuster, MARTIALS, type Point, type HeroId } from "@giang-ho/core";
+import { autoMuster, BASE_ID, CONFIG, HEROES, isQuestDone, MARTIALS, POST_ID, questCredits, SITE, SITE_LIST, type HeroId, type Point } from "@giang-ho/core";
 import type { ErrorCode, LuanView } from "@giang-ho/protocol";
 import { render } from "preact";
 import { Cues } from "./audio/cues";
@@ -19,6 +19,8 @@ import type { Place } from "./scene/labels";
 import { World } from "./scene/world";
 import { barred } from "./ui/Card";
 import { Hud, type Choice, type HudActions, type HudState } from "./ui/Hud";
+import { questTalk } from "./ui/economy-text";
+import { questPlace } from "./ui/SectPanel";
 import { duration } from "./ui/text";
 
 const DEMO = import.meta.env.VITE_OFFLINE === "1";
@@ -36,10 +38,11 @@ const invite = new URLSearchParams(location.hash.slice(1)).get("moi") ?? "";
 
 const state: HudState = {
   net: DEMO ? { status: "demo" } : { status: "connecting" },
-  game, now: Date.now(), view: null, stats: null, showStats: false, measuring: false, bench: null,
-  picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code, luan: null,
+  game, now: Date.now(), view: null, stats: null, measuring: false, bench: null,
+  picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", look: null, sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code, luan: null,
 };
 const set = (patch: Partial<HudState>) => {
+  if (patch.panel !== undefined && (patch.panel === "nam_bac") !== (state.panel === "nam_bac")) net?.watchArena(patch.panel === "nam_bac");
   Object.assign(state, patch, { now: net?.now() ?? Date.now() });
   render(<Hud s={{ ...state }} a={actions} />, $("hud"));
 };
@@ -48,6 +51,17 @@ function toast(text: string, bad = false): void {
   clearTimeout(toastTimer);
   set({ toast: { text, bad } });
   toastTimer = setTimeout(() => set({ toast: null }), bad ? 5000 : 3000);
+}
+
+/** Tin lớn trong giang hồ có khi tới cùng lúc: hiện lần lượt, không cái nào đè cái nào. */
+const rumors: string[] = [];
+function rumor(text: string): void {
+  if (rumors.push(text) > 1) return;
+  const next = () => {
+    toast(rumors[0]!);
+    setTimeout(() => { rumors.shift(); if (rumors.length) next(); }, 3200);
+  };
+  next();
 }
 
 /** Nơi quân sẽ tới nếu chọn địa điểm này, dừng cách tâm bao xa, và mã mục tiêu nếu là tới để đánh hoặc để giữ. */
@@ -137,7 +151,6 @@ const actions: HudActions = {
   zoomTo: (l) => world.rig.goTo(l),
   zoomBy: (f) => world.rig.zoomBy(f),
   pick: (p) => world.pick(p),
-  toggleStats: () => set({ showStats: !state.showStats }),
   measure: async () => {
     world.pick(null);
     set({ measuring: true, bench: null });
@@ -238,7 +251,21 @@ const actions: HudActions = {
   openReports: () => set({ panel: state.panel === "bao_cao" ? null : "bao_cao" }),
   openSect: (tab) => {
     world.pick(null);
-    set({ panel: "mon_phai", tab });
+    set({ panel: "mon_phai", tab, look: null });
+  },
+  openSettings: () => {
+    if (state.panel === "cai_dat") return set({ panel: null });
+    world.pick(null);
+    set({ panel: "cai_dat" });
+  },
+  doQuest: () => {
+    const now = net!.now(), e = game.economy(now)!;
+    if (isQuestDone(e)) return questCredits(e, now) > 0 ? actions.sect.claim() : actions.openSect("ky_nhan");
+    toast(questTalk(e));
+    const to = questPlace(e);
+    if ("map" in to) return actions.sect.toMap(to.map);
+    actions.openSect(to.tab);
+    set({ look: to.look ?? null });
   },
   sect: {
     open: (tab) => set({ tab }),
@@ -260,6 +287,36 @@ const actions: HudActions = {
       world.rig.goTo("near", near.x, near.z);
       world.pick({ type: "camp", id: near.id });
     },
+  },
+  openSeason: () => {
+    world.pick(null);
+    net!.askSeason();
+    set({ panel: "mua" });
+  },
+  season: {
+    onSide: (phe) => void manage({ t: "chonPhe", phe }),
+    onDefect: () => void manage({ t: "phanPhai" }),
+    onRule: (luat) => void manage({ t: "chonLuat", luat }),
+    onWear: (o) => void manage({ t: "deoDanhHieu", ...o }),
+    onFind: (id) => {
+      const at = game.wantedAt.get(id);
+      if (!at) return;
+      set({ panel: null });
+      world.rig.goTo("near", ...at);
+      world.pick({ type: "base", id });
+    },
+  },
+  openArena: () => {
+    world.pick(null);
+    set({ panel: "nam_bac" });
+  },
+  arena: {
+    onJoin: (he) => void manage({ t: "namBac", viec: { loai: "vao", he } }, game.arena?.tran ? "Đã vào trận." : "Đã ghi tên."),
+    onLeave: () => void manage({ t: "namBac", viec: { loai: "roi" } }),
+    // Lệnh trong trận gửi dồn dập, không khóa nút chờ trả lời
+    onOrder: (viec) => void net!.order({ t: "namBac", viec }).then((e) => e && toast(errorText(e), true)),
+    onStage: (on) => (on ? world.pause() : world.resume()),
+    ...(DEMO && { onOpenNow: (he) => void net!.order({ t: "namBac", viec: { loai: "vao", he } }).then(() => net!.openArena!()) }),
   },
   martial: {
     onLearn: (id) => void manage({ t: "hocVo", id }, `Đã học ${MARTIALS[id].ten}.`),
@@ -294,7 +351,7 @@ const events: NetEvents = {
     game.apply(m);
     if (net) cues.hear(m, net.now());
     if (m.t === "luanVo" || m.t === "chao") syncDuel();
-    if (m.t === "bao") return toast(m.noiDung);
+    if (m.t === "bao") return rumor(m.noiDung);
     if (m.t === "chao" && !m.toi && state.hasCode) set({ hasCode: false });
     if (game.me && !landed) {
       landed = true;
@@ -309,7 +366,7 @@ async function start(): Promise<void> {
   sound.init();
   world = new World($<HTMLCanvasElement>("scene"), $("labels"));
   world.onView = (view) => set({ view });
-  world.onStats = (stats) => { state.stats = stats; if (state.showStats) set({}); };
+  world.onStats = (stats) => { state.stats = stats; if (state.panel === "cai_dat") set({}); };
   world.onPick = (picked) => {
     if (picked && state.panel) actions.closePanel();
     set({ picked });
@@ -331,6 +388,7 @@ async function start(): Promise<void> {
   setInterval(() => {
     if (!game.me) return;
     cues.tick(net!.now());
+    if (state.panel === "mua" && tick % 20 === 0) net!.askSeason();
     if (++tick % 4 === 0 && destination(state.picked)) replan(); else set({});
   }, 500);
   if (import.meta.env.DEV || new URLSearchParams(location.hash.slice(1)).has("do")) Object.assign(window, { world, game, net, now: () => net!.now() });

@@ -1,4 +1,4 @@
-import { BASE_ID, armyInArea, chatFor, countTroops, guildList, guildOf, kindOf, memberOf, nightView, pointInArea, ralliesOf, roleCan, troopsOf, MAX_SLOTS, duelView, type Area, type Army, type ArmyState, type Camp, type ChatLine, type Economy, type Guild, type GuildBrief, type HelpJob, type HeroId, type NightView, type Point, type Rally, type Realm, type Report, type Scout, type SectId, type SitesState, type Tiers, type TroopId, type DuelView, type MartialState, type MeridianState } from "@giang-ho/core";
+import { arenaView, armyInArea, BASE_ID, chatFor, countTroops, duelView, guildList, guildOf, kindOf, MAX_SLOTS, memberOf, nightView, pointInArea, ralliesOf, roleCan, seasonView, troopsOf, type Area, type ArenaViewData, type Army, type ArmyState, type Camp, type ChatLine, type DuelView, type Economy, type Guild, type GuildBrief, type HelpJob, type HeroId, type MartialState, type MeridianState, type NightView, type Point, type Rally, type Realm, type Report, type Scout, type SeasonView, type SectId, type SitesState, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ErrorCode } from "./index";
 
 /** Chọn ra đúng những gì một người được thấy. Dùng chung cho máy chủ thật và bản chơi thử. */
@@ -90,8 +90,12 @@ export type ServerMessage =
   /** Kinh tế, bảo hộ của mình vừa đổi. Client tự chạy economy.ts để đếm giờ từ đây */
   | { t: "toi"; toi: Me }
   | { t: "baoCao"; bao: Report[] }
-  /** Lời nhắn của người quản trị cho cả thế giới */
+  /** Lời nhắn hiện ngay trên màn hình: của người quản trị, hoặc chuyện lớn trong giang hồ */
   | { t: "bao"; noiDung: string }
+  /** Mùa giải nhìn từ phía mình. cho = tổng đàn của những người đang bị truy nã, để tìm trên bản đồ */
+  | { t: "mua"; mua: SeasonView; cho: [player: number, x: number, z: number][] }
+  /** Chiến trường Nam - Bắc. Đang có trận thì mỗi giây một tin, chỉ gửi cho người trong trận và người đang xem */
+  | { t: "san"; san: ArenaViewData }
   /** Mọi lần luận võ mình đang có phần, thay cho danh sách cũ. Chỉ gửi cho hai bên */
   | { t: "luanVo"; luan: LuanView[] }
   | ({ t: "bang" } & GuildView)
@@ -149,6 +153,24 @@ function battleViews(r: Realm, me: number, area: Area | null): BattleView[] {
     .map((b) => [b.id, b.muc, round(b.f.n / b.f.n0), round(Math.min(1, b.f.noi / 1000)), r.news.chieu.has(b.id) ? 1 : 0]);
 }
 
+export const seasonMessage = (r: Realm, me: number, now: number): ServerMessage[] =>
+  r.season ? [{ t: "mua", mua: seasonView(r.season, { id: me, bangChu: r.leads(me) !== null }, { nguoi: (id) => r.players.get(id)?.name ?? "", bang: (id) => r.guilds.guilds[id]?.name ?? "" }, now), cho: r.season.truyNa.map((b) => [b.nguoi, ...r.players.get(b.nguoi)!.base]) }] : [];
+
+/** Đang có trận thì bỏ kết quả trận trước cho nhẹ, vì tin này gửi mỗi giây. */
+export function arenaMessage(r: Realm, me: number): ServerMessage {
+  const san = arenaView(r.arena, me);
+  return { t: "san", san: san.tran ? { ...san, ketQua: null } : san };
+}
+
+/** Mùa giải và chiến trường: chỉ gửi khi có đổi, và chỉ cho người liên quan. */
+function seasonUpdates(r: Realm, me: number, watching: boolean): ServerMessage[] {
+  const n = r.news, out: ServerMessage[] = [];
+  if (n.muaChung || n.mua.has(me)) out.push(...seasonMessage(r, me, r.luc));
+  if (n.sanChung || n.san.has(me) || (n.sanNhip && (watching || r.arena.tran?.quan.some((u) => u.nguoi === me)))) out.push(arenaMessage(r, me));
+  for (const [ai, noiDung] of n.loa) if (ai === null || ai === me) out.push({ t: "bao", noiDung });
+  return out;
+}
+
 export function duelViews(r: Realm, me: number): LuanView[] {
   const owner = (army: number) => Math.floor(army / MAX_SLOTS);
   return r.duels.flatMap((d) => {
@@ -176,14 +198,16 @@ export function guildView(r: Realm, me: number, online: ReadonlySet<number>): Se
 export function welcome(r: Realm, me: number, online: ReadonlySet<number>): ServerMessage[] {
   const guild = r.guildId(me);
   return [
+    { t: "baoCao", bao: r.reports.get(me) ?? [] },
+    ...seasonMessage(r, me, r.luc),
+    arenaMessage(r, me),
+    { t: "luanVo", luan: duelViews(r, me) },
     { t: "nguoi", ds: [...r.players.keys()].map((id) => personView(r, id)) },
     guildView(r, me, online),
     { t: "dsBang", ds: guildList(r.guilds, me) },
     { t: "tin", moi: true, theGioi: chatFor(r.chat, null).the_gioi, bang: chatFor(r.chat, guild).bang },
     { t: "diem", diem: r.sites },
     { t: "dem", dem: nightView(r.night) },
-    { t: "baoCao", bao: r.reports.get(me) ?? [] },
-    { t: "luanVo", luan: duelViews(r, me) },
   ];
 }
 
@@ -198,8 +222,10 @@ export function snapshot(r: Realm, me: number, area: Area | null): ServerMessage
   };
 }
 
-/** Những tin một người cần nhận sau lần thay đổi vừa rồi. Rỗng nếu không có gì liên quan tới họ. */
-export function updates(r: Realm, me: number, area: Area | null, online: ReadonlySet<number> = new Set()): ServerMessage[] {
+/** Những tin một người cần nhận sau lần thay đổi vừa rồi. Rỗng nếu không có gì liên quan tới họ. watching = đang mở màn chiến trường. */
+export function updates(r: Realm, me: number, area: Area | null, online: ReadonlySet<number> = new Set(), watching = false): ServerMessage[] {
+  // Mùa mới: mọi thứ đều khác, gửi lại từ đầu
+  if (r.news.lai) return [{ t: "toi", toi: meView(r, me) }, snapshot(r, me, area), ...welcome(r, me, online), ...r.news.loa.filter(([ai]) => ai === null || ai === me).map(([, noiDung]): ServerMessage => ({ t: "bao", noiDung }))];
   const news = r.news, out: ServerMessage[] = [], quan: ArmyView[] = [], xoa: number[] = [];
   for (const id of news.quan) {
     const a = r.armies.get(id);
@@ -220,6 +246,7 @@ export function updates(r: Realm, me: number, area: Area | null, online: Readonl
   if (news.toi.has(me)) out.push({ t: "toi", toi: meView(r, me) });
   const bao = news.baoCao.filter(([id]) => id === me).map(([, b]) => b);
   if (bao.length) out.push({ t: "baoCao", bao });
+  out.push(...seasonUpdates(r, me, watching));
   if (news.luan.has(me)) out.push({ t: "luanVo", luan: duelViews(r, me) });
   const people = new Set([...news.nha, ...news.doiBang]), guild = r.guildId(me);
   if (people.size) out.push({ t: "nguoi", ds: [...people].map((id) => personView(r, id)) });

@@ -86,7 +86,7 @@ export class Armies {
       keep.add(key);
       const m = this.at.get(a.id) ?? { pos: new THREE.Vector3(), turn: NaN };
       this.at.set(a.id, m);
-      this.labels.set(key, { place: { type: "army", id: a.id }, text: (mine ? (a.doi ? "Hội quân" : own > 1 ? `Đạo ${slot + 1}` : "Quân của bạn") : `${game.tagOf(a.owner)}Quân ${a.name}`) + book, kind: mine ? "army mine" : hostile ? "army hostile" : mate ? "army mate" : "army", pos: m.pos, levels: mine || hostile ? ["near", "mid", "far"] : ["near", "mid"], rank: mine ? 1 : hostile ? 2 : 40 });
+      this.labels.set(key, { place: { type: "army", id: a.id }, text: (mine ? (a.doi ? "Hội quân" : own > 1 ? `Đạo ${slot + 1}` : "Quân của bạn") : `${game.tagOf(a.owner)}Quân ${a.name}`) + book, kind: `${mine ? "army mine" : hostile ? "army hostile" : mate ? "army mate" : "army"}${game.wanted(a.owner) ? " wanted" : ""}`, pos: m.pos, levels: mine || hostile ? ["near", "mid", "far"] : ["near", "mid"], rank: mine ? 1 : hostile ? 2 : 40 });
     }
     for (const id of this.at.keys()) if (!game.armies.has(id)) this.at.delete(id);
     this.labels.prune("army", keep);

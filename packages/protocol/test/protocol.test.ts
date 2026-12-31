@@ -1,6 +1,6 @@
-import { BASE_ID, MAP, POST_ID, Realm, armyInArea, vnAt, type Player, type Point } from "@giang-ho/core";
+import { applyOrder, arenaMessage, MAX_MESSAGE_CHARS, normalizeCode, parseClientMessage, PROTOCOL_VERSION, roughly, seasonMessage, snapshot, updates, welcome, type OrderMessage, type ServerMessage } from "../src";
+import { ARENA, armyInArea, BASE_ID, MAP, nextArenaTime, POST_ID, Realm, SEASON, vnAt, type Player, type Point } from "@giang-ho/core";
 import { describe, expect, it } from "vitest";
-import { MAX_MESSAGE_CHARS, PROTOCOL_VERSION, applyOrder, normalizeCode, parseClientMessage, roughly, snapshot, updates, welcome, type OrderMessage, type ServerMessage } from "../src";
 
 const MA = "0123456789ABCDEFGHJKMNPQRS";
 
@@ -31,6 +31,22 @@ it.each([
   { t: "kinhMach", n: 23, nhanh: "cong", so: 3 },
   { t: "tayTuy", n: 24 },
   { t: "chonThe", n: 25, doi: 0, the: ["cuong", "nhu", "xao"] },
+  { t: "xemMua", n: 11 },
+  { t: "xemSan", n: 11, mo: true },
+  { t: "chonPhe", n: 12, phe: "ta" },
+  { t: "phanPhai", n: 13 },
+  { t: "chonLuat", n: 14, luat: "than_hanh" },
+  { t: "deoDanhHieu", n: 15, mac: null, deo: "giang_ho" },
+  { t: "namBac", n: 16, viec: { loai: "vao", he: "am" } },
+  { t: "namBac", n: 17, viec: { loai: "roi" } },
+  { t: "namBac", n: 18, viec: { loai: "di", x: 1, z: 96 } },
+  { t: "namBac", n: 19, viec: { loai: "danh", id: 19 } },
+  { t: "hocVo", n: 11, id: "da_vu" },
+  { t: "lapVo", n: 12, hk: "to_diep", o: 2, id: "da_vu" },
+  { t: "thaoVo", n: 13, hk: "to_diep", o: 0 },
+  { t: "kinhMach", n: 14, nhanh: "cong", so: 3 },
+  { t: "tayTuy", n: 15 },
+  { t: "chonThe", n: 16, doi: 0, the: ["cuong", "nhu", "xao"] },
 ])("nhận lệnh đúng: $t", (m) => expect(parseClientMessage(JSON.stringify(m))).toEqual(m));
 
 it.each([
@@ -47,6 +63,11 @@ it.each([
   ["số quân lẻ", '{"t":"luyen","n":1,"he":"am","bac":0,"so":1.5}'],
   ["công trình lạ", '{"t":"xay","n":1,"ct":"__proto__"}'],
   ["hiệp khách lạ", '{"t":"chieuMo","n":1,"id":"constructor"}'],
+  ["phe lạ", '{"t":"chonPhe","n":1,"phe":"__proto__"}'],
+  ["luật mùa lạ", '{"t":"chonLuat","n":1,"luat":"toString"}'],
+  ["danh hiệu lạ", '{"t":"deoDanhHieu","n":1,"deo":"constructor"}'],
+  ["ra ngoài sân chiến trường", '{"t":"namBac","n":1,"viec":{"loai":"di","x":97,"z":0}}'],
+  ["cứ điểm không có", '{"t":"namBac","n":1,"viec":{"loai":"cu_diem","id":5}}'],
   ["võ học lạ", '{"t":"hocVo","n":1,"id":"toString"}'],
   ["ô võ học lạ", '{"t":"thaoVo","n":1,"hk":"to_diep","o":4}'],
   ["dồn điểm âm", '{"t":"kinhMach","n":1,"nhanh":"cong","so":-3}'],
@@ -244,5 +265,84 @@ describe("bang hội", () => {
     const { r, c } = world();
     const dem = of(welcome(r, c.id, new Set()), "dem")!.dem;
     expect(Object.keys(dem).sort()).toEqual(["books", "last", "phase", "points", "start", "targets"]);
+  });
+});
+
+describe("bang hội trong mùa giải", () => {
+  const NOW = vnAt(20_802, 20, 10);
+  const of = (list: ServerMessage[]) => (list.find((m) => m.t === "mua") as ServerMessage & { t: "mua" }).mua;
+  it("bảng mùa giải ghi tên bang, và chỉ bang chủ được chọn phe", () => {
+    const r = new Realm({ mua: { tuan: 3 } });
+    r.start(NOW, 1);
+    const [a, b] = ["An", "Bình"].map((name, i) => r.join(name, "con_lon", `bí-mật-${i}`, NOW, i + 1) as Player) as [Player, Player];
+    const go = (p: Player, o: object) => applyOrder(r, p.id, { n: 1, ...o } as OrderMessage, NOW);
+    expect(go(a, { t: "lapBang", ten: "Hoa Khai", tat: "HK" }) ?? go(a, { t: "moiVao", ten: "Bình" }) ?? go(b, { t: "traLoiMoi", bang: 1, nhan: true })).toBeNull();
+    r.guildDeed("chiem_danh_son", 1, NOW);
+    expect(of(updates(r, a.id, null))).toMatchObject({ toi: { bang: "Hoa Khai", quyen: true }, hangBang: [{ ten: "Hoa Khai", diem: 30, toi: true }] });
+    expect(of(welcome(r, b.id, new Set()))).toMatchObject({ toi: { bang: "Hoa Khai", quyen: false } });
+    expect(go(b, { t: "chonPhe", phe: "ta" })).toBe("theo_bang");
+    expect(go(a, { t: "chonPhe", phe: "ta" })).toBeNull();
+    expect(of(updates(r, b.id, null))).toMatchObject({ toi: { phe: "ta" } });
+  });
+});
+
+describe("mùa giải và chiến trường: chỉ gửi khi đổi, chỉ gửi cho người liên quan", () => {
+  const world = (o = {}) => {
+    const r = new Realm({ mua: { tuan: 3, ...o } });
+    r.start(0, 1);
+    const p = ["An", "Bình", "Cát"].map((ten, i) => r.join(ten, "con_lon", `bí-mật-${i}`, 0, i + 1) as Player);
+    r.news.clear();
+    return { r, p };
+  };
+  const kinds = (l: ServerMessage[]) => l.map((m) => m.t);
+  const send = (r: Realm, me: number, m: object, now: number) => applyOrder(r, me, { n: 1, ...m } as OrderMessage, now);
+
+  it("chọn phe, phản phái, đeo danh hiệu, chọn luật đều qua đúng luật", () => {
+    const { r } = world();
+    expect(send(r, 1, { t: "chonPhe", phe: "ta" }, 10)).toBeNull();
+    expect(kinds(updates(r, 1, null))).toEqual(["mua", "bao"]);
+    expect(updates(r, 1, null)[0]).toMatchObject({ mua: { toi: { phe: "ta", quyen: true }, pha: { tuan: 3 } } });
+    expect(send(r, 1, { t: "phanPhai" }, 20)).toBeNull();
+    expect(r.season!.nguoi[1]!.phe).toBe("chinh");
+    expect(send(r, 1, { t: "deoDanhHieu", deo: "minh_chu" }, 30)).toBe("khong_co");
+    expect(send(r, 1, { t: "chonLuat", luat: "than_hanh" }, 40)).toBe("khong_phai_minh_chu");
+  });
+
+  it("điểm của ai chỉ báo cho người đó, truy nã thì báo cho mọi người", () => {
+    const { r } = world();
+    r.deed({ loai: "dep_trai", nguoi: 1, so: 5 }, 10);
+    expect([1, 2].map((id) => kinds(updates(r, id, null)))).toEqual([["mua"], []]);
+    r.news.clear();
+    for (let i = 0; i < SEASON.bounty.raids; i++) r.deed({ loai: "cuop", nguoi: 1, nan: 2 }, 20 + i);
+    const m = updates(r, 3, null);
+    expect(kinds(m)).toEqual(["mua", "bao"]);
+    expect(m[0]).toMatchObject({ mua: { truyNa: [{ nguoi: 1, ten: "An" }] }, cho: [[1, ...r.players.get(1)!.base]] });
+    expect(JSON.stringify(seasonMessage(r, 3, 30))).not.toContain("bí-mật");
+  });
+
+  it("mỗi giây chỉ người trong trận và người đang xem nhận được trận", () => {
+    const { r } = world(), open = nextArenaTime(0);
+    expect(send(r, 1, { t: "namBac", viec: { loai: "vao", he: "am" } }, 0)).toBeNull();
+    expect([1, 2].map((id) => kinds(updates(r, id, null)))).toEqual([["san"], []]);
+    r.news.clear();
+    r.advance(open);
+    expect([1, 2].map((id) => kinds(updates(r, id, null)))).toEqual([["san", "bao"], ["san", "bao"]]);
+    r.news.clear();
+    r.advance(open + 1000);
+    expect([[1, false], [2, false], [2, true]].map(([id, xem]) => kinds(updates(r, id as number, null, new Set(), xem as boolean)))).toEqual([["san"], [], ["san"]]);
+    expect(JSON.stringify(arenaMessage(r, 1)).length).toBeLessThan(4000);
+    r.news.clear();
+    r.advance(open + ARENA.minutes * 60_000);
+    expect(updates(r, 2, null)).toMatchObject([{ t: "san", san: { tran: null, ketQua: { toi: -1 } } }]);
+    expect(kinds(updates(r, 1, null))).toEqual(["toi", "baoCao", "mua", "san"]);
+  });
+
+  it("sang mùa mới thì gửi lại toàn bộ thế giới", () => {
+    const { r, p } = world({ tuan: 1, tocDo: 672 });
+    r.advance((29 * 86_400_000) / 672 + 1);
+    const m = updates(r, 1, [0, 0, 8, 8]);
+    expect(kinds(m).slice(0, 4)).toEqual(["toi", "khuVuc", "baoCao", "mua"]);
+    expect(m[1]).toMatchObject({ nha: p.map((q) => ({ id: q.id, x: q.base[0], z: q.base[1], cap: 1 })), quan: [] });
+    expect(m[3]).toMatchObject({ mua: { so: 2 } });
   });
 });

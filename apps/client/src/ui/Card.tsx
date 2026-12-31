@@ -8,11 +8,19 @@ import { armyText, counterText, duration, num, range, region, sum, timeOf, where
 
 const RING = { outer: "Vùng ngoài", inner: "Vùng trong", center: "Trung tâm" } as const;
 
+/** Nơi này nằm sau những cửa ải chưa mở. */
+function shut(g: Game, p: Place): boolean {
+  const at = p.type === "ground" ? p : p.type === "camp" ? g.camps.get(p.id) : p.type === "base" ? g.bases.get(p.id) : p.type === "site" ? MAP.sites.find((k) => k.id === p.id) : undefined;
+  return !!at && g.closed(at.x, at.z);
+}
+
 /** Vì sao chưa đánh được thứ này. null = đánh được */
 export function barred(g: Game, p: Place, now: number): string | null {
+  if (shut(g, p)) return "Vùng này đang đóng cửa ải. Xem lịch mở ở bảng Mùa giải.";
   if (p.type === "site" || p.type === "pass") {
     const h = g.sites[p.id], mine = g.guild.bang?.id ?? null;
     if (h && mine !== null && h.guild === mine) return g.guardsOf(p.id).length < SITE.maxGuards ? null : `Đã có đủ ${SITE.maxGuards} đạo quân giữ nơi này.`;
+    if (g.season && !g.season.pha.co.danhSon) return "Danh sơn và cửa ải tuần này chưa mở. Xem lịch ở bảng Mùa giải.";
     switch (attackProblem(g.sites, p.id, mine, now)) {
       case null: return null;
       case "chua_co_bang": return "Vào một bang rồi mới chiếm được nơi này.";
@@ -21,10 +29,17 @@ export function barred(g: Game, p: Place, now: number): string | null {
     }
   }
   if (p.type === "base" && g.isMate(p.id)) return "Người cùng bang, không đánh được.";
+  if (p.type === "base" && g.season && !g.season.pha.co.danhTongDan) return "Tuần này chưa được công tổng đàn người khác.";
   const shield = p.type === "base" ? g.bases.get(p.id)?.bao ?? 0 : 0;
   if (p.type === "base" && shield > now) return `Đang được bảo hộ, còn ${duration(shield - now)}.`;
   if (p.type === "base" && !inWarHours(now)) return `Chỉ công được tổng đàn từ 20:00 đến 22:00. Còn ${duration(nextWarStart(now) - now)}.`;
   return null;
+}
+
+/** Người này đang bị truy nã. */
+function Bounty({ g, id, now }: { g: Game; id: number; now: number }) {
+  const b = g.wanted(id);
+  return b ? <p class="bounty">{b.toi ? `Bạn đang bị truy nã. Ai hạ được bạn thì nhận ${num(b.thuong)} Danh Vọng, còn ${duration(b.den - now)}.` : `Đang bị truy nã. Hạ được thì nhận ${num(b.thuong)} Danh Vọng.`}</p> : null;
 }
 
 /** Quân của một lựa chọn, dạng để đánh thử. */
@@ -52,7 +67,7 @@ function Orders({ s, a, place }: { s: HudState; a: HudActions; place: Place }) {
   const why = barred(g, place, s.now), thief = place.type === "base" && g.canSteal(place.id);
   // Danh sơn và nhà người cùng bang thì chưa đánh được vẫn cứ kéo quân tới đứng gần
   const visit = place.type === "site" || place.type === "pass" || (place.type === "base" && g.isMate(place.id)), note = why && <p class="note">{why}</p>;
-  if (why && !visit && !thief) return note || null;
+  if (why && (shut(g, place) || (!visit && !thief))) return note || null;
   if (!s.choices.length) return <>{note}<p class="bad">{s.nobody ?? "Quân đang ở đó rồi, hoặc không có đường tới."}</p></>;
   const many = g.myArmies(s.now).length + (s.choices.some((c) => !c.army) ? 1 : 0) > 1;
   return (
@@ -127,7 +142,7 @@ function GuildLine({ s, a, id }: { s: HudState; a: HudActions; id: number }) {
 
 export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place }) {
   const g = s.game, link = (id: number) => <button type="button" class="link" onClick={() => a.pick({ type: "region", id })}>{region(id).name}</button>;
-  let title: string, kind: string, body: ComponentChildren, go = true;
+  let title: string, kind: string, body: ComponentChildren, go = true, who: number | null = null;
   if (place.type === "region") {
     const r = region(place.id), passes = MAP.passes.filter((p) => p.links.includes(r.id)), sites = MAP.sites.filter((k) => k.region === r.id);
     title = r.name;
@@ -161,6 +176,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     if (!b) return null;
     const mine = b.id === g.me?.id, safe = g.me ? Math.max(g.me.bao, g.me.moi) : 0;
     title = b.name;
+    who = b.id;
     kind = `${mine ? "Tổng đàn của bạn" : "Tổng đàn"} cấp ${b.cap}, phái ${SECTS[b.sect].name}`;
     go = !mine;
     body = mine ? (
@@ -174,6 +190,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     const q = g.armies.get(place.id);
     if (!q || g.isHome(q, s.now)) return null;
     const slot = g.slotOf(q), mine = q.owner === g.me?.id, led = slot !== null && !mine, tag = g.guildInfo(g.guildId(q.owner));
+    who = q.owner;
     title = q.doi ? `Hội quân của ${mine ? "bạn" : q.name}` : mine ? (g.myArmies(s.now).length > 1 ? `Đạo ${q.slot + 1} của bạn` : "Quân của bạn") : `Quân ${q.name}`;
     kind = `${tag && !mine ? `Bang ${tag.name}, phái` : "Phái"} ${SECTS[q.sect].name}, ${TROOPS[q.he].name}`;
     const guarding = q.muc !== null && kindOf(q.muc) === "diem" && g.guardsOf(q.muc - POST_ID).includes(q);
@@ -202,6 +219,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     <section class="card" aria-label={title}>
       <header><h2>{title}</h2><button type="button" class="close" aria-label="Đóng" onClick={() => a.pick(null)}>×</button></header>
       <p class="kind">{kind}</p>
+      {who !== null && <Bounty g={g} id={who} now={s.now} />}
       {body}
       {go && <><Orders s={s} a={a} place={place} /><Gather s={s} a={a} place={place} /></>}
     </section>

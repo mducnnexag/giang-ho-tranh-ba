@@ -1,5 +1,5 @@
-import { BASE_ID, CHAT, CONFIG, POST_ID, SECTS, addMods, advanceEconomy, armySlots, arrivalTime, findPath, guildMods, kindOf, marchSpeed, passSpeed, pathLength, positionAt, roleCan, shorten, travelTime, leadPower, type Camp, type ChatChannel, type ChatLine, type Economy, type GuildPower, type NightView, type Point, type HeroId, type Report, type SitesState, type Muster } from "@giang-ho/core";
-import type { ArmyView, BaseView, BattleView, GuildView, Me, PersonView, ServerMessage, TrapView, LuanView } from "@giang-ho/protocol";
+import { addMods, advanceEconomy, armySlots, arrivalTime, BASE_ID, cellAt, CHAT, CONFIG, findPath, guildMods, kindOf, leadPower, MAP, marchSpeed, nextArenaTime, NO_MODS, passSpeed, pathLength, positionAt, POST_ID, roleCan, seasonRules, SECTS, shorten, SIDES, travelTime, type ArenaViewData, type Camp, type ChatChannel, type ChatLine, type Economy, type GuildPower, type HeroId, type Mods, type Muster, type NightView, type Point, type Report, type SeasonView, type SitesState } from "@giang-ho/core";
+import { ArmyView, BaseView, BattleView, GuildView, LuanView, Me, PersonView, ServerMessage, TrapView } from "@giang-ho/protocol";
 
 export interface Plan {
   /** Điểm sẽ gửi lên máy chủ */
@@ -33,6 +33,11 @@ export class Game {
   chat: Record<ChatChannel, readonly ChatLine[]> | null = null;
   sites: SitesState = {};
   night: NightView | null = null;
+  /** null = thế giới này không có mùa */
+  season: SeasonView | null = null;
+  arena: ArenaViewData | null = null;
+  /** Tổng đàn của những người đang bị truy nã */
+  wantedAt = new Map<number, Point>();
   /** Tăng mỗi khi danh sách thay đổi, để phần vẽ biết lúc nào cần dựng lại */
   version = 0;
   /** Trại đổi thì hiếm, tách riêng để khỏi dựng lại cây cối mỗi giây */
@@ -99,6 +104,12 @@ export class Game {
       case "dem":
         this.night = m.dem;
         break;
+      case "mua":
+        this.season = m.mua;
+        this.wantedAt = new Map(m.cho.map(([id, x, z]) => [id, [x, z]]));
+        break;
+      // Trận đổi mỗi giây mà không dính gì tới bản đồ
+      case "san": this.arena = m.san; return;
       default: return;
     }
     this.version++;
@@ -205,11 +216,11 @@ export class Game {
     return out;
   }
 
-  /** Phần mạnh thêm nếu cặp này dẫn quân: hiệp khách, võ học, kinh mạch, danh sơn của bang. */
+  /** Phần mạnh thêm nếu cặp này dẫn quân: hiệp khách, võ học, kinh mạch, danh sơn của bang, phe Chính Tà. */
   power(tuong: readonly [HeroId | null, HeroId | null]): ReturnType<typeof leadPower> {
     const [chu, dong] = tuong.map((id) => this.me!.eco.hiepKhach.find((h) => h.id === id) ?? null);
     const p = leadPower(this.me!, chu!, dong!);
-    return { ...p, mods: addMods(p.mods, guildMods(this.sites, this.guild.bang?.id ?? null)) };
+    return { ...p, mods: addMods(p.mods, this.sharedMods()) };
   }
 
   /** Quân địch đang kéo tới đánh mình. */
@@ -224,6 +235,29 @@ export class Game {
     return [...this.armies.values()].filter((a) => this.slotOf(a) === null && !this.isMate(a.owner) && a.muc !== null && !a.thua && mine(a.muc));
   }
 
+  /** Người này có đang bị truy nã không, thưởng bao nhiêu. */
+  wanted(id: number): SeasonView["truyNa"][number] | undefined {
+    return this.season?.truyNa.find((b) => b.nguoi === id);
+  }
+
+  /** Nơi này nằm sau những cửa ải chưa mở. */
+  closed(x: number, z: number): boolean {
+    const ring = MAP.regions.find((r) => r.id === cellAt(x, z))?.ring;
+    return !!this.season && !this.season.pha.co.vungTrong && ring !== undefined && ring !== "outer";
+  }
+
+  /** Phần cộng thêm cho mọi đạo quân: danh sơn của bang, và kỹ năng Chính, Tà. */
+  private sharedMods(): Mods {
+    const me = this.season?.toi, guild = guildMods(this.sites, this.guild.bang?.id ?? null);
+    return me?.phe ? addMods(guild, ...SIDES[me.phe].skills.slice(0, me.kyNang).map((k) => ({ ...NO_MODS, ...k.mods }))) : guild;
+  }
+
+  /** Chiến trường lúc này. Không ai đăng ký thì máy chủ không báo khi qua giờ mở, nên tự tính giờ kế tiếp. */
+  arenaNow(now: number): ArenaViewData | null {
+    const a = this.arena;
+    return a && !a.tran && !a.soDangKy && a.tiep <= now ? { ...a, tiep: nextArenaTime(now) } : a;
+  }
+
   /** Đã về tới nhà mà máy chủ chưa kịp báo. */
   isHome(a: ArmyView, now: number): boolean {
     return a.state === "ve" && arrivalTime(a) <= now;
@@ -236,8 +270,7 @@ export class Game {
     let path = findPath(at ? [at.x, at.z] : this.me.base, target, SECTS[this.me.sect].crossesMountains);
     if (path && gap) path = shorten(path, gap);
     if (!path || pathLength(path) < CONFIG.march.minDistance) return null;
-    const guild = this.guild.bang?.id ?? null, toc = m ? this.power(m.tuong).mods.toc : guildMods(this.sites, guild).toc;
-    const speed = from?.speed || marchSpeed(from?.he ?? m?.he ?? SECTS[this.me.sect].troop) * (1 + toc) * (1 + passSpeed(this.sites, guild, path));
-    return { to: path.at(-1)!, path, ms: travelTime(path, speed) };
+    const toc = m ? this.power(m.tuong).mods.toc : this.sharedMods().toc, fast = (1 + toc) * (1 + passSpeed(this.sites, this.guild.bang?.id ?? null, path));
+    return { to: path.at(-1)!, path, ms: travelTime(path, from?.speed || marchSpeed(from?.he ?? m?.he ?? SECTS[this.me.sect].troop) * seasonRules(this.season?.luat ?? null).hanhQuan * fast) };
   }
 }

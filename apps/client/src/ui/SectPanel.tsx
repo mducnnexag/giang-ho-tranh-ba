@@ -38,6 +38,8 @@ export interface SectPanelProps {
   /** Giờ máy chủ lúc vẽ. Đếm ngược tự chạy tiếp từ giờ này */
   now: number;
   tab: SectTab;
+  /** Vừa mở bảng thì cuộn tới nhà này */
+  look?: BuildingId | null;
   /** Đang gửi một lệnh: khóa mọi nút ra lệnh */
   sending: boolean;
   a: SectActions;
@@ -98,10 +100,10 @@ const Amount = ({ label, value, max, onChange }: { label: string; value: number;
 // ---------------------------------------------------------------- Kỳ Nhân
 
 /** Việc này làm ở thẻ nào, hay ở ngoài bản đồ. */
-function questPlace(e: Economy): { tab: SectTab } | { map: MapQuest } {
+export function questPlace(e: Economy): { tab: SectTab; look?: BuildingId } | { map: MapQuest } {
   const q = e.viec.dang;
   switch (q.loai) {
-    case "khoi_cong": case "xay": return { tab: "cong_trinh" };
+    case "khoi_cong": case "xay": return { tab: "cong_trinh", look: advice(e) };
     case "luyen": return { tab: "luyen_quan" };
     case "chieu_mo": return { tab: "hiep_khach" };
     default: return { map: q.loai };
@@ -114,7 +116,7 @@ function QuestButton({ e, now, sending, a, toBuild }: TabProps) {
     return <button type="button" class="solid" disabled={sending || wait} onClick={a.claim}>{wait ? `Hết lượt, nhận sau ${span(nextQuestDay(now) - now)}` : "Nhận thưởng"}</button>;
   }
   const place = questPlace(e);
-  const go = () => { if ("map" in place) a.toMap(place.map); else if (place.tab === "cong_trinh") toBuild(advice(e)); else a.open(place.tab); };
+  const go = () => { if ("map" in place) a.toMap(place.map); else if (place.look) toBuild(place.look); else a.open(place.tab); };
   return <button type="button" class="ghost" onClick={go}>{"map" in place ? "Ra bản đồ" : "Chỉ chỗ"}</button>;
 }
 
@@ -128,7 +130,7 @@ const QuestStrip = (p: TabProps) => (
   </div>
 );
 
-/** Nút nhắc việc cho màn hình bản đồ. Chạm vào thì mở thẻ Kỳ Nhân. */
+/** Nút nhắc việc cho màn hình bản đồ. */
 export function QuestPill({ economy, now, onOpen }: { economy: Economy; now: number; onOpen: () => void }) {
   const e = economyAt(economy, useClock(now)), done = isQuestDone(e);
   return <button type="button" class={`pill quest-pill${done ? " done" : ""}`} onClick={onOpen}>{questTitle(e.viec.dang)}<small>{done ? "Xong rồi, chạm để nhận thưởng" : `Việc Kỳ Nhân giao${questCount(e)}`}</small></button>;
@@ -364,10 +366,10 @@ function hot(e: Economy, now: number, tab: SectTab): boolean {
   }
 }
 
-export function SectPanel({ economy, now: drawn, tab, sending, a }: SectPanelProps) {
+export function SectPanel({ economy, now: drawn, tab, look: first, sending, a }: SectPanelProps) {
   const now = useClock(drawn), e = economyAt(economy, now);
   /** Nhà cần cuộn tới khi vào thẻ Công trình. Mỗi lần là một vật mới, nên bấm lại vẫn cuộn */
-  const [look, setLook] = useState<{ ct: BuildingId } | null>(null);
+  const [look, setLook] = useState<{ ct: BuildingId } | null>(first ? { ct: first } : null);
   const p: TabProps = { e, now, sending, a, toBuild: (ct) => { setLook({ ct }); a.open("cong_trinh"); } };
   const content = (): ComponentChildren => {
     switch (tab) {

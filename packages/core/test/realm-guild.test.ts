@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { BASE_ID, MAP, NIGHT, POST_ID, REALM_ROWS, Realm, SERVER_ROW, SITE, answerInvite, arrivalTime, countTroops, createGuild, disbandGuild, guardsAt, kickMember, leaveGuild, nightEnd, noTroops, production, requestJoin, siteInfo, siteNear, troopsOf, upgrade, vnAt, type Army, type Player, type Point, type SectId } from "../src";
+import { BASE_ID, MAP, NIGHT, POST_ID, META_ROW, REALM_ROWS, Realm, SITE, answerInvite, arrivalTime, countTroops, createGuild, disbandGuild, guardsAt, kickMember, leaveGuild, nightEnd, noTroops, production, requestJoin, siteInfo, siteNear, troopsOf, upgrade, vnAt, type Army, type Player, type Point, type SectId } from "../src";
 
 const MIN = 60_000, HOUR = 60 * MIN;
 /** Trưa thứ ba. Tối hôm đó có cả giờ tranh đoạt lẫn Đạo Kinh Đêm */
@@ -46,13 +46,13 @@ const hurt = (p: Player) => countTroops(p.eco.thuong);
 
 it("bản lưu cũ thiếu các dòng mới thì vẫn mở được, và dòng của máy chủ không lẫn vào Realm", () => {
   const p = add("An", 1), old = new Realm();
-  for (let i = 0; i < SERVER_ROW; i++) old.load(i, r.row(i));
+  for (let i = 0; i < META_ROW; i++) old.load(i, r.row(i));
   old.start(NOON, 9);
   expect(old.players.get(p.id)!.name).toBe("An");
   expect(old.night.start).toBe(vnAt(DAY, 21));
   expect(old.sites[204]).toMatchObject({ guild: null, since: NOON });
   expect(old.dirty.has(REALM_ROWS - 1)).toBe(true);
-  expect(old.row(SERVER_ROW)).toBe("{}");
+  expect(old.row(META_ROW)).toBe("{}");
 });
 
 describe("cùng bang", () => {

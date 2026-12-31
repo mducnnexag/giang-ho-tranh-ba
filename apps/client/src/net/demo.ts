@@ -1,4 +1,4 @@
-import { BASE_ID, CONFIG, MAP, POST_ID, Realm, SECT_IDS, SITE_LIST, answerInvite, answerRequest, captured, createGuild, guildOf, inWarHours, isNightTarget, leaderOf, requestJoin, upgrade, MAX_SLOTS, STANCE_IDS, type Area, type Point, type SectId } from "@giang-ho/core";
+import { answerInvite, answerRequest, BASE_ID, captured, CONFIG, createGuild, guildOf, inWarHours, isNightTarget, leaderOf, MAP, MAX_SLOTS, PEAK, POST_ID, Realm, requestJoin, SECT_IDS, SITE_LIST, STANCE_IDS, upgrade, type Area, type Point, type SectId } from "@giang-ho/core";
 import { applyOrder, meView, snapshot, updates, welcome, type ErrorCode, type OrderMessage, type ServerMessage } from "@giang-ho/protocol";
 import type { Net, NetEvents, Order } from "./net";
 
@@ -16,9 +16,11 @@ const pick = <T,>(list: readonly T[]): T => list[Math.floor(Math.random() * list
  * Không lưu gì cả. Tải lại trang là chơi lại từ đầu.
  */
 export class DemoNet implements Net {
-  private readonly realm = new Realm();
+  /** Bắt đầu từ tuần 3 để thử được mọi thứ ngay */
+  private readonly realm = new Realm({ mua: { tuan: 3 } });
   private me = 0;
   private readonly online = new Set(Array.from({ length: BOTS }, (_, i) => i + 1).filter((i) => i % 3));
+  private arena = false;
 
   constructor(private readonly on: NetEvents) {
     const now = Date.now();
@@ -32,11 +34,16 @@ export class DemoNet implements Net {
       this.realm.bang(now, (s) => createGuild(s, lead, name, tag, now));
       const id = this.realm.guildId(lead)!;
       for (let i = lead + 1; i < lead + PER_GUILD; i++) this.realm.bang(now, (s) => requestJoin(s, i, id, now) ?? answerRequest(s, lead, i, true, now));
-      for (const k of sites) captured(this.realm.sites, k, id, now - 3_600_000);
+      for (const k of sites) {
+        captured(this.realm.sites, k, id, now - 3_600_000);
+        if (k > 200) this.realm.guildDeed("chiem_danh_son", id, now);
+        if (k === PEAK) this.realm.peak(lead, now);
+      }
       this.realm.talk(lead + 1, "the_gioi", WORLD_TALK[g]!, now);
       this.realm.talk(lead, "bang", GUILD_TALK[g]!, now);
     });
     for (let i = 1; i <= BOTS; i += 2) this.botMove(i);
+    this.gossip(now);
     this.realm.news.clear();
     on.state({ status: "demo" });
     setInterval(() => this.tick(), 500);
@@ -74,6 +81,31 @@ export class DemoNet implements Net {
   /** Gửi bản sao, như đi qua mạng thật: giao diện không được cầm chung dữ liệu với luật chơi. */
   private tell(list: ServerMessage[]): void {
     for (const m of list) this.on.message(structuredClone(m));
+  }
+
+  askSeason(): void {
+    this.realm.news.mua.add(this.me);
+    this.push();
+  }
+
+  watchArena(on: boolean): void {
+    this.arena = on;
+    if (on) this.realm.news.san.add(this.me);
+    this.push();
+  }
+
+  openArena(): void {
+    this.realm.openArena(Date.now());
+    this.push();
+  }
+
+  /** Giang hồ có sẵn chuyện để xem: bảng điểm, phe phái, vài người đang bị truy nã. */
+  private gossip(now: number): void {
+    for (let i = 1; i <= BOTS; i++) {
+      for (let k = 0; k < 2 + ((i * 7) % 9); k++) this.realm.deed({ loai: "dep_trai", nguoi: i, so: 1 + ((i + k) % 6) }, now);
+      if (i % 8 === 3) for (let k = 0; k < 3 + (i % 4); k++) this.realm.deed({ loai: "cuop", nguoi: i }, now);
+      this.realm.chooseSide(i, (i >> 1) % 2 ? "ta" : "chinh", now);
+    }
   }
 
   private botMove(id: number): void {
@@ -137,7 +169,7 @@ export class DemoNet implements Net {
 
   private push(): void {
     if (this.realm.news.empty) return;
-    if (this.me) this.tell(updates(this.realm, this.me, WHOLE, this.online));
+    if (this.me) this.tell(updates(this.realm, this.me, WHOLE, this.online, this.arena));
     this.realm.news.clear();
   }
 }

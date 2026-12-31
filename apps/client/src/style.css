@@ -40,19 +40,18 @@ button:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; }
 .net.online::before { background: var(--jade); }
 .net.lost::before, .net.outdated::before, .net.locked::before { background: var(--seal); border-radius: 0; transform: rotate(45deg); }
 
-.side { position: absolute; right: max(12px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .pill small, .solid small { display: block; font-weight: 400; font-size: 12.5px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .pill.army { text-align: right; padding: 4px 14px; line-height: 1.3; }
 .pill, .zoom button, .solid { min-height: 44px; border: 0; border-radius: 8px; background: var(--paper); padding: 0 14px; font-weight: 600; }
 .pill[aria-pressed="true"], .zoom button[aria-pressed="true"] { background: var(--jade); color: #fff; }
-.perf, .card { background: var(--paper); border-radius: 10px; padding: 14px 16px; width: min(300px, calc(100vw - 24px)); }
+.card { background: var(--paper); border-radius: 10px; padding: 14px 16px; width: min(300px, calc(100vw - 24px)); }
 .perf dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px; font-size: 14px; }
 .perf dt { color: var(--ink-soft); }
 .perf dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .solid { width: 100%; margin-top: 12px; padding: 6px 14px; line-height: 1.35; background: var(--jade); color: #fff; }
 .solid:disabled { background: #65756f; cursor: default; }
 .perf p { margin-top: 10px !important; font-size: 14px; }
-.perf .good { color: #17564a; }
+.settings .good { color: #17564a; }
 .bad { color: var(--seal); }
 .note { font-size: 13.5px; color: var(--ink-soft); }
 
@@ -136,23 +135,21 @@ button:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; }
 
 @media (max-width: 560px) {
   .label.region { font-size: 17px; }
-  .top { max-width: calc(100vw - 200px); }
-  .zoom { left: 12px; right: 12px; flex-direction: row; }
-  .zoom button { flex: 1; min-width: 0; }
-  .where { bottom: max(64px, calc(env(safe-area-inset-bottom) + 64px)); }
-  .card { bottom: max(104px, calc(env(safe-area-inset-bottom) + 104px)); }
   .join { padding: 16px; }
   .join fieldset { grid-template-columns: 1fr; }
   .toast { top: 84px; width: max-content; }
 }
 @media (max-height: 420px) {
-  .zoom { flex-direction: row; }
   .card { width: min(290px, 40vw); max-height: calc(100dvh - 140px); overflow: auto; padding: 10px 14px; }
   .card .solid { margin-top: 8px; }
-  .side.open .pill:not(.perf-toggle) { display: none; }
   .top.behind { display: none; }
   .join { padding: 12px 18px; gap: 8px; }
   .join h2 { font-size: 24px; }
   .join > .link { min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { .label { transition: none; } }
+
+/* Mùa giải */
+.label.wanted::before { content: "Truy nã"; display: inline-block; margin: 0 6px 0 -4px; padding: 0 6px; border-radius: 2px; background: var(--seal); color: #fff6e6; font-size: 12px; line-height: 18px; }
+.label.hostile.wanted::before { background: #fff6e6; color: var(--seal); }
+.card .bounty { margin: 6px 0 !important; padding: 6px 10px; border-left: 4px solid var(--seal); background: #fbe9d6; font-weight: 600; font-size: 14px; }

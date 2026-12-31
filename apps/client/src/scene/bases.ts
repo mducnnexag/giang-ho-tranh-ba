@@ -45,7 +45,7 @@ export class Bases {
   private readonly far: Pool;
   private readonly ring: Pool;
   private seen = -1;
-  private items: { id: number; x: number; y: number; z: number; color: number; mine: boolean; mate: boolean; name: string }[] = [];
+  private items: { id: number; x: number; y: number; z: number; color: number; mine: boolean; mate: boolean; wanted: boolean; name: string }[] = [];
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 5);
 
   constructor(private readonly ground: Ground, private readonly labels: Labels, private readonly onMoved: (points: Clearing[]) => void) {
@@ -58,15 +58,15 @@ export class Bases {
 
   private sync(game: Game): void {
     this.seen = game.version;
-    const mark = () => this.items.map((b) => `${b.id},${b.x},${b.z},${b.mate},${b.name}`).join();
+    const mark = () => this.items.map((b) => `${b.id},${b.x},${b.z},${b.mate},${b.wanted},${b.name}`).join();
     const before = mark();
-    this.items = [...game.bases.values()].map((b) => ({ id: b.id, x: b.x, y: this.ground.at(b.x, b.z), z: b.z, color: ROOF[b.sect], mine: b.id === game.me?.id, mate: game.isMate(b.id), name: game.tagOf(b.id) + b.name }));
+    this.items = [...game.bases.values()].map((b) => ({ id: b.id, x: b.x, y: this.ground.at(b.x, b.z), z: b.z, color: ROOF[b.sect], mine: b.id === game.me?.id, mate: game.isMate(b.id), wanted: !!game.wanted(b.id), name: game.tagOf(b.id) + b.name }));
     if (mark() === before) return;
     const keep = new Set<string>();
     for (const b of this.items) {
       const key = `base${b.id}`;
       keep.add(key);
-      this.labels.set(key, { place: { type: "base", id: b.id }, text: b.name, kind: b.mine ? "base mine" : b.mate ? "base mate" : "base", pos: new THREE.Vector3(b.x, b.y + 4.2, b.z), levels: b.mine ? ["near", "mid", "far"] : ["near", "mid"], rank: b.mine ? 5 : 50 });
+      this.labels.set(key, { place: { type: "base", id: b.id }, text: b.name, kind: `base${b.mine ? " mine" : b.mate ? " mate" : ""}${b.wanted ? " wanted" : ""}`, pos: new THREE.Vector3(b.x, b.y + 4.2, b.z), levels: b.mine || b.wanted ? ["near", "mid", "far"] : ["near", "mid"], rank: b.mine ? 5 : b.wanted ? 10 : 50 });
     }
     this.labels.prune("base", keep);
     this.onMoved(this.items.map((b) => ({ x: b.x, z: b.z, r: CLEAR })));

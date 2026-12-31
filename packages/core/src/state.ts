@@ -85,7 +85,7 @@ export interface Ledger {
 export interface Loot { luong: number; go: number; sat: number; danhVong?: number; kinhNghiem?: number }
 
 /** Đánh xong thì làm gì: về nhà, đi tiếp tới một điểm, đuổi tiếp mục tiêu cũ, hay đứng lại. */
-export type Next = "ve" | { dich: Point } | { muc: number } | null;
+export type Next = "ve" | { dich: Point } | { muc: number } | { nui: number } | null;
 
 export interface Army {
   id: number;

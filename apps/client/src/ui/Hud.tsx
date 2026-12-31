@@ -1,22 +1,24 @@
-import { BUILDINGS, GUILD, arrivalTime, roleCan, HEROES, type BuildingId, type ChatChannel, type Muster, type Point, type Stances } from "@giang-ho/core";
+import { arrivalTime, BUILDINGS, GUILD, HEROES, roleCan, type BuildingId, type ChatChannel, type Muster, type Point, type Stances } from "@giang-ho/core";
 import type { ArmyView, ErrorCode, LuanView } from "@giang-ho/protocol";
 import type { Game, Plan } from "../game/game";
 import type { NetState } from "../net/net";
 import type { ZoomLevel } from "../scene/camera";
 import type { Place } from "../scene/labels";
 import type { BenchResult, FrameStats, ViewState } from "../scene/world";
+import { ArenaView, type ArenaViewProps } from "./ArenaView";
 import { Alarm, Card } from "./Card";
 import { ChatBox } from "./ChatBox";
-import { GuildPanel, type GuildActions } from "./GuildPanel";
+import { Dock, GuildItem, Settings } from "./Dock";
 import { DuelDialog } from "./DuelDialog";
+import { GuildPanel, type GuildActions } from "./GuildPanel";
 import { Join, SaveCode, SectMark, type JoinProps } from "./Join";
 import { MartialPanel, type MartialPanelProps } from "./MartialPanel";
 import { MusterDialog } from "./Muster";
 import { Reports } from "./Reports";
 import { ResourceBar } from "./ResourceBar";
 import { QuestPill, SectPanel, type SectActions, type SectTab } from "./SectPanel";
-import { duration, num, targetName } from "./text";
-import { SoundSettings } from "./SoundSettings";
+import { SeasonPanel, type SeasonPanelProps } from "./SeasonPanel";
+import { duration, targetName } from "./text";
 
 /** Một cách đi tới nơi đang chọn: đạo quân đang ở ngoài, hoặc đạo mới từ nhà. */
 export interface Choice {
@@ -26,7 +28,7 @@ export interface Choice {
   muster: Muster | null;
   plan: Plan;
 }
-export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "bang" | "vo_hoc" | null;
+export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "bang" | "vo_hoc" | "mua" | "nam_bac" | "cai_dat" | null;
 
 export interface HudState {
   net: NetState;
@@ -35,7 +37,6 @@ export interface HudState {
   now: number;
   view: ViewState | null;
   stats: FrameStats | null;
-  showStats: boolean;
   measuring: boolean;
   bench: BenchResult | null;
   picked: Place | null;
@@ -45,6 +46,8 @@ export interface HudState {
   nobody: string | null;
   panel: Panel;
   tab: SectTab;
+  /** Công trình cần chỉ chỗ khi mở bảng Tổng đàn */
+  look: BuildingId | null;
   sending: boolean;
   toast: { text: string; bad: boolean } | null;
   /** Đang hiện mã khôi phục: first = bắt buộc lưu trước khi chơi */
@@ -59,7 +62,9 @@ export interface HudActions {
   zoomTo: (l: ZoomLevel) => void;
   zoomBy: (f: number) => void;
   pick: (p: Place | null) => void;
-  toggleStats: () => void;
+  openSettings: () => void;
+  /** Chạm ô nhắc việc: xong thì nhận thưởng, chưa xong thì tới đúng chỗ làm */
+  doQuest: () => void;
   measure: () => void;
   join: JoinProps["onJoin"];
   login: (code: string) => Promise<ErrorCode | null>;
@@ -83,6 +88,10 @@ export interface HudActions {
   openReports: () => void;
   openSect: (tab: SectTab) => void;
   sect: SectActions;
+  openSeason: () => void;
+  season: Pick<SeasonPanelProps, "onSide" | "onDefect" | "onRule" | "onWear" | "onFind">;
+  openArena: () => void;
+  arena: Pick<ArenaViewProps, "onJoin" | "onLeave" | "onOrder" | "onStage" | "onOpenNow">;
   martial: Pick<MartialPanelProps, "onLearn" | "onEquip" | "onUnequip" | "onAddPoints" | "onResetPoints" | "onClose">;
   pickStances: (the: Stances) => void;
   closeDuel: () => void;
@@ -103,29 +112,6 @@ function netText(n: NetState): string {
     case "outdated": return "Có bản mới, hãy tải lại trang";
     case "locked": return "Tài khoản này đã bị khóa. Hãy liên hệ chủ máy chủ";
   }
-}
-
-function Perf({ s, a }: { s: HudState; a: HudActions }) {
-  const st = s.stats, b = s.bench;
-  const ok = b && b.fps >= 30;
-  return (
-    <section class="perf" aria-label="Hiệu năng">
-      {st && (
-        <dl>
-          <dt>Khung hình</dt><dd>{Math.round(st.fps)}/giây</dd>
-          <dt>Lệnh vẽ</dt><dd>{st.calls} / 150</dd>
-          <dt>Tam giác</dt><dd>{num(st.triangles)} / 300.000</dd>
-          <dt>Độ nét</dt><dd>×{st.pixelRatio.toFixed(2)}</dd>
-        </dl>
-      )}
-      <button type="button" class="solid" disabled={s.measuring} onClick={a.measure}>{s.measuring ? "Đang đo, xin đừng chạm…" : "Đo máy này (10 giây)"}</button>
-      {b && !s.measuring && (
-        <p class={ok ? "good" : "bad"} role="status">
-          {ok ? "Đạt" : "Chưa đạt"}: trung bình {Math.round(b.fps)} khung hình/giây, lúc chậm nhất {Math.round(b.low)}. Nhiều nhất {b.calls} lệnh vẽ và {num(b.triangles)} tam giác, độ nét ×{b.pixelRatio.toFixed(2)}.
-        </p>
-      )}
-    </section>
-  );
 }
 
 function ArmyPills({ s, a }: { s: HudState; a: HudActions }) {
@@ -171,7 +157,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
   const me = s.game.me;
   const joining = !me && s.view !== null;
   const busy = joining || !!s.showCode;
-  const unread = s.game.reports.filter((r) => r.id > s.game.readUpTo).length, fresh = s.choices.find((c) => !c.army), todo = me ? guildTodo(s) : 0;
+  const fresh = s.choices.find((c) => !c.army);
   return (
     <>
       {me && !busy && <ResourceBar economy={me.eco} now={s.now} />}
@@ -180,18 +166,10 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
         <p class={`net ${s.net.status}`} role="status">{netText(s.net)}</p>
       </div>
       {!busy && (
-        <div class={`side${s.showStats ? " open" : ""}`}>
-          <button type="button" class="pill" onClick={() => a.openSect("cong_trinh")}>Tổng đàn</button>
-          <ArmyPills s={s} a={a} />
-          {me && <button type="button" class="pill" onClick={a.openGuild}>Bang hội{todo > 0 && <b class="badge" aria-label={`${todo} việc đang chờ`}>{todo}</b>}</button>}
-          <button type="button" class="pill" onClick={a.openReports}>Báo cáo{unread > 0 && <b class="badge" aria-label={`${unread} báo cáo mới`}>{unread}</b>}</button>
-          <SoundSettings />
-          <button type="button" class="pill perf-toggle" aria-pressed={s.showStats} onClick={a.toggleStats}>Hiệu năng</button>
-          {s.showStats && <Perf s={s} a={a} />}
-        </div>
+        <div class="armies">{me && <ArmyPills s={s} a={a} />}</div>
       )}
-      {me && !busy && !s.panel && !s.picked && !s.showStats && <div class="quest-slot"><QuestPill economy={me.eco} now={s.now} onOpen={() => a.openSect("ky_nhan")} /></div>}
-      {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} sending={s.sending} a={a.sect} />}
+      {me && !busy && !s.panel && !s.picked && <div class="quest-slot"><QuestPill economy={me.eco} now={s.now} onOpen={a.doQuest} /></div>}
+      {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} look={s.look} sending={s.sending} a={a.sect} />}
       {me && !busy && s.panel === "vo_hoc" && <Martial s={s} a={a} />}
       {me && !busy && s.panel === "bang" && <Guild s={s} a={a} />}
       {/* Chỉ giấu chứ không gỡ, để còn nhớ đã đọc tới đâu */}
@@ -208,8 +186,13 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
             <button type="button" key={l} aria-pressed={s.view?.level === l} onClick={() => a.zoomTo(l)}>{name}</button>
           ))}
           <button type="button" aria-label="Thu nhỏ" onClick={() => a.zoomBy(1.65)}>−</button>
+          <button type="button" class="flip" onClick={() => a.zoomTo(s.view?.level === "near" ? "far" : "near")}>{s.view?.level === "near" ? "Toàn cảnh" : "Lại gần"}</button>
         </div>
       )}
+      {me && !busy && s.panel === "mua" && s.game.season && <SeasonPanel view={s.game.season} now={s.now} busy={s.sending} {...a.season} onClose={a.closePanel} />}
+      {me && !busy && s.panel === "nam_bac" && s.game.arena && <ArenaView view={s.game.arenaNow(s.now)!} now={s.now} busy={s.sending} {...a.arena} onClose={a.closePanel} />}
+      {me && !busy && <Dock s={s} a={a}><GuildItem s={s} a={a} todo={guildTodo(s)} /></Dock>}
+      {me && !busy && s.panel === "cai_dat" && <Settings s={s} a={a} />}
       {joining && !(s.hasCode && s.net.status !== "online") && (
         <Join demo={s.net.status === "demo"} ready={s.net.status === "online" || s.net.status === "demo"} invite={s.invite} onJoin={a.join} onLogin={a.login} />
       )}

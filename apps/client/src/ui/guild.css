@@ -71,7 +71,6 @@
 
 .solid.book { background: #8a6414; }
 
-.chat-pill, .chat { position: absolute; left: var(--gap); bottom: max(12px, env(safe-area-inset-bottom)); }
 .chat { width: min(370px, calc(100vw - 24px)); height: min(340px, calc(100dvh - 20px)); display: flex; flex-direction: column; background: var(--paper); border-radius: 10px; overflow: hidden; z-index: 1; }
 .chat .tabs { padding: 0 0 0 10px; }
 .chat .close { flex: none; margin: 0; }
@@ -84,11 +83,10 @@
 .chat > .bad { padding: 4px 14px 0; font-size: 13.5px; }
 .chat .inline { padding: 8px 10px 10px; }
 
-/* Nút trò chuyện chiếm góc trái dưới, nên tên vùng dời sang phải và thẻ địa danh nhích lên */
-#hud:has(.chat-pill, .chat) .where { left: calc(var(--gap) + 142px); bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px)); }
-#hud:has(.chat-pill, .chat) .card { bottom: max(64px, calc(env(safe-area-inset-bottom) + 64px)); }
-#hud:has(.chat-pill) .quest-slot { bottom: max(66px, calc(env(safe-area-inset-bottom) + 66px)); }
-#hud:has(.chat) :is(.where, .quest-slot) { visibility: hidden; }
+/* Màn hình rộng: bảng nằm gọn giữa thanh tài nguyên và thanh nút */
+@media (min-width: 561px) and (min-height: 421px) {
+  .guild { top: calc(50% - 10px); height: min(640px, calc(100dvh - 140px)); }
+}
 /* Đang xem một nơi thì khung chat lánh đi, đóng thẻ lại thì hiện ra như cũ */
 .chat-slot[hidden], #hud:has(.card) .chat { display: none; }
 
@@ -102,14 +100,8 @@
   .guild .tabs button:not(.close) { padding-top: 12px; }
   .guild .tabs .dot { position: absolute; top: 0; right: 4px; margin: 0; min-width: 17px; height: 17px; padding: 0 4px; font-size: 11px; }
   .guild .seats { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
-  .chat-pill, .chat { bottom: max(64px, calc(env(safe-area-inset-bottom) + 64px)); }
-  .chat { height: min(380px, 55dvh); }
-  #hud:has(.chat-pill, .chat) .where { bottom: max(70px, calc(env(safe-area-inset-bottom) + 70px)); }
-  #hud:has(.chat-pill, .chat) .card { bottom: max(116px, calc(env(safe-area-inset-bottom) + 116px)); }
-  #hud:has(.chat-pill) .quest-slot { bottom: max(118px, calc(env(safe-area-inset-bottom) + 118px)); }
 }
 @media (max-height: 420px) {
   .guild h2 { font-size: 22px; }
   .guild .body { padding-block: 8px 12px; gap: 8px; }
-  .chat { height: calc(100dvh - 96px); }
 }

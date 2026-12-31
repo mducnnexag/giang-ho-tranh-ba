@@ -31,6 +31,12 @@ export interface Net {
   order(o: Order): Promise<ErrorCode | null>;
   /** Báo vùng đang nhìn, để chỉ nhận dữ liệu trong vùng đó */
   look(area: Area): void;
+  /** Xin bảng mùa giải mới nhất */
+  askSeason(): void;
+  /** Đang mở màn chiến trường thì nhận từng giây của trận */
+  watchArena(on: boolean): void;
+  /** Mở trận Nam - Bắc ngay, chỉ có ở bản chơi thử */
+  openArena?(): void;
 }
 
 const TEXT: Record<ErrorCode, string> = {
@@ -89,6 +95,22 @@ const TEXT: Record<ErrorCode, string> = {
   thieu_danh_vong: "Chưa đủ Danh Vọng.",
   viec_chua_xong: "Việc này chưa xong.",
   het_luot_viec: "Hôm nay Kỳ Nhân hết việc. Mai quay lại nhé.",
+  tuan_dau: "Tuần này chưa được công tổng đàn người khác.",
+  danh_son_chua_mo: "Danh sơn và cửa ải tuần này chưa mở. Xem lịch ở bảng Mùa giải.",
+  vung_dong: "Vùng trong đang đóng cửa ải. Xem lịch mở ở bảng Mùa giải.",
+  chua_toi_tuan: "Chưa tới lúc. Từ tuần 3 mới chọn Chính hay Tà.",
+  da_chon_phe: "Bạn đã chọn phe rồi. Muốn đổi thì phải phản phái.",
+  chua_chon_phe: "Bạn chưa theo phe nào.",
+  theo_bang: "Người trong bang theo phe của bang. Hãy hỏi bang chủ.",
+  het_luot_phan_phai: "Mỗi mùa chỉ được phản phái một lần.",
+  khong_phai_minh_chu: "Chỉ Võ Lâm Minh Chủ mới được chọn luật mùa sau.",
+  luat_khong_hop_le: "Luật này không chọn được. Mỗi mùa phải khác mùa trước.",
+  het_han: "Luật mùa sau đã chốt rồi.",
+  khong_co: "Bạn chưa có thứ này.",
+  khong_trong_tran: "Bạn không ở trong trận nào.",
+  lenh_sai: "Không ra lệnh này được.",
+  dang_trong_tran: "Bạn đang ở trong trận rồi.",
+  da_dang_ky: "Bạn đã đăng ký trận tới rồi.",
   hiep_khach_di_vang: "Hiệp khách này đang đi cùng quân ở ngoài. Về tới nhà mới đổi được võ học.",
   ...MARTIAL_TEXT,
 };
