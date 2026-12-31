@@ -42,7 +42,7 @@ const SLOTS: readonly SlotIndex[] = [0, 1, 2, 3];
 const ICONS: Record<MartialKind, string> = { noi: "vh-noi-cong", chieu: "vh-chieu-thuc", khinh: "vh-khinh-cong" };
 const sectName = (s: SectId | null) => (s ? SECTS[s].name : "Tự do");
 
-const Nature = ({ tinh }: { tinh: MartialNature }) => <span class={`tinh ${tinh}`}>{NATURE_NAMES[tinh]}</span>;
+const Nature = ({ tinh }: { tinh: MartialNature }) => <span class={`tinh ${tinh}`}><i aria-hidden="true">{NATURE_NAMES[tinh][0]}</i>{NATURE_NAMES[tinh]}</span>;
 
 /** Phần cộng. Có bản cũ thì chỉ ghi chỗ thay đổi: cũ rồi tới mới. */
 function Plus({ mods, cu }: { mods: Mods; cu?: Mods }) {
@@ -118,6 +118,8 @@ function Store({ hero, slot: o, onSlot, heroes, vo, capTangKinh, busy, onLearn, 
   const name = (id: string) => heroes.find((h) => h.id === id)?.ten ?? "Người khác", away = (id: string) => !!heroes.find((h) => h.id === id)?.vang;
   const m = MARTIALS[item], bac = MARTIAL_TIERS[m.bac], hoc = vo.hoc.includes(item), giu = martialHolder(vo, item), so = vo.manh[item] ?? 0, loi = learnError(vo, item, capTangKinh);
   const sau = previewSlots(slots, o, item), xau = martialEffect(sau).tauHoa, other = giu && giu !== hero.id ? giu : null;
+  /** Món đang ở ô khác của chính người này thì hai ô đổi chỗ cho nhau */
+  const at = (id: MartialId) => SLOT_NAMES[slots.indexOf(id)]!.toLocaleLowerCase("vi"), swap = giu === hero.id && slots[o] !== item;
   return (
     <div class="kho">
       <div class="bac-hang">
@@ -131,7 +133,7 @@ function Store({ hero, slot: o, onSlot, heroes, vo, capTangKinh, busy, onLearn, 
             <li key={id}>
               <button type="button" class={`dong-tin${item === id ? " chon" : ""}${co ? "" : " chua"}`} aria-pressed={item === id} onClick={() => setItem(id)}>
                 <Icon ten={ICONS[k.loai]} co={28} />
-                <span><b>{k.ten}</b><small>{co ? (ai === hero.id ? "đang lắp" : ai ? `${name(ai)} đang dùng` : "đã học") : `${vo.manh[id] ?? 0}/${MARTIAL_TIERS[k.bac].manh} mảnh`}{nguy && ", tẩu hỏa"}</small></span>
+                <span><b>{k.ten}</b><small>{co ? (ai === hero.id ? (slots[o] === id ? "đang lắp" : `đang ở ${at(id)}`) : ai ? `${name(ai)} đang dùng` : "đã học") : `${vo.manh[id] ?? 0}/${MARTIAL_TIERS[k.bac].manh} mảnh`}{nguy && ", tẩu hỏa"}</small></span>
                 <Nature tinh={k.tinh} />
               </button>
             </li>
@@ -147,11 +149,12 @@ function Store({ hero, slot: o, onSlot, heroes, vo, capTangKinh, busy, onLearn, 
             <p class="nhat nho-chu">{m.bac === 3 ? "Chỉ có trong bí kíp của mùa, dùng tới hết mùa." : `Rơi từ trại cấp ${m.bac === 1 ? MARTIAL.campLevel : MARTIAL.campLevelHigh} trở lên, danh sơn, Kỳ Nhân.`}</p>
           </>
         )}
+        {swap && <p class="nhat">Đang ở {at(item)}{slots[o] ? ", hai ô đổi chỗ" : ""}</p>}
         {other ? <p>{name(other)} đang dùng. Mỗi món một người.</p> : slots[o] === item ? <Plus mods={martialEffect(slots).mods} /> : <Effects slots={sau} cu={slots} />}
         {!hoc ? <button type="button" class="nut" disabled={busy || loi !== null} onClick={() => onLearn(item)}>{loi === "thieu_manh" ? `Còn thiếu ${bac.manh - so} mảnh` : loi === "tang_kinh_thap" ? `Cần Tàng Kinh Các ${bac.tangKinh}` : "Học"}</button>
           : other ? <button type="button" class="nut kim" disabled={busy || away(other)} onClick={() => onUnequip(other, vo.o[other]!.indexOf(item) as SlotIndex)}>{away(other) ? `Đợi ${name(other)} về nhà` : `Tháo khỏi ${name(other)}`}</button>
           : slots[o] === item ? <button type="button" class="nut kim" disabled={busy || hero.vang} onClick={() => onUnequip(hero.id, o)}>{hero.vang ? `Đợi ${hero.ten} về nhà` : "Tháo ra"}</button>
-          : <button type="button" class={`nut${xau ? " son" : ""}`} disabled={busy || hero.vang} onClick={() => onEquip(hero.id, o, item)}>{hero.vang ? `Đợi ${hero.ten} về nhà` : xau ? "Vẫn lắp" : slots[o] ? "Thay vào" : "Lắp"}</button>}
+          : <button type="button" class={`nut${xau ? " son" : ""}`} disabled={busy || hero.vang} onClick={() => onEquip(hero.id, o, item)}>{hero.vang ? `Đợi ${hero.ten} về nhà` : xau ? "Vẫn lắp" : swap ? "Chuyển sang đây" : slots[o] ? "Thay vào" : "Lắp"}</button>}
       </div>
     </div>
   );

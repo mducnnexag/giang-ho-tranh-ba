@@ -12,7 +12,7 @@
 .vo .chan{grid-column:1}
 @media (max-width:600px){
   .bon{align-content:space-evenly;gap:16px} .o4{grid-template-columns:1fr 1fr;gap:18px 8px} .vo .mat-hang{justify-content:space-between}
-  .kho{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:8px} .kho .bac-hang{justify-content:space-between;gap:9px 0;flex-wrap:wrap} .kho .bac-hang>.chu-nut{flex-basis:100%;text-align:left} .kho .bac-hang .co{height:30px;padding:0 14px 0 6px;font-size:13px}
+  .kho{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:8px} .kho .bac-hang{justify-content:space-between;gap:9px 0;flex-wrap:wrap} .kho .bac-hang>.chu-nut{margin-right:50%} .kho .bac-hang .co{height:30px;padding:0 14px 0 6px;font-size:13px}
   .mach{grid-template-rows:44px minmax(130px,170px) auto auto 30px;align-content:space-between;gap:12px} .don{flex-direction:column}
 }
 

@@ -61,10 +61,12 @@
 .bang .nut:disabled:active{transform:none;filter:none}
 .bang .nut.hep{min-width:74px;padding-inline:15px} .bang .nut.hep::before{border-width:0 20px;border-image-width:0 20px}
 .bang .nut:not(:disabled):active::after,.the-bai:active::after{content:"";position:absolute;inset:-16px -18px;z-index:-2;border-style:solid;border-width:0 42px;border-image:url(./hinh/quang-nut.webp) 0 84 fill/0 42px stretch}
-/* Nút chữ: việc ít dùng. Gạch chân mảnh, vùng chạm vẫn 44 */
-#hud .khung .chu-nut{min-height:44px;padding:0 6px;color:var(--lam-3);font-weight:800;font-size:14px;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px}
+/* Nút giấy: việc ít dùng. Hình cao 34, vùng chạm vẫn 44 */
+#hud .khung .chu-nut{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 17px 3px;color:var(--lam-3);font-weight:800;font-size:14px;line-height:18px;white-space:nowrap;isolation:isolate}
+.chu-nut::before{content:"";position:absolute;inset:5px 0;z-index:-1;border-style:solid;border-width:0 18px;border-image:url(./hinh/nut-tat.webp) 0 48 fill/0 18px stretch;filter:brightness(1.07)}
+.chu-nut:active{transform:translateY(2px)}
 #hud .khung .chu-nut.son{color:var(--son-3)}
-#hud .khung .chu-nut:disabled{color:var(--dem-2);text-decoration:none;cursor:default}
+#hud .khung .chu-nut:disabled{color:var(--dem-2);cursor:default} .chu-nut:disabled::before{opacity:.6}
 .tp :focus-visible{outline:2px solid var(--lam-3);outline-offset:2px;border-radius:6px}
 
 /* Món được chọn mang lá cờ lam, như thẻ đang mở */
@@ -121,7 +123,7 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
   .khung{padding:calc(76px + env(safe-area-inset-top)) 12px max(18px,env(safe-area-inset-bottom))}
   #hud .khung>.bang{width:100%;height:min(100%,720px);padding:36px 16px 18px}
   #hud .khung>.bang.co-the{grid-template:auto minmax(0,1fr)/minmax(0,1fr);padding-left:16px;gap:10px}
-  .bang>.dong{right:-6px;top:-14px}
+  .bang>.dong{right:-6px;top:-14px} #hud .khung>.bang.co-the:has(>header>.phu){padding-top:50px} #hud .bang>header>.phu{top:46px}
   #hud .bang>header>.ten{min-width:0;padding-inline:80px;font-size:19px;max-width:calc(100% - 44px)}
   #hud .bang>header>.ten.dai-chu{padding-inline:58px;font-size:15px}
   .bang>nav{flex-direction:row;padding:0;margin:0 -8px;justify-content:space-between}
@@ -139,24 +141,35 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
 .mat-hang [aria-pressed="true"] .cd{isolation:isolate;transform:scale(1.14)}
 .mat-hang [aria-pressed="true"] .cd::before{content:"";position:absolute;inset:-9px;z-index:-1;background:url(./hinh/hao-quang.webp) center/100% 100% no-repeat;filter:saturate(1.6) brightness(.86)}
 /* Quân còn, trọng thương, mất: lam, vàng, son, luôn có chữ và số đi kèm */
-.con{background:var(--lam)} .nang{background:var(--kim)} .chet{background:var(--son)}
-.quan-so i:first-child{border-radius:6px 0 0 6px} .quan-so i:last-child{border-radius:0 6px 6px 0} .quan-so i:only-child{border-radius:6px} .ba-so dt i{border-radius:50%} .ba-so dt{color:var(--dem-2)}
+.quan-so{position:relative;height:10px} .quan-so::before,.quan-so>i{content:"";position:absolute;left:0;top:0;height:10px;border-style:solid;border-width:0 7px;border-image:url(./hinh/thanh-lam.webp) 0 14 fill/0 7px stretch}
+.quan-so::before{right:0;border-image-source:url(./hinh/thanh-nen.webp)} .quan-so>.nang{border-image-source:url(./hinh/thanh-kim.webp)} .quan-so>.chet{border-image-source:url(./hinh/thanh-son.webp)}
+.ba-so dt i{border-radius:50%;background:var(--lam)} .ba-so dt .nang{background:var(--kim)} .ba-so dt .chet{background:var(--son)} .ba-so dt{color:var(--dem-2)}
 /* Dòng trong danh sách: dòng đang mở mang cờ lam */
-#hud .khung .dong-tin{display:grid;grid-template-columns:28px minmax(0,1fr) 20px;align-items:center;gap:10px;width:100%;min-height:52px;padding:4px 22px 4px 12px;text-align:left;font-weight:700;isolation:isolate} .dong-tin small{color:var(--dem-2)}
+#hud .khung .dong-tin.co-cuoi{grid-template-columns:28px minmax(0,1fr) auto} .dong-tin .cuoi{color:var(--dem-2);font-size:13px;display:grid;justify-items:center;min-width:20px} .dong-tin.chon .cuoi{color:#fff}
+.cham-lam{width:10px;height:10px;border-radius:50%;background:var(--lam);box-shadow:0 0 0 2px var(--lam-1)}
+#hud .khung .dong-tin{display:grid;grid-template-columns:28px minmax(0,1fr) 20px;align-items:center;gap:10px;width:100%;min-height:54px;padding:3px 22px 8px 12px;text-align:left;font-weight:700;isolation:isolate} .dong-tin small{color:var(--dem-2)}
 .dong-tin.chon{color:#fff;text-shadow:0 1px 2px rgba(16,52,76,.75)} .dong-tin.chon small{color:#fff}
-.dong-tin.chon::before{content:"";position:absolute;inset:1px 0;z-index:-1;border-style:solid;border-width:0 24px 0 6px;border-image:url(./hinh/the-chon.webp) 0 48 0 12 fill/0 24px 0 6px stretch}
+.dong-tin.chon::before{content:"";position:absolute;inset:0;z-index:-1;border-style:solid;border-width:0 24px 0 6px;border-image:url(./hinh/the-chon.webp) 0 48 0 12 fill/0 24px 0 6px stretch}
 .dong-tin.chon :is(.dau-dung,.dau-x){filter:brightness(0) invert(1)}
 #hud .khung .code.big{font:800 21px/34px var(--chu);letter-spacing:.03em;padding:6px 10px;background:rgba(147,196,227,.2);border-bottom:2px solid var(--lam);border-radius:6px 6px 0 0;color:var(--dem);user-select:all}
 .phai label:has(:focus-visible){outline:2px solid var(--lam-3);outline-offset:4px;border-radius:6px}
 
-/* Âm lam đặc, Dương vàng đặc, Hòa chỉ có viền: bỏ màu đi vẫn phân biệt được, và luôn có chữ */
-.tinh{display:inline-block;min-width:44px;padding:0 8px 1px;border-radius:9px;font-size:12px;line-height:17px;font-weight:800;text-align:center;text-shadow:none;box-shadow:inset 0 0 0 1.5px var(--lam-3);background:var(--nga-1);color:var(--lam-3)}
-.tinh.am{background:var(--lam-3);color:#fff} .tinh.duong{background:var(--kim);color:var(--dem);box-shadow:none}
+/* Dấu tính: đĩa tròn 22 px. Dương vàng, Âm lam, Hòa nửa này nửa kia, luôn có chữ đầu */
+.tinh{display:inline-flex;align-items:center;gap:4px;font-size:13px;line-height:16px;color:var(--dem)}
+.tinh i{display:grid;place-items:center;width:22px;height:22px;padding-bottom:1px;border-radius:50%;font:800 13px/1 var(--chu);font-style:normal;box-shadow:inset 0 0 0 1.5px var(--kim-1),0 0 0 1px var(--kim-3),0 1px 2px rgba(39,95,139,.4)}
+.tinh.am i{background:radial-gradient(circle at 40% 25%,var(--lam),var(--lam-3));color:#fff} .tinh.duong i{background:radial-gradient(circle at 40% 25%,var(--kim-1),var(--kim) 60%);color:var(--dem)}
+.tinh.hoa i{background:linear-gradient(115deg,var(--kim) 50%,var(--lam-3) 50%);color:#fff;text-shadow:0 0 2px var(--dem),0 0 2px var(--dem)} .dong-tin.chon .tinh{color:#fff}
 .dong-tin.chua>img{filter:grayscale(1) opacity(.5)} .dong-tin.chua.chon>img{filter:none}
 .o-trong .de>img{filter:grayscale(1) opacity(.4)}
-.mui.trai{transform:rotate(135deg);margin:0 6px 1px 2px}
+.mui.trai{transform:rotate(-45deg) scale(-1);margin:0 4px 0 2px}
 /* Kinh mạch: đường khí thông màu lam, huyệt đầy là hạt lam, huyệt chưa mở thì mờ */
 .mot path{fill:none;stroke:var(--nga-3);stroke-width:4;vector-effect:non-scaling-stroke} .mot path.thong{stroke:var(--lam)}
 .huyet b{background:url(./hinh/tron-nga.webp) center top/100% auto no-repeat;font-weight:800} .huyet.day b{background-image:url(./hinh/tron-lam.webp);color:#fff;text-shadow:0 1px 2px rgba(16,52,76,.75)}
 .huyet.khoa b{filter:grayscale(.6) opacity(.65)} .huyet.khoa span{color:var(--dem-2)}
 .huyet[aria-pressed="true"]::before{content:"";position:absolute;left:50%;top:-13px;width:72px;height:72px;margin-left:-36px;z-index:-1;background:url(./hinh/hao-quang.webp) center/100% 100% no-repeat;filter:saturate(1.6) brightness(.86)} .huyet{isolation:isolate}
+
+/* Ghế trong đội hội quân, nút tròn cộng trừ: đĩa ngà */
+.ghe li>span,.tron-nut{background:url(./hinh/tron-nga.webp) center top/100% auto no-repeat} .ghe li.nhat>span{filter:grayscale(.6) opacity(.6)}
+#hud .khung .tron-nut{width:44px;height:46px;padding-bottom:4px;font:800 22px/40px var(--chu);color:var(--lam-3)} #hud .khung .tron-nut:disabled{filter:grayscale(.6) opacity(.55)}
+.dai-ten-nhap.ngan input{text-transform:uppercase} .dai-ten-nhap.ngan input::placeholder{text-transform:none}
+.hoa-dau::first-letter{text-transform:uppercase}

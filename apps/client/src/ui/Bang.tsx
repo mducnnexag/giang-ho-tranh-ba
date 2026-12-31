@@ -1,6 +1,6 @@
 import { SECTS, TROOPS, type HeroId, type SectId, type TroopId } from "@giang-ho/core";
 import type { ComponentChildren } from "preact";
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useRef, useState } from "preact/hooks";
 import { Icon } from "./Icon";
 import { num } from "./text";
 import "./skin/kit.css";
@@ -90,6 +90,32 @@ export const Thanh = ({ value, max, nhan, kim }: { value: number; max: number; n
 
 /** Hình đứng trên đám mây. */
 export const De = ({ ten, co, chu }: { ten: string; co: 56 | 112; chu?: string }) => <span class={`de de${co}`}><Icon ten={ten} co={co} chu={chu} /></span>;
+
+/** Một dòng trong danh sách bên trái. Dòng đang mở mang cờ lam. */
+export const Dong = ({ icon, ten, phu, cuoi, mo, lop, onClick }: { icon?: string | ComponentChildren; ten: ComponentChildren; phu?: ComponentChildren; cuoi?: ComponentChildren; mo: boolean; lop?: string; onClick: () => void }) => (
+  <li>
+    <button type="button" class={`dong-tin co-cuoi${mo ? " chon" : ""}${lop ? ` ${lop}` : ""}`} aria-pressed={mo} onClick={onClick}>
+      {typeof icon === "string" ? <Icon ten={icon} co={28} /> : icon ?? <i />}
+      <span><b>{ten}</b>{phu && <small>{phu}</small>}</span>
+      <span class="cuoi">{cuoi}</span>
+    </button>
+  </li>
+);
+
+/** Việc khó hoàn lại thì hỏi thêm một lần. */
+export function Hoi({ label, ask, yes, onYes }: { label: string; ask: string; yes: string; onYes: () => void }) {
+  const [open, setOpen] = useState(false);
+  if (!open) return <button type="button" class="chu-nut son" onClick={() => setOpen(true)}>{label}</button>;
+  return (
+    <div class="hoi" role="group" aria-label={ask}>
+      <p>{ask}</p>
+      <div class="hang giua">
+        <button type="button" class="nut son" onClick={() => { setOpen(false); onYes(); }}>{yes}</button>
+        <button type="button" class="nut kim" onClick={() => setOpen(false)}>Thôi</button>
+      </div>
+    </div>
+  );
+}
 
 /** Kéo để chọn số lượng. */
 export const Keo = ({ nhan, value, max, min = 0, onChange }: { nhan: string; value: number; max: number; min?: number; onChange: (n: number) => void }) => (

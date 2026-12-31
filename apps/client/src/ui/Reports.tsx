@@ -28,7 +28,7 @@ function Detail({ r, onGo }: { r: Report; onGo: (o: Point) => void }) {
       <h3 class="vua-chu">{headline(r)}</h3>
       {t && lost && (
         <>
-          <div class="quan-so" aria-hidden="true">{lost.map(([k, n]) => n > 0 && <i key={k} class={k} style={{ flexGrow: n }} />)}</div>
+          <div class="quan-so" aria-hidden="true">{/* Vẽ chồng: mất dài nhất ở dưới, còn khỏe ngắn nhất ở trên */}{([["chet", t.con + t.nang + t.chet], ["nang", t.con + t.nang], ["con", t.con]] as const).map(([k, n]) => n > 0 && t[k] > 0 && <i key={k} class={k} style={{ width: `max(14px, ${(100 * n) / (t.con + t.nang + t.chet)}%)` }} />)}</div>
           <dl class="ba-so">{lost.map(([k, n, name]) => <div key={k}><dt><i class={k} />{name}</dt><dd class={k === "chet" && n ? "thieu" : ""}>{num(n)}</dd></div>)}</dl>
           {(t.nhe > 0 || t.giay > 0) && <p class="nhat nho-chu">{[t.giay > 0 && `Đánh ${duration(t.giay * 1000)}`, t.nhe > 0 && `${num(t.nhe)} bị nhẹ, đã hồi`].filter(Boolean).join(". ")}</p>}
         </>
