@@ -25,7 +25,8 @@ export class Bars {
         void main() {
           vUv = vec2(position.x + 0.5, position.y); vVal = val;
           vec4 c = projectionMatrix * modelViewMatrix * vec4(at, 1.0);
-          c.xy += vec2(position.x * 74.0, position.y * 15.0) * px * 2.0 * c.w;
+          // Nằm ngay dưới nhãn tên, vì nhãn là chữ HTML nên luôn đè lên cảnh
+          c.xy += vec2(position.x * 74.0, position.y * 15.0 - 19.0) * px * 2.0 * c.w;
           gl_Position = c;
         }`,
       // Trên là quân số: xanh của mình, đỏ của người khác. Dưới là nội lực, đầy thì tung tuyệt kỹ
@@ -39,7 +40,6 @@ export class Bars {
             else if (p.y > 1.5 && p.y < 4.7) c = x < vVal.y ? vec3(0.98, 0.80, 0.30) : vec3(0.26, 0.29, 0.27);
           }
           gl_FragColor = vec4(c, 1.0);
-          #include <colorspace_fragment>
         }`,
       depthTest: false, depthWrite: false, transparent: true,
     });

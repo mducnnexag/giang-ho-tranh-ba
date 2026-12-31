@@ -1,5 +1,5 @@
-import { BUILDINGS, GUILD, arrivalTime, roleCan, type BuildingId, type ChatChannel, type Muster, type Point } from "@giang-ho/core";
-import type { ArmyView, ErrorCode } from "@giang-ho/protocol";
+import { BUILDINGS, GUILD, arrivalTime, roleCan, HEROES, type BuildingId, type ChatChannel, type Muster, type Point, type Stances } from "@giang-ho/core";
+import type { ArmyView, ErrorCode, LuanView } from "@giang-ho/protocol";
 import type { Game, Plan } from "../game/game";
 import type { NetState } from "../net/net";
 import type { ZoomLevel } from "../scene/camera";
@@ -8,12 +8,15 @@ import type { BenchResult, FrameStats, ViewState } from "../scene/world";
 import { Alarm, Card } from "./Card";
 import { ChatBox } from "./ChatBox";
 import { GuildPanel, type GuildActions } from "./GuildPanel";
+import { DuelDialog } from "./DuelDialog";
 import { Join, SaveCode, SectMark, type JoinProps } from "./Join";
+import { MartialPanel, type MartialPanelProps } from "./MartialPanel";
 import { MusterDialog } from "./Muster";
 import { Reports } from "./Reports";
 import { ResourceBar } from "./ResourceBar";
 import { QuestPill, SectPanel, type SectActions, type SectTab } from "./SectPanel";
 import { duration, num, targetName } from "./text";
+import { SoundSettings } from "./SoundSettings";
 
 /** Một cách đi tới nơi đang chọn: đạo quân đang ở ngoài, hoặc đạo mới từ nhà. */
 export interface Choice {
@@ -23,7 +26,7 @@ export interface Choice {
   muster: Muster | null;
   plan: Plan;
 }
-export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "bang" | null;
+export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "bang" | "vo_hoc" | null;
 
 export interface HudState {
   net: NetState;
@@ -48,6 +51,8 @@ export interface HudState {
   showCode: { code: string; first: boolean } | null;
   invite: string;
   hasCode: boolean;
+  /** Lần luận võ đang hiện trên màn hình */
+  luan: LuanView | null;
 }
 
 export interface HudActions {
@@ -78,6 +83,10 @@ export interface HudActions {
   openReports: () => void;
   openSect: (tab: SectTab) => void;
   sect: SectActions;
+  martial: Pick<MartialPanelProps, "onLearn" | "onEquip" | "onUnequip" | "onAddPoints" | "onResetPoints" | "onClose">;
+  pickStances: (the: Stances) => void;
+  closeDuel: () => void;
+  serverNow: () => number;
   closePanel: () => void;
   openCode: () => void;
   closeCode: () => void;
@@ -92,6 +101,7 @@ function netText(n: NetState): string {
     case "online": return `${n.online} người online${n.latency === null ? "" : `, trễ ${n.latency} ms`}`;
     case "lost": return `Mất kết nối, thử lại sau ${n.retryIn} giây`;
     case "outdated": return "Có bản mới, hãy tải lại trang";
+    case "locked": return "Tài khoản này đã bị khóa. Hãy liên hệ chủ máy chủ";
   }
 }
 
@@ -151,6 +161,12 @@ function Guild({ s, a }: { s: HudState; a: HudActions }) {
   );
 }
 
+function Martial({ s, a }: { s: HudState; a: HudActions }) {
+  const { eco, vo, mach } = s.game.me!, out = s.game.busyHeroes();
+  const heroes = eco.hiepKhach.map(({ id }) => ({ id, ten: HEROES[id].name, phai: HEROES[id].sect, vang: out.has(id) }));
+  return <MartialPanel heroes={heroes} vo={vo} mach={mach} capTongDan={eco.cap.tong_dan} capTangKinh={eco.cap.tang_kinh} now={s.now} busy={s.sending} {...a.martial} />;
+}
+
 export function Hud({ s, a }: { s: HudState; a: HudActions }) {
   const me = s.game.me;
   const joining = !me && s.view !== null;
@@ -169,12 +185,14 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
           <ArmyPills s={s} a={a} />
           {me && <button type="button" class="pill" onClick={a.openGuild}>Bang hội{todo > 0 && <b class="badge" aria-label={`${todo} việc đang chờ`}>{todo}</b>}</button>}
           <button type="button" class="pill" onClick={a.openReports}>Báo cáo{unread > 0 && <b class="badge" aria-label={`${unread} báo cáo mới`}>{unread}</b>}</button>
+          <SoundSettings />
           <button type="button" class="pill perf-toggle" aria-pressed={s.showStats} onClick={a.toggleStats}>Hiệu năng</button>
           {s.showStats && <Perf s={s} a={a} />}
         </div>
       )}
       {me && !busy && !s.panel && !s.picked && !s.showStats && <div class="quest-slot"><QuestPill economy={me.eco} now={s.now} onOpen={() => a.openSect("ky_nhan")} /></div>}
       {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} sending={s.sending} a={a.sect} />}
+      {me && !busy && s.panel === "vo_hoc" && <Martial s={s} a={a} />}
       {me && !busy && s.panel === "bang" && <Guild s={s} a={a} />}
       {/* Chỉ giấu chứ không gỡ, để còn nhớ đã đọc tới đâu */}
       {me && s.game.chat && <div class="chat-slot" hidden={busy || !!s.panel}><ChatBox me={me.id} lines={s.game.chat} hasGuild={!!s.game.guild.bang} onOpen={() => a.pick(null)} onSay={a.say} /></div>}
@@ -196,6 +214,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
         <Join demo={s.net.status === "demo"} ready={s.net.status === "online" || s.net.status === "demo"} invite={s.invite} onJoin={a.join} onLogin={a.login} />
       )}
       {me && s.showCode && <SaveCode code={s.showCode.code} first={s.showCode.first} onDone={a.closeCode} />}
+      {me && !busy && s.luan && <DuelDialog key={`${s.luan.view.ben[0].id}-${s.luan.view.han}`} view={s.luan.view} tenDich={s.luan.ten} now={a.serverNow} busy={s.sending} onPick={a.pickStances} onClose={a.closeDuel} />}
       {s.toast && <p class={`toast${s.toast.bad ? " bad" : ""}`} role="alert">{s.toast.text}</p>}
     </>
   );

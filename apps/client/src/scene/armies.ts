@@ -105,7 +105,7 @@ export class Armies {
   }
 
   /** Thanh máu, bụi và ánh tuyệt kỹ của mọi trận đang nhìn thấy. */
-  private fights(game: Game, now: number, flagScale: number, w: number, h: number): void {
+  private fights(game: Game, now: number, w: number, h: number): void {
     this.bars.begin(w, h);
     const fresh = this.beat !== game.battleBeat;
     this.beat = game.battleBeat;
@@ -114,8 +114,9 @@ export class Armies {
       if (!p) continue;
       const kind = kindOf(id), y = this.ground.at(...p), army = game.armies.get(id), base = game.bases.get(id - BASE_ID);
       this.a.set(p[0], y, p[1]);
-      const top = kind === "quan" ? (this.at.get(id)?.pos.y ?? y) + 0.1 : y + (kind === "nha" ? 5.6 : kind === "diem" ? 6.4 : 3.9);
-      this.bars.add(this.b.set(p[0], top + flagScale * 0.75, p[1]), con, noi, army ? game.slotOf(army) !== null : base ? base.id === game.me?.id : kind === "diem" && game.sites[id - POST_ID]?.guild === (game.guild.bang?.id ?? -1));
+      const mark = this.at.get(id)?.pos;
+      if (kind === "quan" && mark) this.b.copy(mark); else this.b.set(p[0], y + (kind === "nha" ? 4.2 : kind === "diem" ? 5 : 2.9), p[1]);
+      this.bars.add(this.b, con, noi, army ? game.slotOf(army) !== null : base ? base.id === game.me?.id : kind === "diem" && game.sites[id - POST_ID]?.guild === (game.guild.bang?.id ?? -1));
       if (!fresh) continue;
       const q = muc === null ? null : Armies.spot(game, muc, now);
       if (q) this.effects.clash(this.a, this.b.set(q[0], this.ground.at(...q), q[1]), performance.now());
@@ -135,9 +136,16 @@ export class Armies {
       const m = this.at.get(a.id);
       if (!m) continue;
       const home = game.isHome(a, now);
-      const p = positionAt(a, now), y = this.ground.at(p.x, p.z);
+      const p = positionAt(a, now);
       const foe = a.state === "danh" && a.muc !== null ? Armies.spot(game, a.muc, now) : null, left = game.battles.get(a.id)?.[2] ?? 1;
-      if (foe) p.angle = Math.atan2(foe[1] - p.z, foe[0] - p.x);
+      if (foe) {
+        p.angle = Math.atan2(foe[1] - p.z, foe[0] - p.x);
+        // Hai quân áp sát thì vẽ lùi ra một chút, để hai đội hình không chồng lên nhau
+        const back = Math.max(0, 3.1 - Math.hypot(foe[1] - p.z, foe[0] - p.x)) / 2;
+        p.x -= Math.cos(p.angle) * back;
+        p.z -= Math.sin(p.angle) * back;
+      }
+      const y = this.ground.at(p.x, p.z);
       // Quay người từ từ ở chỗ gấp khúc
       if (Number.isNaN(m.turn)) m.turn = p.angle;
       if (a.state !== "dung" || foe) {
@@ -167,7 +175,7 @@ export class Armies {
       if (mine || mate || a.id === this.selected) this.rings.add(p.x, y + 0.15, p.z, 0, near ? 1 : manScale * (far ? 0.75 : 0.8), a.id === this.selected ? 0xffd86b : mine ? MINE : ALLY);
     }
     if (near) this.bandits(game, now, manScale, time, frustum);
-    this.fights(game, now, flagScale, w, h);
+    this.fights(game, now, w, h);
     this.effects.update(performance.now(), rig);
     if (this.plan) this.rings.add(this.plan.to[0], this.ground.at(...this.plan.to) + 0.2, this.plan.to[1], 0, Math.max(0.7, d * 0.011) * (1 + Math.sin(time * 5) * 0.08), 0xffd86b);
     for (const p of [this.men, this.flags, this.rings]) p.end();

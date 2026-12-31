@@ -1,5 +1,5 @@
 import {
-  BUILDINGS, BUILDING_IDS, CONFIG, ECONOMY, HEROES, HERO_IDS, HERO_MAX_LEVEL, PRODUCER, RESOURCE_IDS, SECTS, TIERS, TIER_NAMES, TROOPS, TROOP_IDS,
+  BUILDINGS, BUILDING_IDS, CONFIG, ECONOMY, HEROES, HERO_IDS, HERO_MAX_LEVEL, MARTIAL, PRODUCER, RESOURCE_IDS, SECTS, TIERS, TIER_NAMES, TROOPS, TROOP_IDS,
   affordableIn, armyCapacity, armySlots, checkRecruit, checkTrain, checkHeal, checkUpgrade, countTroops, expToNext, healPlan, heroPrice, heroSeats, infirmaryBeds, isBigQuest, isQuestDone, isTierOpen,
   nextQuestDay, passivesAt, plannedLevel, questCredits, questGoal, questProgress, questReward, resourcesAt, spellAt, startsNow, storage, trainBatch, trainCost, trainTime, upgradeCost, upgradeNeeds, upgradeTime,
   woundedCount,
@@ -29,6 +29,8 @@ export interface SectActions {
   swap: () => void;
   /** Đóng bảng và chỉ chỗ làm việc ngoài bản đồ, ví dụ bay tới trại sơn tặc gần nhất */
   toMap: (viec: MapQuest) => void;
+  /** Mở bảng Võ học và Kinh mạch */
+  martial: () => void;
 }
 
 export interface SectPanelProps {
@@ -146,6 +148,7 @@ function QuestTab(p: TabProps) {
         <p class="gain">{isBigQuest(e) ? "Thưởng lớn" : "Thưởng"}:
           {RESOURCE_IDS.map((id) => <span key={id}><ResIcon id={id} /><span class="sr">{RESOURCE_NAMES[id]}</span>{num(r[id])}</span>)}
           <span><ResIcon id="danhVong" /><span class="sr">Danh Vọng</span>{num(r.danhVong)}</span>
+          {isBigQuest(e) && <span>{MARTIAL.fragments.ky_nhan} mảnh võ học</span>}
         </p>
         {spill && isQuestDone(e) && <p class="bad">Kho sắp đầy. Hãy tiêu bớt rồi nhận, phần dư sẽ mất.</p>}
         <QuestButton {...p} />
@@ -340,6 +343,7 @@ function HeroTab(p: TabProps) {
       <div class="box">
         <h3>Hiệp khách<span>{own.length} trên {heroSeats(e)} chỗ</span></h3>
         <p class="note">Bạn có {num(e.danhVong)} Danh Vọng, kiếm thêm bằng việc Kỳ Nhân và dẹp trại. Người mời sau đắt hơn người mời trước.</p>
+        {own.length > 0 && <button type="button" class="ghost" onClick={p.a.martial}>Lắp võ học cho hiệp khách</button>}
       </div>
       {own.length > 0 && <ul class="heroes">{own.map((id) => <HeroCard key={id} {...p} id={id} />)}</ul>}
       {rest.length > 0 && <><p class="note">Chưa mời. Sức mạnh ghi ở cấp 30, cấp 1 có 40% chừng đó.</p><ul class="heroes">{rest.map((id) => <HeroCard key={id} {...p} id={id} />)}</ul></>}
@@ -378,6 +382,7 @@ export function SectPanel({ economy, now: drawn, tab, sending, a }: SectPanelPro
     <section class="sect-panel" aria-label="Tổng đàn">
       <nav aria-label="Các thẻ">
         {TABS.map(([id, name]) => <button type="button" key={id} aria-current={tab === id ? "page" : undefined} onClick={() => { setLook(null); a.open(id); }}>{name}{hot(e, now, id) && <i class="hot"><span class="sr">, có việc làm được</span></i>}</button>)}
+        <button type="button" onClick={a.martial}>Võ học</button>
         <button type="button" class="close" aria-label="Đóng" onClick={a.close}>×</button>
       </nav>
       {/* key theo thẻ: đổi thẻ thì cuộn lại từ đầu */}

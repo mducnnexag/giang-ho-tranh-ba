@@ -1,4 +1,4 @@
-import { BASE_ID, CONFIG, HEROES, MAP, NIGHT, NO_MODS, POST_ID, SECTS, SITE, SITE_BONUS, TIER_NAMES, TROOPS, TROOP_IDS, addMods, attackProblem, banditReward, campTroops, countTroops, forecast, guardsAt, guildMods, heroMods, heroSpells, inWarHours, kindOf, nextWarStart, siteInfo, troopsOf, type Part, type Tiers, type TroopId } from "@giang-ho/core";
+import { BASE_ID, CONFIG, HEROES, MAP, NIGHT, NO_MODS, POST_ID, SECTS, SITE, SITE_BONUS, TIER_NAMES, TROOPS, TROOP_IDS, attackProblem, banditReward, campTroops, countTroops, forecast, guardsAt, inWarHours, kindOf, nextWarStart, siteInfo, troopsOf, MARTIAL, type Part, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ComponentChildren } from "preact";
 import type { Game } from "../game/game";
 import type { Place } from "../scene/labels";
@@ -32,8 +32,7 @@ function partOf(g: Game, c: Choice): { part: Part; he: TroopId } | null {
   const e = g.me?.eco, a = c.army;
   if (!e || !g.me) return null;
   const he = a?.he ?? c.muster!.he, quan: Tiers = a?.quan ?? c.muster!.quan, ids = a ? ([a.tuong, a.dong ?? null] as const) : c.muster!.tuong;
-  const pair = ids.map((id) => e.hiepKhach.find((h) => h.id === id) ?? null) as [Parameters<typeof heroMods>[0], Parameters<typeof heroMods>[1]];
-  return { part: { sect: g.me.sect, quan: troopsOf(he, quan), mods: addMods(heroMods(...pair), guildMods(g.sites, g.guild.bang?.id ?? null)), chieu: heroSpells(...pair) }, he };
+  return { part: { sect: g.me.sect, quan: troopsOf(he, quan), ...g.power(ids) }, he };
 }
 
 function verb(g: Game, p: Place, out: boolean, why: string | null): string {
@@ -94,7 +93,7 @@ function CampBody({ s, id }: { s: HudState; id: number }) {
   return (
     <>
       <p>{num(countTroops(quan))} tên, đánh bằng {TROOPS[he].name}. {mine && counterText(mine.he, he)}</p>
-      <p>Thưởng: {num(r.luong)} Lương, {num(r.go)} Gỗ, {num(r.sat)} Sắt, {num(r.danhVong)} Danh Vọng.</p>
+      <p>Thưởng: {num(r.luong)} Lương, {num(r.go)} Gỗ, {num(r.sat)} Sắt, {num(r.danhVong)} Danh Vọng.{c.cap >= MARTIAL.campLevel && " Có thể nhặt được mảnh võ học."}</p>
       {f && <p class={f.thang ? "good" : "bad"}>{f.thang ? (f.con > 0.75 ? "Dự đoán: thắng dễ" : f.con > 0.4 ? "Dự đoán: thắng" : "Dự đoán: thắng sát nút") : "Dự đoán: thua. Hãy luyện thêm quân"}{f.thang && `, khoảng ${Math.round((1 - f.con) * 100)}% quân bị thương`}.</p>}
     </>
   );

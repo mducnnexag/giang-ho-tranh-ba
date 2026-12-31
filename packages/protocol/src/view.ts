@@ -1,4 +1,4 @@
-import { BASE_ID, armyInArea, chatFor, countTroops, guildList, guildOf, kindOf, memberOf, nightView, pointInArea, ralliesOf, roleCan, troopsOf, type Area, type Army, type ArmyState, type Camp, type ChatLine, type Economy, type Guild, type GuildBrief, type HelpJob, type HeroId, type NightView, type Point, type Rally, type Realm, type Report, type Scout, type SectId, type SitesState, type Tiers, type TroopId } from "@giang-ho/core";
+import { BASE_ID, armyInArea, chatFor, countTroops, guildList, guildOf, kindOf, memberOf, nightView, pointInArea, ralliesOf, roleCan, troopsOf, MAX_SLOTS, duelView, type Area, type Army, type ArmyState, type Camp, type ChatLine, type Economy, type Guild, type GuildBrief, type HelpJob, type HeroId, type NightView, type Point, type Rally, type Realm, type Report, type Scout, type SectId, type SitesState, type Tiers, type TroopId, type DuelView, type MartialState, type MeridianState } from "@giang-ho/core";
 import type { ErrorCode } from "./index";
 
 /** Chọn ra đúng những gì một người được thấy. Dùng chung cho máy chủ thật và bản chơi thử. */
@@ -14,6 +14,9 @@ export interface Me {
   moi: number;
   /** Thám tử đang đi */
   tham: Scout[];
+  /** Võ học và kinh mạch */
+  vo: MartialState;
+  mach: MeridianState;
 }
 
 export interface BaseView {
@@ -70,6 +73,9 @@ export interface GuildView {
 
 export interface TrapView { id: number; x: number; z: number; het: number; cuaToi: boolean }
 
+/** Một lần luận võ, nhìn từ đạo quân số `doi` của mình. Thế của địch bị giấu tới khi ngã ngũ */
+export interface LuanView { doi: number; ten: string; view: DuelView }
+
 /** Một bên trong trận đánh: mã, đang đánh ai, còn bao nhiêu phần quân (0-1), nội lực (0-1), vừa tung tuyệt kỹ */
 export type BattleView = [id: number, muc: number | null, con: number, noi: number, chieu: 0 | 1];
 
@@ -84,6 +90,10 @@ export type ServerMessage =
   /** Kinh tế, bảo hộ của mình vừa đổi. Client tự chạy economy.ts để đếm giờ từ đây */
   | { t: "toi"; toi: Me }
   | { t: "baoCao"; bao: Report[] }
+  /** Lời nhắn của người quản trị cho cả thế giới */
+  | { t: "bao"; noiDung: string }
+  /** Mọi lần luận võ mình đang có phần, thay cho danh sách cũ. Chỉ gửi cho hai bên */
+  | { t: "luanVo"; luan: LuanView[] }
   | ({ t: "bang" } & GuildView)
   | { t: "dsBang"; ds: GuildBrief[] }
   /** Người mới, người vừa dời nhà hoặc vừa đổi bang */
@@ -97,8 +107,8 @@ export type ServerMessage =
   | { t: "loi"; n: number | null; ma: ErrorCode };
 
 export const meView = (r: Realm, id: number): Me => {
-  const { name, sect, base, eco, bao, moi } = r.players.get(id)!;
-  return { id, name, sect, base, eco, bao, moi, tham: r.scouts.filter((s) => s.owner === id) };
+  const { name, sect, base, eco, bao, moi, vo, mach } = r.players.get(id)!;
+  return { id, name, sect, base, eco, bao, moi, tham: r.scouts.filter((s) => s.owner === id), vo, mach };
 };
 
 export const baseView = (r: Realm, id: number): BaseView => {
@@ -139,6 +149,14 @@ function battleViews(r: Realm, me: number, area: Area | null): BattleView[] {
     .map((b) => [b.id, b.muc, round(b.f.n / b.f.n0), round(Math.min(1, b.f.noi / 1000)), r.news.chieu.has(b.id) ? 1 : 0]);
 }
 
+export function duelViews(r: Realm, me: number): LuanView[] {
+  const owner = (army: number) => Math.floor(army / MAX_SLOTS);
+  return r.duels.flatMap((d) => {
+    const toi = d.ben.find((b) => owner(b.id) === me), dich = d.ben.find((b) => b !== toi)!;
+    return toi ? [{ doi: toi.id % MAX_SLOTS, ten: r.players.get(owner(dich.id))!.name, view: duelView(d, toi.id) }] : [];
+  });
+}
+
 export const personView = (r: Realm, id: number): PersonView => {
   const p = r.players.get(id)!;
   return [id, p.name, p.sect, p.base[0], p.base[1], r.guildId(id)];
@@ -165,6 +183,7 @@ export function welcome(r: Realm, me: number, online: ReadonlySet<number>): Serv
     { t: "diem", diem: r.sites },
     { t: "dem", dem: nightView(r.night) },
     { t: "baoCao", bao: r.reports.get(me) ?? [] },
+    { t: "luanVo", luan: duelViews(r, me) },
   ];
 }
 
@@ -201,6 +220,7 @@ export function updates(r: Realm, me: number, area: Area | null, online: Readonl
   if (news.toi.has(me)) out.push({ t: "toi", toi: meView(r, me) });
   const bao = news.baoCao.filter(([id]) => id === me).map(([, b]) => b);
   if (bao.length) out.push({ t: "baoCao", bao });
+  if (news.luan.has(me)) out.push({ t: "luanVo", luan: duelViews(r, me) });
   const people = new Set([...news.nha, ...news.doiBang]), guild = r.guildId(me);
   if (people.size) out.push({ t: "nguoi", ds: [...people].map((id) => personView(r, id)) });
   if (news.bang.has(me)) out.push(guildView(r, me, online));

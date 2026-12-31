@@ -52,7 +52,7 @@ it("bản lưu cũ thiếu các dòng mới thì vẫn mở được, và dòng 
   expect(old.night.start).toBe(vnAt(DAY, 21));
   expect(old.sites[204]).toMatchObject({ guild: null, since: NOON });
   expect(old.dirty.has(REALM_ROWS - 1)).toBe(true);
-  expect(old.row(SERVER_ROW)).toBe("null");
+  expect(old.row(SERVER_ROW)).toBe("{}");
 });
 
 describe("cùng bang", () => {
@@ -119,6 +119,8 @@ describe("danh sơn và cửa ải", () => {
     const at = siteInfo(204)!;
     expect(Math.hypot(q.path[0]![0] - at.x, q.path[0]![1] - at.z)).toBeCloseTo(SITE.standOff.danh_son, 0);
     expect(last(a)).toMatchObject({ loai: "danh_son", thang: true });
+    expect(last(a).manh!.so).toBeGreaterThan(0); // mảnh võ học, mỗi ngày một lần
+    expect(a.son).toBe(DAY);
     expect(production(b.eco).luong / rate).toBeCloseTo(1.08);
     // Ra khỏi bang thì hết thưởng, và quân không còn cớ gì đứng giữ
     r.bang(EVENING + 6000, (s) => kickMember(s, a.id, b.id));

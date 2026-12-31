@@ -1,5 +1,5 @@
-import { BASE_ID, CHAT, CONFIG, POST_ID, SECTS, advanceEconomy, armySlots, arrivalTime, findPath, guildMods, kindOf, marchSpeed, passSpeed, pathLength, positionAt, roleCan, shorten, travelTime, type Camp, type ChatChannel, type ChatLine, type Economy, type GuildPower, type NightView, type Point, type HeroId, type Report, type SitesState, type TroopId } from "@giang-ho/core";
-import type { ArmyView, BaseView, BattleView, GuildView, Me, PersonView, ServerMessage, TrapView } from "@giang-ho/protocol";
+import { BASE_ID, CHAT, CONFIG, POST_ID, SECTS, addMods, advanceEconomy, armySlots, arrivalTime, findPath, guildMods, kindOf, marchSpeed, passSpeed, pathLength, positionAt, roleCan, shorten, travelTime, leadPower, type Camp, type ChatChannel, type ChatLine, type Economy, type GuildPower, type NightView, type Point, type HeroId, type Report, type SitesState, type Muster } from "@giang-ho/core";
+import type { ArmyView, BaseView, BattleView, GuildView, Me, PersonView, ServerMessage, TrapView, LuanView } from "@giang-ho/protocol";
 
 export interface Plan {
   /** Điểm sẽ gửi lên máy chủ */
@@ -18,6 +18,8 @@ export class Game {
   /** Đổi mỗi khi có thêm một nhịp đánh */
   battleBeat: unknown = null;
   traps: TrapView[] = [];
+  /** Các lần luận võ mình đang có phần */
+  luan: LuanView[] = [];
   /** Mới nhất đứng đầu */
   reports: Report[] = [];
   /** Báo cáo có mã lớn hơn số này là chưa đọc */
@@ -40,6 +42,10 @@ export class Game {
     switch (m.t) {
       case "chao":
         this.setMe(m.toi);
+        this.luan = [];
+        break;
+      case "luanVo":
+        this.luan = m.luan;
         break;
       case "toi":
         this.setMe(m.toi);
@@ -199,6 +205,13 @@ export class Game {
     return out;
   }
 
+  /** Phần mạnh thêm nếu cặp này dẫn quân: hiệp khách, võ học, kinh mạch, danh sơn của bang. */
+  power(tuong: readonly [HeroId | null, HeroId | null]): ReturnType<typeof leadPower> {
+    const [chu, dong] = tuong.map((id) => this.me!.eco.hiepKhach.find((h) => h.id === id) ?? null);
+    const p = leadPower(this.me!, chu!, dong!);
+    return { ...p, mods: addMods(p.mods, guildMods(this.sites, this.guild.bang?.id ?? null)) };
+  }
+
   /** Quân địch đang kéo tới đánh mình. */
   incoming(): ArmyView[] {
     const me = this.me?.id;
@@ -217,13 +230,14 @@ export class Game {
   }
 
   /** Tính trước đường đi và thời gian, bằng đúng luật của máy chủ. from = đạo quân đang ở ngoài, hoặc từ nhà. gap = dừng cách đích bao xa. */
-  plan(target: Point, gap: number, now: number, from?: ArmyView, he?: TroopId): Plan | null {
+  plan(target: Point, gap: number, now: number, from?: ArmyView, m?: Muster): Plan | null {
     if (!this.me) return null;
     const at = from && positionAt(from, now);
     let path = findPath(at ? [at.x, at.z] : this.me.base, target, SECTS[this.me.sect].crossesMountains);
     if (path && gap) path = shorten(path, gap);
     if (!path || pathLength(path) < CONFIG.march.minDistance) return null;
-    const guild = this.guild.bang?.id ?? null, speed = from?.speed || marchSpeed(from?.he ?? he ?? SECTS[this.me.sect].troop) * (1 + guildMods(this.sites, guild).toc) * (1 + passSpeed(this.sites, guild, path));
+    const guild = this.guild.bang?.id ?? null, toc = m ? this.power(m.tuong).mods.toc : guildMods(this.sites, guild).toc;
+    const speed = from?.speed || marchSpeed(from?.he ?? m?.he ?? SECTS[this.me.sect].troop) * (1 + toc) * (1 + passSpeed(this.sites, guild, path));
     return { to: path.at(-1)!, path, ms: travelTime(path, speed) };
   }
 }

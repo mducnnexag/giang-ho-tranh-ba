@@ -1,13 +1,15 @@
 import type { Area, SectId } from "@giang-ho/core";
 import type { ErrorCode, OrderMessage, ServerMessage } from "@giang-ho/protocol";
 import { GUILD_TEXT } from "../ui/guild-text";
+import { MARTIAL_TEXT } from "../ui/martial-text";
 
 export type NetState =
   | { status: "demo" }
   | { status: "connecting" }
   | { status: "online"; latency: number | null; online: number }
   | { status: "lost"; retryIn: number }
-  | { status: "outdated" };
+  | { status: "outdated" }
+  | { status: "locked" };
 
 type Unsent<T> = T extends unknown ? Omit<T, "n"> : never;
 /** Một lệnh trong game, chưa đánh số thứ tự */
@@ -41,6 +43,7 @@ const TEXT: Record<ErrorCode, string> = {
   chua_vao: "Bạn chưa vào game. Hãy tải lại trang.",
   qua_nhanh: "Bạn ra lệnh nhanh quá. Đợi một giây rồi thử lại.",
   qua_nhieu_tai_khoan: "Mạng này đã tạo hoặc thử quá nhiều lần hôm nay. Hãy quay lại vào ngày mai.",
+  bi_khoa: "Môn phái này đang bị người quản trị khóa.",
   ten_khong_hop_le: "Tên cần 2 đến 16 ký tự, chỉ gồm chữ, số và dấu cách.",
   trung_ten: "Tên này đã có người dùng. Hãy chọn tên khác.",
   het_cho: "Thế giới đã đủ người. Chưa có chỗ cho môn phái mới.",
@@ -86,5 +89,7 @@ const TEXT: Record<ErrorCode, string> = {
   thieu_danh_vong: "Chưa đủ Danh Vọng.",
   viec_chua_xong: "Việc này chưa xong.",
   het_luot_viec: "Hôm nay Kỳ Nhân hết việc. Mai quay lại nhé.",
+  hiep_khach_di_vang: "Hiệp khách này đang đi cùng quân ở ngoài. Về tới nhà mới đổi được võ học.",
+  ...MARTIAL_TEXT,
 };
 export const errorText = (e: ErrorCode): string => TEXT[e];

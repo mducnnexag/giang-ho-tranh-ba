@@ -1,18 +1,21 @@
 import { CAMP_SLOTS, campTroops, placeCamp } from "./camps";
 import { dropGuildChat, newChat, say, type ChatChannel, type ChatError, type ChatLine, type ChatState } from "./chat";
-import { NO_MODS, addMods, addTroops, casualties, countTroops, defeated, makeFighter, noTroops, share, tick, troopsOf, type Casualties, type Fighter, type Ground, type Mods, type Part, type Tiers, type Troops } from "./combat";
+import { NO_MODS, addMods, addTroops, casualties, countTroops, defeated, makeFighter, noTroops, share, tick, troopsOf, counter, type Casualties, type Fighter, type Ground, type Mods, type Part, type Tiers, type Troops } from "./combat";
 import { CONFIG, SECTS, TROOPS, marchSpeed, type SectId } from "./config";
-import { addWounded, advanceEconomy, armyCapacity, armySlots, grant, loseTroops, newEconomy, noteQuest, plunder, resourcesAt, returnTroops, setYield, speedUp, takeTroops, type EconomyError, type QuestEvent } from "./economy";
+import { addWounded, advanceEconomy, armyCapacity, armySlots, grant, loseTroops, newEconomy, noteQuest, plunder, resourcesAt, returnTroops, setYield, speedUp, takeTroops, claimQuest, isBigQuest, setHealSpeed, type EconomyError, type QuestEvent } from "./economy";
 import { banditReward, type BuildingId } from "./economy-config";
 import { advanceGuilds, askHelp, dropHelp, giveHelp, guildSeen, helpAll, invitePlayer, leaderOf, newGuilds, nextGuildEvent, sameGuild, type Guild, type GuildError, type GuildEvent, type GuildState } from "./guild";
 import { SITE } from "./guild-config";
-import { heroMods, heroSpells, type HeroId, type OwnedHero } from "./heroes";
+import { heroSpells, type HeroId, type OwnedHero } from "./heroes";
 import { inWarHours, vnDay } from "./hours";
-import { autoMuster, autoTroop, type Muster } from "./muster";
+import { autoMuster, autoTroop, leadPower, type Muster } from "./muster";
 import { cellAt } from "./map";
 import { advanceNight, isNightTarget, newNight, nextNightEvent, nightArrive, nightBeaten, nightGentle, nightHome, nightLeave, nightPickup, type NightError, type NightEvent, type NightState } from "./night";
 import { advanceRallies, cancelRally, joinRally, leaveRally, newRallies, nextRallyEvent, rallyWith, startRally, type Rally, type RallyError, type RallyEvent, type RallyState } from "./rally";
 import { attackProblem, captured, collect, guardsAt, guardsLeft, guildMods, guildYield, newSites, passSpeed, releaseSites, setSiteRate, siteGuardMods, siteInfo, sitesOf, type SiteError, type SitesState } from "./sites";
+import { duelMods, duelNextEvent, duelNote, duelPower, duelResult, advanceDuel, pickStances, startDuel, type Duel, type DuelError } from "./duel";
+import { addFragments, dropFragments, equipMartial, learnMartial, newMartialState, unequipMartial, type Fragments, type FragmentSource, type MartialError } from "./martial";
+import { addMeridian, meridianEffect, meridianPoints, newMeridians, resetMeridians, type MeridianError } from "./meridians";
 import { arrivalTime, contactTime, pathLength, positionAt, restOfPath, travelTime } from "./march";
 import { findPath, nearestWalkable, shorten, type Point } from "./path";
 import { hash2 } from "./rng";
@@ -29,7 +32,7 @@ export type RealmError =
   | "muc_tieu_mat" | "quan_minh" | "dang_bao_ho" | "vua_thoat" | "ngoai_gio" | "khong_duoi_kip"
   | "phai_khong_co_bay" | "het_bay" | "bay_qua_xa" | "bay_qua_gan"
   | "het_tham_tu"
-  | "cung_bang" | "dang_giu_noi" | "dang_giu_tran" | "du_quan_giu" | "dao_quan_ban" | "khong_co_nguoi_nay"
+  | "hiep_khach_di_vang" | "cung_bang" | "dang_giu_noi" | "dang_giu_tran" | "du_quan_giu" | "dao_quan_ban" | "khong_co_nguoi_nay"
   | GuildError | SiteError | NightError | RallyError | ChatError;
 
 /** Nơi tới: một điểm trên bản đồ, hoặc một mục tiêu để đánh. lay = tới tổng đàn đó lấy tàn quyển, không đánh */
@@ -47,7 +50,7 @@ interface PlayerRow { nguoi: Player[] }
 interface ArmyRow { quan: Army[]; lenh: [player: number, session: string, n: number][] }
 interface ReportRow { bao: [player: number, Report[]][] }
 interface GuildRow { bang: GuildState; hoi: RallyState }
-interface WorldRow { hat: number; stt: number; tran: number | null; dung: Stand[]; bay: Trap[]; tham: Scout[] }
+interface WorldRow { hat: number; stt: number; tran: number | null; dung: Stand[]; bay: Trap[]; tham: Scout[]; bi: number; luan: Duel[] }
 
 /** Tên gồm chữ, số và dấu cách, 2-16 ký tự. Trả về tên đã chuẩn hóa, hoặc null. */
 export function cleanName(raw: string): string | null {
@@ -84,7 +87,7 @@ export function armyInArea(m: Pick<Army, "path">, a: Area): boolean {
 const PICK_REACH = CONFIG.combat.reach + 1;
 const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const isPoint = (d: Destination): d is Point => Array.isArray(d);
-const partOf = (p: ArmyPart): Part => ({ sect: p.sect, quan: troopsOf(p.he, p.quan), mods: p.mods });
+const partOf = (p: ArmyPart): Part => ({ sect: p.sect, quan: troopsOf(p.he, p.quan), mods: p.mods, tauHoa: p.tauHoa });
 
 /** Những gì thay đổi từ lần báo tin trước. Máy chủ đọc rồi gọi clear(). */
 export class News {
@@ -96,6 +99,8 @@ export class News {
   /** Người có danh sách bẫy nhìn thấy vừa đổi. Người khác KHÔNG được báo, để không lộ là có bẫy vừa đặt */
   readonly bay = new Set<number>();
   readonly baoCao: [player: number, Report][] = [];
+  /** Người có lần luận võ vừa mở, vừa có bên chốt thế, hoặc vừa xong */
+  readonly luan = new Set<number>();
   /** Trận đánh vừa qua một nhịp */
   nhip = false;
   /** Bên vừa tung tuyệt kỹ */
@@ -113,10 +118,10 @@ export class News {
   /** Đạo Kinh Đêm vừa đổi */
   dem = false;
   get empty(): boolean {
-    return !this.nhip && !this.dem && !this.baoCao.length && !this.tin.length && [this.quan, this.nha, this.trai, this.toi, this.bay, this.bang, this.dsBang, this.doiBang, this.diem].every((s) => !s.size);
+    return !this.nhip && !this.dem && !this.baoCao.length && !this.tin.length && [this.quan, this.nha, this.trai, this.toi, this.bay, this.bang, this.dsBang, this.doiBang, this.diem, this.luan].every((s) => !s.size);
   }
   clear(): void {
-    for (const s of [this.quan, this.nha, this.trai, this.toi, this.chieu, this.bay, this.bang, this.dsBang, this.doiBang, this.diem]) s.clear();
+    for (const s of [this.quan, this.nha, this.trai, this.toi, this.chieu, this.bay, this.bang, this.dsBang, this.doiBang, this.diem, this.luan]) s.clear();
     this.baoCao.length = this.tin.length = 0;
     this.nhip = this.dem = false;
   }
@@ -131,6 +136,8 @@ interface Event { t: number; kind: EventKind; trap?: number }
  * thì kết quả cũng giống như chưa từng ngủ.
  */
 export class Realm {
+  /** Người mới được bảo hộ bao lâu */
+  newbieMs: number = CONFIG.world.newbieMs;
   readonly players = new Map<number, Player>();
   readonly armies = new Map<number, Army>();
   readonly camps = new Map<number, Camp>();
@@ -144,12 +151,16 @@ export class Realm {
   chat: ChatState = newChat();
   sites: SitesState = newSites(0);
   night: NightState = newNight(0, 1);
+  /** Các lần luận võ của những trận đang đánh. Mã mỗi bên là mã đạo quân */
+  duels: Duel[] = [];
   /** Dòng lưu trữ cần ghi lại */
   readonly dirty = new Set<number>();
   /** Vừa có chuyện không được phép mất, như danh sơn đổi chủ: máy chủ nên ghi ngay rồi đặt lại false */
   urgent = false;
   readonly news = new News();
   private seed = 1;
+  /** Hạt giống cho những thứ người chơi không được đoán trước. Chỗ mọc trại suy ra được `seed`, còn số này thì không */
+  private secret = 0;
   /** Số thứ tự dùng chung cho bẫy, thám tử, báo cáo */
   private serial = 1;
   /** Giờ của nhịp trận đánh kế tiếp, null khi không có trận nào */
@@ -183,6 +194,8 @@ export class Realm {
       for (const s of w.dung) this.stands.set(s.id, s);
       this.traps = w.bay;
       this.scouts = w.tham;
+      this.secret = w.bi ?? 0; // bản lưu cũ chưa có
+      this.duels = w.luan ?? [];
     } else if (row === GUILD_ROW) {
       const g = JSON.parse(json) as GuildRow;
       this.guilds = g.bang;
@@ -203,14 +216,18 @@ export class Realm {
     }
     if (row < CAMP_ROW) return JSON.stringify({ bao: [...this.reports].filter(([id]) => REPORT_ROW + (id % REPORT_ROWS) === row) } satisfies ReportRow);
     if (row === CAMP_ROW) return JSON.stringify({ trai: [...this.camps.values()] });
-    if (row === SERVER_ROW) return "null";
+    if (row === SERVER_ROW) return "{}";
     if (row === GUILD_ROW) return JSON.stringify({ bang: this.guilds, hoi: this.rallies } satisfies GuildRow);
     if (row > GUILD_ROW) return JSON.stringify(row === CHAT_ROW ? this.chat : row === SITE_ROW ? this.sites : this.night);
-    return JSON.stringify({ hat: this.seed, stt: this.serial, tran: this.beat, dung: [...this.stands.values()].sort((a, b) => a.id - b.id), bay: this.traps, tham: this.scouts } satisfies WorldRow);
+    return JSON.stringify({ hat: this.seed, stt: this.serial, tran: this.beat, dung: [...this.stands.values()].sort((a, b) => a.id - b.id), bay: this.traps, tham: this.scouts, bi: this.secret, luan: this.duels } satisfies WorldRow);
   }
 
-  /** Gọi một lần sau khi đọc xong ổ đĩa. Thế giới mới thì dựng trại sơn tặc. */
-  start(now: number, seed: number): void {
+  /** Gọi một lần sau khi đọc xong ổ đĩa. Thế giới mới thì dựng trại sơn tặc. `secret` phải ngẫu nhiên thật và không gửi cho ai. */
+  start(now: number, seed: number, secret = seed): void {
+    if (!this.secret) {
+      this.secret = secret;
+      this.dirty.add(WORLD_ROW);
+    }
     if (!this.camps.size) {
       this.seed = seed;
       CAMP_SLOTS.forEach((_, i) => this.moveCamp(i, 0, now));
@@ -222,6 +239,10 @@ export class Realm {
   }
 
   private index(p: Player): void {
+    // Bản lưu cũ chưa có võ học
+    p.vo ??= newMartialState();
+    p.mach ??= newMeridians();
+    p.eco.tocChua ??= 1;
     this.players.set(p.id, p);
     this.byKey.set(p.key, p);
     this.names.add(p.name.toLocaleLowerCase("vi"));
@@ -264,7 +285,7 @@ export class Realm {
     if (this.names.has(name.toLocaleLowerCase("vi"))) return "trung_ten";
     const base = this.players.size < CONFIG.world.maxPlayers ? pickBase(this.bases(), seed) : null;
     if (!base) return "het_cho";
-    const p: Player = { id: Math.max(0, ...this.players.keys()) + 1, name, sect, base, key, created: now, eco: newEconomy(sect, now, seed), bao: 0, moi: now + CONFIG.world.newbieMs, trai: [0, 0], thay: [] };
+    const p: Player = { id: Math.max(0, ...this.players.keys()) + 1, name, sect, base, key, created: now, eco: newEconomy(sect, now, seed), bao: 0, moi: now + this.newbieMs, trai: [0, 0], thay: [], vo: newMartialState(), mach: newMeridians() };
     this.index(p);
     this.touchPlayer(p);
     this.news.nha.add(p.id);
@@ -305,6 +326,55 @@ export class Realm {
     const p = this.players.get(owner)!;
     noteQuest(this.eco(p, now), e);
     this.touchPlayer(p);
+  }
+
+  // ---------------------------------------------------------------- Võ học và kinh mạch
+
+  private practice<E>(owner: number, now: number, f: (p: Player) => E | null): E | null {
+    this.advance(now);
+    const p = this.players.get(owner)!;
+    this.eco(p, now);
+    const error = f(p);
+    if (!error) this.touchPlayer(p);
+    return error;
+  }
+
+  learn(owner: number, id: string, now: number): MartialError | null {
+    return this.practice(owner, now, (p) => learnMartial(p.vo, id, p.eco.cap.tang_kinh));
+  }
+
+  /** Lắp võ học vào ô, id = null là tháo ra. Người đang đi cùng quân ở ngoài thì phải đợi về. */
+  equip(owner: number, hero: HeroId, o: number, id: string | null, now: number): MartialError | RealmError | null {
+    return this.practice<MartialError | RealmError>(owner, now, (p) =>
+      this.heroBusy(owner, hero) ? "hiep_khach_di_vang" : id === null ? unequipMartial(p.vo, hero, o) : equipMartial(p.vo, p.eco.hiepKhach.map((h) => h.id), hero, o, id));
+  }
+
+  /** Dồn điểm kinh mạch, nhanh = null là tẩy hết. */
+  meridian(owner: number, nhanh: string | null, so: number, now: number): MeridianError | null {
+    return this.practice(owner, now, (p) => {
+      const error = nhanh === null ? resetMeridians(p.mach, now) : addMeridian(p.mach, nhanh, so, meridianPoints(p.eco.cap.tong_dan, p.eco.cap.tang_kinh));
+      if (!error) setHealSpeed(p.eco, 1 + meridianEffect(p.mach).perks.chuaThuong);
+      return error;
+    });
+  }
+
+  /** Cho mảnh võ học. Trại và Kỳ Nhân gọi trong này, danh sơn và bí kíp mùa thì gọi từ ngoài. null = lần này không được gì. */
+  fragments(owner: number, nguon: FragmentSource, n = 0): Fragments | null {
+    const p = this.players.get(owner)!, m = dropFragments(p.vo, nguon, hash2(this.serial++, owner, this.secret) * 2 ** 32, n);
+    this.dirty.add(WORLD_ROW);
+    if (!m) return null;
+    addFragments(p.vo, m);
+    this.touchPlayer(p);
+    return m;
+  }
+
+  /** Nhận thưởng Kỳ Nhân. Thưởng lớn kèm mảnh võ học, viết vào báo cáo để biết là món gì. */
+  claim(owner: number, now: number): EconomyError | null {
+    let big = false;
+    const error = this.manage(owner, now, (e) => { big = isBigQuest(e); return claimQuest(e, now); });
+    const manh = !error && big ? this.fragments(owner, "ky_nhan") : null;
+    if (manh) this.report(owner, { luc: now, loai: "su_kien", o: this.players.get(owner)!.base, thang: null, manh, chu: "Kỳ Nhân tặng mảnh võ học" });
+    return error;
   }
 
   // ---------------------------------------------------------------- Lệnh hành quân
@@ -402,13 +472,13 @@ export class Realm {
     if (m.tuong.some((id, i) => id !== null && (!heroes[i] || this.heroBusy(p.id, id))) || (m.tuong[0] !== null && m.tuong[0] === m.tuong[1])) return "hiep_khach_ban";
     if (takeTroops(e, troopsOf(m.he, m.quan))) return "khong_du_quan";
     this.touchPlayer(p);
-    const part: ArmyPart = { owner: p.id, sect: p.sect, slot, he: m.he, quan: [...m.quan], tuong: [...m.tuong], mods: this.modsOf(p, heroes) };
+    const part: ArmyPart = { owner: p.id, sect: p.sect, slot, he: m.he, quan: [...m.quan], tuong: [...m.tuong], mods: this.modsOf(p, heroes), tauHoa: leadPower(p, ...heroes).tauHoa };
     return { id: p.id * MAX_SLOTS + slot, owner: p.id, slot, state: "dung", path: [p.base], t0: now, speed: 0, phan: [part], muc: null, f: null, so: null, tiep: null, cham: 0, mien: 0, thua: false };
   }
 
   /** Gộp mọi phần cộng thêm của một đạo quân lúc xuất phát. */
   private modsOf(p: Player, heroes: [OwnedHero | null, OwnedHero | null]): Mods {
-    return addMods(heroMods(...heroes), guildMods(this.sites, this.guildId(p.id)));
+    return addMods(leadPower(p, ...heroes).mods, guildMods(this.sites, this.guildId(p.id)));
   }
 
   // ---------------------------------------------------------------- Di chuyển
@@ -612,6 +682,7 @@ export class Realm {
         b.tiep = doing;
       }
       if (nightGentle(this.night, { army: a.id, owner: a.owner }, { army: b.id, owner: b.owner })) a.so!.nhe = b.so!.nhe = true;
+      this.challenge(a, b, t);
     } else if (!this.stands.has(muc)) {
       const { quan, parts } = this.garrison(muc, t);
       const f = makeFighter(parts);
@@ -638,7 +709,7 @@ export class Realm {
     }
     const p = this.players.get(muc - BASE_ID)!, quan = structuredCloneTroops(this.eco(p, t).quan);
     const free = this.muster(p).tuong.map((id) => p.eco.hiepKhach.find((h) => h.id === id) ?? null) as [OwnedHero | null, OwnedHero | null];
-    return { quan, parts: [{ sect: p.sect, quan, mods: this.modsOf(p, free), chieu: heroSpells(...free) }] };
+    return { quan, parts: [{ sect: p.sect, quan, mods: this.modsOf(p, free), chieu: heroSpells(...free), tauHoa: leadPower(p, ...free).tauHoa }] };
   }
 
   /** Tuyệt kỹ của hiệp khách đi cùng người dẫn quân. */
@@ -665,6 +736,57 @@ export class Realm {
       const book = this.sideOf(me).so!, f = this.fighterOf(foe)!;
       if (!book.doi.some((d) => d.id === foe) && book.doi.length < 8) book.doi.push({ ...this.nameOf(foe), n0: Math.round(f.n), n: Math.round(f.n) });
     }
+  }
+
+  // ---------------------------------------------------------------- Luận võ
+
+  /** Hai đạo quân vừa chạm mặt thì mời bên yếu hơn thách đấu. Trận không chờ. Mỗi đạo quân chỉ luận võ một lần trong một trận. */
+  private challenge(a: Army, b: Army, t: number): void {
+    if (a.so!.luan !== undefined || b.so!.luan !== undefined) return;
+    const x = { id: a.id, suc: duelPower(a.f!) * counter(a.f!, b.f!) }, y = { id: b.id, suc: duelPower(b.f!) * counter(b.f!, a.f!) };
+    const [yeu, manh] = y.suc <= x.suc ? [y, x] : [x, y];
+    const d = startDuel(yeu, manh, t, hash2(this.serial++, t / 1000, this.secret) * 2 ** 32);
+    if (typeof d === "string") return;
+    a.so!.luan = b.so!.luan = null;
+    this.duels.push(d);
+    this.duelChanged(d);
+  }
+
+  private duelChanged(d: Duel): void {
+    for (const { id } of d.ben) this.news.luan.add(Math.floor(id / MAX_SLOTS));
+    this.dirty.add(WORLD_ROW);
+  }
+
+  private dropDuel(d: Duel): void {
+    this.duels = this.duels.filter((x) => x !== d);
+    this.duelChanged(d);
+  }
+
+  /** Phân thắng bại: bên thắng mạnh thêm tới hết trận. Không ai thách thì bỏ luôn. */
+  private judged(d: Duel): void {
+    if (!duelResult(d)) return this.dropDuel(d);
+    for (const { id } of d.ben) {
+      const a = this.armies.get(id)!;
+      a.f!.cong *= 1 + duelMods(d, id).cong;
+      a.so!.luan = duelNote(d, id);
+      this.dirty.add(ARMY_ROW + (a.owner % ARMY_ROWS));
+    }
+    this.duelChanged(d);
+  }
+
+  /** Người dẫn đạo quân này chốt ba thế. */
+  pickStance(owner: number, slot: number, the: readonly string[], now: number): DuelError | null {
+    this.advance(now);
+    const id = owner * MAX_SLOTS + slot, d = this.duelOf(id);
+    if (!d) return "khong_trong_luan_vo";
+    const error = pickStances(d, id, the, now);
+    if (error) return error;
+    if (d.xong === null) this.duelChanged(d); else this.judged(d);
+    return null;
+  }
+
+  duelOf(army: number): Duel | undefined {
+    return this.duels.find((d) => d.ben.some((b) => b.id === army));
   }
 
   get fighting(): boolean {
@@ -701,6 +823,8 @@ export class Realm {
   /** Người này rời trận: ai đang đánh họ thì quay sang đối thủ khác, hết đối thủ thì trận của người đó kết thúc. */
   private release(id: number, t: number, won: boolean | null): void {
     const all = this.battlers();
+    // Đối thủ rời trận trước thì số quân của họ mất theo, nên ghi vào sổ của bên này ngay bây giờ
+    for (const d of this.sideOf(id).so?.doi ?? []) { const g = this.fighterOf(d.id); if (g) d.n = Math.max(0, Math.round(g.n)); }
     for (const b of all) {
       const book = b.id === id ? null : this.sideOf(b.id).so, gone = book?.doi.find((d) => d.id === id), f = this.fighterOf(id);
       if (gone && f) gone.n = Math.max(0, Math.round(f.n));
@@ -722,7 +846,8 @@ export class Realm {
 
   /** Tính thương vong, trả thương binh về Y Quán, viết báo cáo, và đưa quân ra khỏi trận. */
   private settle(a: Army, t: number, won: boolean | null): void {
-    const f = a.f!, book = a.so!;
+    const f = a.f!, book = a.so!, duel = this.duelOf(a.id);
+    if (duel) this.dropDuel(duel);
     for (const d of book.doi) { const g = this.fighterOf(d.id); if (g) d.n = Math.max(0, Math.round(g.n)); }
     const weights = a.phan.map((p) => p.quan[0] + p.quan[1] + p.quan[2]);
     for (const [i, part] of a.phan.entries()) {
@@ -735,7 +860,8 @@ export class Realm {
       const thuong = cut(book.thuong);
       if (thuong) grant(e, { ...thuong, hiepKhach: part.tuong.filter((h) => h !== null) }, t);
       this.touchPlayer(p);
-      this.report(part.owner, { luc: t, loai: book.loai, o: a.path[0]!, thang: won, ta: { n0, con, nhe: c.nhe, nang: countTroops(c.nang), chet: countTroops(c.chet), giay: Math.round((t - book.tu) / 1000) }, doi: book.doi, ...(thuong && { thuong }) });
+      const manh = book.manh?.find(([id]) => id === part.owner)?.[1];
+      this.report(part.owner, { luc: t, loai: book.loai, o: a.path[0]!, thang: won, ta: { n0, con, nhe: c.nhe, nang: countTroops(c.nang), chet: countTroops(c.chet), giay: Math.round((t - book.tu) / 1000) }, doi: book.doi, ...(thuong && { thuong }), ...(book.luan && { luan: book.luan }), ...(manh && { manh }) });
     }
     a.f = null;
     a.so = null;
@@ -809,6 +935,8 @@ export class Realm {
         if (p.trai[0] !== day) p.trai = [day, 0];
         if (++p.trai[1] > CONFIG.camp.fullPerDay && id === a.owner) k = CONFIG.camp.afterThat;
         this.quest(id, { loai: "dep_trai", cap: c.cap }, t);
+        const manh = p.trai[1] <= CONFIG.camp.fullPerDay ? this.fragments(id, "trai", c.cap) : null;
+        if (manh) (a.so!.manh ??= []).push([id, manh]);
       }
       a.so!.thuong = Object.fromEntries(Object.entries(full).map(([key, v]) => [key, Math.round(share(v, weights)[i]! * k)])) as unknown as Loot;
       const tithe = collect(this.sites, this.guilds, [c.x, c.z], a.so!.thuong, t);
@@ -1017,6 +1145,15 @@ export class Realm {
     if (best === undefined) return;
     captured(this.sites, s.id - POST_ID, best, t);
     for (const a of winners) a.tiep = this.guildId(a.owner) === best ? { muc: s.id } : "ve";
+    // Ai có quân trong trận chiếm danh sơn thì nhặt được mảnh võ học, mỗi người mỗi ngày một lần
+    if (siteInfo(s.id - POST_ID)!.kind === "danh_son") for (const a of winners) if (a.tiep !== "ve") for (const { owner } of a.phan) {
+      const p = this.players.get(owner)!, day = vnDay(t);
+      if (p.son === day) continue;
+      p.son = day;
+      this.touchPlayer(p);
+      const manh = this.fragments(owner, "danh_son");
+      if (manh) (a.so!.manh ??= []).push([owner, manh]);
+    }
     this.siteNews(s.id - POST_ID);
     this.urgent = true;
     this.sidesChanged(t);
@@ -1227,7 +1364,8 @@ export class Realm {
     const at = this.at(a, t), victim = this.players.get(a.owner)!;
     let lost = 0;
     for (const part of a.phan) {
-      const n = part.quan[0] + part.quan[1] + part.quan[2], hurt = share(Math.round(n * CONFIG.trap.damage), part.quan) as Tiers;
+      const n = part.quan[0] + part.quan[1] + part.quan[2], { giamBay } = meridianEffect(this.players.get(part.owner)!.mach).perks;
+      const hurt = share(Math.round(n * CONFIG.trap.damage * (1 - giamBay)), part.quan) as Tiers;
       part.quan = part.quan.map((q, i) => q - hurt[i]!) as Tiers;
       lost += hurt[0] + hurt[1] + hurt[2];
       const p = this.players.get(part.owner)!;
@@ -1318,13 +1456,14 @@ export class Realm {
     let t = this.beat ?? Infinity;
     for (const e of this.events.values()) t = Math.min(t, e.t);
     for (const s of this.scouts) t = Math.min(t, s.den);
+    for (const d of this.duels) t = Math.min(t, duelNextEvent(d) ?? Infinity);
     t = Math.min(t, nextGuildEvent(this.guilds) ?? Infinity, nextRallyEvent(this.rallies) ?? Infinity);
     // Chưa có bang nào thì Đạo Kinh Đêm không có gì để làm, khỏi đánh thức máy chủ
     if (Object.keys(this.guilds.guilds).length) t = Math.min(t, nextNightEvent(this.night));
     return t === Infinity ? null : t;
   }
 
-  /** Xử lý mọi sự kiện đã tới giờ, đúng thứ tự thời gian. Cùng giờ thì: quân tới nơi, thám tử, nhịp đánh, bang hội, hội quân, rồi Đạo Kinh Đêm. */
+  /** Xử lý mọi sự kiện đã tới giờ, đúng thứ tự thời gian. Cùng giờ thì: quân tới nơi, thám tử, luận võ hết giờ, nhịp đánh, bang hội, hội quân, rồi Đạo Kinh Đêm. */
   advance(now: number): void {
     for (;;) {
       let when = Infinity, who = -1;
@@ -1333,6 +1472,8 @@ export class Realm {
       let run = () => this.happen(this.armies.get(who)!, this.events.get(who)!, when);
       const sooner = (t: number | null | undefined, f: () => void) => { if (t !== null && t !== undefined && t < when) { when = t; run = f; } };
       sooner(s?.den, () => this.scouted(s!, when));
+      const late = this.duels.reduce<Duel | null>((b, x) => (x.xong === null && x.han < (b?.han ?? Infinity) ? x : b), null);
+      sooner(late?.han, () => { advanceDuel(late!, when); this.judged(late!); });
       sooner(this.beat, () => this.fight(when));
       sooner(nextGuildEvent(this.guilds), () => this.guildEvents(advanceGuilds(this.guilds, when)));
       sooner(nextRallyEvent(this.rallies), () => this.rallyEvents(advanceRallies(this.rallies, this.guilds, when)));

@@ -147,6 +147,10 @@ export class Connection implements Net {
           this.ws!.onclose = null;
           this.ws!.close();
           this.set({ status: "outdated" });
+        } else if (m.ma === "bi_khoa") {
+          this.ws!.onclose = null;
+          this.ws!.close();
+          this.set({ status: "locked" });
         } else if (m.ma === "sai_ma") {
           // Đang lập phái mà rớt mạng thì mã chưa có trên máy chủ là chuyện thường: lệnh lập phái sẽ được gửi lại
           this.ma = null;

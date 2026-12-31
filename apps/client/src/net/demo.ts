@@ -1,4 +1,4 @@
-import { BASE_ID, CONFIG, MAP, POST_ID, Realm, SECT_IDS, SITE_LIST, answerInvite, answerRequest, captured, createGuild, guildOf, inWarHours, isNightTarget, leaderOf, requestJoin, upgrade, type Area, type Point, type SectId } from "@giang-ho/core";
+import { BASE_ID, CONFIG, MAP, POST_ID, Realm, SECT_IDS, SITE_LIST, answerInvite, answerRequest, captured, createGuild, guildOf, inWarHours, isNightTarget, leaderOf, requestJoin, upgrade, MAX_SLOTS, STANCE_IDS, type Area, type Point, type SectId } from "@giang-ho/core";
 import { applyOrder, meView, snapshot, updates, welcome, type ErrorCode, type OrderMessage, type ServerMessage } from "@giang-ho/protocol";
 import type { Net, NetEvents, Order } from "./net";
 
@@ -50,6 +50,9 @@ export class DemoNet implements Net {
     const p = this.realm.join(ten, phai, "toi", Date.now(), Math.floor(Math.random() * 2 ** 31));
     if (typeof p === "string") return p;
     this.me = p.id;
+    // Chơi thử thì tặng sẵn vài món võ học để lắp thử, ngoài đời phải nhặt từng mảnh
+    p.vo.hoc = ["hieu_chung", "truc_anh", "dam_thuy", "da_vu", "hoi_thoa", "hoa_dien", "tra_ma"];
+    p.vo.manh = { thao_duong: 10, suong_nhan: 6, lo_hoa: 12 };
     this.online.add(p.id);
     this.tell([{ t: "chao", n: 0, gioMayChu: Date.now(), phienBan: 0, online: 1, thucTu: 0, toi: meView(this.realm, p.id) }, ...welcome(this.realm, p.id, this.online), snapshot(this.realm, p.id, WHOLE)]);
     this.realm.news.clear();
@@ -97,6 +100,7 @@ export class DemoNet implements Net {
       else if (a.state === "dung" && a.muc === null && Date.now() - a.t0 > CONFIG.combat.escapeMs) this.realm.recall(id, 0, Date.now());
     }
     if (Math.random() < 0.12) this.botGuild(1 + Math.floor(Math.random() * BOTS));
+    this.botStances(Date.now());
     this.push();
   }
 
@@ -120,6 +124,15 @@ export class DemoNet implements Net {
     } else if (k > 0.94) r.talk(id, "the_gioi", pick(WORLD_TALK), now);
     else if (k > 0.86) r.talk(id, "bang", pick(GUILD_TALK), now);
     else if (k > 0.7 && !r.manage(id, now, (e) => upgrade(e, "nong_trang", now))) r.askHelp(id, "nong_trang", now);
+  }
+
+  /** Máy cũng biết luận võ: ra thế ngẫu nhiên sau vài giây. */
+  private botStances(now: number): void {
+    for (const d of this.realm.duels) for (const { id, the } of d.ben) {
+      const owner = Math.floor(id / MAX_SLOTS);
+      if (the || d.xong !== null || owner === this.me || now < d.han - 12_000 || Math.random() > 0.2) continue;
+      this.realm.pickStance(owner, id % MAX_SLOTS, [0, 1, 2].map(() => STANCE_IDS[Math.floor(Math.random() * 3)]!), now);
+    }
   }
 
   private push(): void {
