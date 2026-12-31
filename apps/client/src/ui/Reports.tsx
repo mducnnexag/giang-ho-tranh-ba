@@ -1,5 +1,6 @@
-import { TROOPS, TROOP_IDS, countTroops, type Loot, type Point, type Report } from "@giang-ho/core";
+import { DUEL, MARTIALS, STANCES, TROOPS, TROOP_IDS, countTroops, type Loot, type Point, type Report, type Stances } from "@giang-ho/core";
 import { useState } from "preact/hooks";
+import { plus } from "./martial-text";
 import { ago, duration, num, sectName, where } from "./text";
 
 const KIND: Record<Report["loai"], string> = { dep_trai: "Dẹp trại sơn tặc", giao_tranh: "Giao tranh", cong: "Công tổng đàn", thu: "Giữ tổng đàn", danh_son: "Tranh danh sơn", do_tham: "Do thám", bay: "Dính bẫy", su_kien: "Tin tức" };
@@ -16,6 +17,8 @@ function headline(r: Report): string {
 
 const lootText = (l: Loot): string => [l.luong && `${num(l.luong)} Lương`, l.go && `${num(l.go)} Gỗ`, l.sat && `${num(l.sat)} Sắt`, l.danhVong && `${num(l.danhVong)} Danh Vọng`, l.kinhNghiem && `${num(l.kinhNghiem)} kinh nghiệm`].filter(Boolean).join(", ");
 
+const stances = (the: Stances): string => the.map((t) => STANCES[t].ten).join(", ");
+
 function Detail({ r, onGo }: { r: Report; onGo: (o: Point) => void }) {
   return (
     <div class="detail">
@@ -29,6 +32,8 @@ function Detail({ r, onGo }: { r: Report; onGo: (o: Point) => void }) {
         </dl>
       )}
       {r.doi?.map((d) => <p key={d.id}>{d.phai ? `${d.ten}, phái ${sectName(d.phai)}` : `Sơn tặc cấp ${d.cap}`}: từ {num(d.n0)} còn {num(d.n)} người.</p>)}
+      {r.luan && <p>Luận võ: {r.luan.thang === null ? "hòa, không ai được thưởng" : r.luan.thang ? <span class="good">thắng, quân bạn {plus(DUEL.attack)} công</span> : <span class="bad">thua, quân địch {plus(DUEL.attack)} công</span>}. Bạn ra {stances(r.luan.ta)}; đối phương ra {stances(r.luan.dich)}.</p>}
+      {r.manh && <p class="good">Được {r.manh.so} mảnh {MARTIALS[r.manh.mon].ten}. Xem trong Tổng đàn, mục Võ học.</p>}
       {r.thuong && <p class="good">Được {lootText(r.thuong)}.</p>}
       {r.mat && <p class="bad">Mất {lootText(r.mat)}.</p>}
       {r.tham && (

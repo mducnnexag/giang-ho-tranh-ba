@@ -50,7 +50,7 @@ describe("luật ghép", () => {
       const e = martialEffect(s);
       expect([e.thuanTinh, e.tauHoa]).toEqual([false, true]);
       expect(e.mods).toEqual(sum(s));
-      expect(e.ghiChu.join()).toContain("15% khả năng tự mất 3% số quân lúc vào trận");
+      expect(e.ghiChu.join()).toContain("15% khả năng tự mất 3% quân số ban đầu");
     }
   });
   it("chỉ một chiêu trái tính, có chiêu Hòa, hay còn ô trống thì không sao", () => {

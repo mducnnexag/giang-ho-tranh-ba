@@ -120,7 +120,7 @@ export function martialEffect(slots: Readonly<MartialSlots>): MartialEffect {
   const ghiChu: string[] = [];
   if (tauHoa) {
     const b = CONFIG.combat.backfire;
-    ghiChu.push(`Tẩu hỏa nhập ma: nội công ${NATURE_NAMES[lech]} trái với cả hai chiêu ${NATURE_NAMES[trai]}. Mỗi lần tung tuyệt kỹ có ${pct(b.chance)} khả năng tự mất ${pct(b.loss)} số quân lúc vào trận.`);
+    ghiChu.push(`Tẩu hỏa nhập ma: nội công ${NATURE_NAMES[lech]} trái với cả hai chiêu ${NATURE_NAMES[trai]}. Mỗi lần tung tuyệt kỹ có ${pct(b.chance)} khả năng tự mất ${pct(b.loss)} quân số ban đầu.`);
   }
   if (congHuong) {
     mods.tuyetKy += MARTIAL.resonance;

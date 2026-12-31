@@ -1,4 +1,4 @@
-import { BUILDING_IDS, CHUNK, HERO_IDS, MAP, MAX_SLOTS, SECT_IDS, TROOP_IDS, type EconomyError, type RealmError } from "@giang-ho/core";
+import { BUILDING_IDS, CHUNK, HERO_IDS, MAP, MARTIAL_IDS, MAX_SLOTS, MERIDIAN, MERIDIAN_IDS, SECT_IDS, STANCE_IDS, TROOP_IDS, type DuelError, type EconomyError, type MartialError, type MeridianError, type RealmError } from "@giang-ho/core";
 import { z } from "zod";
 import type { ServerMessage as Message } from "./view";
 
@@ -49,6 +49,13 @@ export const orderMessage = z.discriminatedUnion("t", [
   z.object({ t: z.literal("nhanThuong"), n }),
   z.object({ t: z.literal("doiViec"), n }),
   z.object({ t: z.literal("chieuMo"), n, id: z.enum(HERO_IDS as [string, ...string[]]) }),
+  z.object({ t: z.literal("hocVo"), n, id: z.enum(MARTIAL_IDS) }),
+  z.object({ t: z.literal("lapVo"), n, hk: z.enum(HERO_IDS as [string, ...string[]]), o: z.literal([0, 1, 2, 3]), id: z.enum(MARTIAL_IDS) }),
+  z.object({ t: z.literal("thaoVo"), n, hk: z.enum(HERO_IDS as [string, ...string[]]), o: z.literal([0, 1, 2, 3]) }),
+  z.object({ t: z.literal("kinhMach"), n, nhanh: z.enum(MERIDIAN_IDS), so: z.int().min(1).max(MERIDIAN.points) }),
+  z.object({ t: z.literal("tayTuy"), n }),
+  /** Luận võ: đạo quân `doi` của mình chốt ba thế */
+  z.object({ t: z.literal("chonThe"), n, doi: slot, the: z.tuple([z.enum(STANCE_IDS), z.enum(STANCE_IDS), z.enum(STANCE_IDS)]) }),
 ]);
 export type OrderMessage = z.infer<typeof orderMessage>;
 
@@ -63,6 +70,9 @@ export type ClientMessage = z.infer<typeof clientMessage>;
 export type ErrorCode =
   | RealmError
   | EconomyError
+  | MartialError
+  | MeridianError
+  | DuelError
   | "sai_dinh_dang"
   | "sai_phien_ban"
   | "sai_ma"

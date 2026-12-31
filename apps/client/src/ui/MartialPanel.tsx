@@ -12,6 +12,8 @@ export interface PanelHero {
   id: string;
   ten: string;
   phai: SectId | null;
+  /** Đang đi cùng quân ở ngoài: xem được, nhưng về tới nhà mới đổi được võ học */
+  vang?: boolean;
 }
 
 export interface MartialPanelProps {
@@ -108,6 +110,7 @@ function Arts({ heroes, vo, capTangKinh, busy, onLearn, onEquip, onUnequip }: Ma
     if (!item || MARTIALS[item].loai !== SLOT_KINDS[o] || slots.includes(item)) setItem(slots[o]);
   };
   const pickKind = (k: MartialKind) => { setKind(k); setSlot(null); setItem(null); };
+  const away = (id: string) => !!heroes.find((h) => h.id === id)?.vang;
   const heroName = (id: string) => heroes.find((h) => h.id === id)?.ten ?? "Người khác";
 
   let side;
@@ -117,23 +120,23 @@ function Arts({ heroes, vo, capTangKinh, busy, onLearn, onEquip, onUnequip }: Ma
       <>
         <h3>{m.ten}</h3>
         <p class="tag"><Nature tinh={m.tinh} /> {sectName(m.phai)}, {bac.ten}</p>
-        <p class="note">{m.moTa} <b>{modsText(m.mods)}.</b></p>
+        <p class="note">{!xau && m.moTa} <b>{modsText(m.mods)}.</b></p>
         {vo.hoc.includes(item) ? (
           giu && giu !== hero.id ? (
             <>
               <p>{heroName(giu)} đang dùng món này. Mỗi món chỉ một người dùng được.</p>
-              <button type="button" class="ghost lam" disabled={busy} onClick={() => onUnequip(giu, vo.o[giu]!.indexOf(item) as SlotIndex)}>Tháo khỏi {heroName(giu)}</button>
+              <button type="button" class="ghost lam" disabled={busy || away(giu)} onClick={() => onUnequip(giu, vo.o[giu]!.indexOf(item) as SlotIndex)}>{away(giu) ? `Đợi ${heroName(giu)} về nhà` : `Tháo khỏi ${heroName(giu)}`}</button>
             </>
           ) : slots[o] === item ? (
             <>
               <Effects slots={slots} />
-              <button type="button" class="ghost lam" disabled={busy} onClick={() => onUnequip(hero.id, o)}>Tháo ra</button>
+              <button type="button" class="ghost lam" disabled={busy || hero.vang} onClick={() => onUnequip(hero.id, o)}>{hero.vang ? `Đợi ${hero.ten} về nhà` : "Tháo ra"}</button>
             </>
           ) : (
             <>
               <h4>Nếu lắp vào ô {SLOT_NAMES[o].toLocaleLowerCase("vi")}{slots[o] && `, thay ${MARTIALS[slots[o]].ten}`}</h4>
               <Effects slots={sau} cu={slots} />
-              <button type="button" class={`solid lam${xau ? " nguy" : ""}`} disabled={busy} onClick={() => onEquip(hero.id, o, item)}>{xau ? "Vẫn lắp, chấp nhận rủi ro" : slots[o] ? `Thay ${MARTIALS[slots[o]].ten}` : `Lắp cho ${hero.ten}`}</button>
+              <button type="button" class={`solid lam${xau ? " nguy" : ""}`} disabled={busy || hero.vang} onClick={() => onEquip(hero.id, o, item)}>{hero.vang ? `Đợi ${hero.ten} về nhà` : xau ? "Vẫn lắp, chấp nhận rủi ro" : slots[o] ? `Thay ${MARTIALS[slots[o]].ten}` : `Lắp cho ${hero.ten}`}</button>
             </>
           )
         ) : (
@@ -151,6 +154,7 @@ function Arts({ heroes, vo, capTangKinh, busy, onLearn, onEquip, onUnequip }: Ma
     side = (
       <>
         <h3>{hero.ten}</h3>
+        {hero.vang && <p class="ghi">Đang đi cùng quân ở ngoài. Về tới nhà mới đổi được võ học.</p>}
         <p class="note">{slot === null ? "Chạm một món để xem trước hiệu quả." : `Ô ${SLOT_NAMES[slot].toLocaleLowerCase("vi")} đang trống. Hãy chọn một món trong kho.`}</p>
         <Effects slots={slots} />
       </>
@@ -162,7 +166,7 @@ function Arts({ heroes, vo, capTangKinh, busy, onLearn, onEquip, onUnequip }: Ma
       <div class="nguoi" role="group" aria-label="Hiệp khách">
         {heroes.map((h) => (
           <button type="button" key={h.id} aria-pressed={h.id === hero.id} onClick={() => { setHero(h.id); setSlot(null); setItem(null); }}>
-            {h.phai && <SectMark sect={h.phai} />}{h.ten}
+            {h.phai && <SectMark sect={h.phai} />}{h.ten}{h.vang && <small>đang đi</small>}
           </button>
         ))}
       </div>

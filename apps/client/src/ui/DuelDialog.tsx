@@ -28,7 +28,7 @@ const WORD = { 1: "Thắng", 0: "Hòa", [-1]: "Thua" } as const;
 export function DuelDialog({ view, tenDich, now, busy, onPick, onClose }: DuelDialogProps) {
   const [chon, setChon] = useState<(StanceId | null)[]>([null, null, null]);
   const [, redraw] = useState(0);
-  const { ben: [toi, dich], ket } = view;
+  const { ben: [toi, dich], ket } = view, thach = view.thach === toi.id;
   useEffect(() => {
     if (ket) return;
     const t = setInterval(() => redraw((x) => x + 1), 200);
@@ -43,7 +43,9 @@ export function DuelDialog({ view, tenDich, now, busy, onPick, onClose }: DuelDi
       <header>
         <h2>Luận võ với {tenDich}</h2>
         <p class={`gio${con < 5000 ? " gap" : ""}`} role="timer">{Math.ceil(con / 1000)} giây</p>
+        <button type="button" class="close" aria-label="Bỏ qua" onClick={onClose}>×</button>
       </header>
+      {!chot && <p>{thach ? "Quân bạn yếu hơn nên được thách đấu. Chốt ba thế là thách." : `Quân ${tenDich} yếu hơn nên được thách đấu. Hãy chọn sẵn ba thế để đón.`}</p>}
       <div class="cat" aria-hidden="true"><i style={{ transform: `scaleX(${con / DUEL.pickMs})` }} /></div>
       <ol class="hiep3">
         {the.map((t, i) => (
@@ -55,7 +57,7 @@ export function DuelDialog({ view, tenDich, now, busy, onPick, onClose }: DuelDi
           </li>
         ))}
       </ol>
-      {chot ? <p role="status">Đã chốt. {dich.daChon ? "Sắp có kết quả…" : `Đang chờ ${tenDich} chọn. Hết giờ thì hệ thống chọn thay.`}</p> : (
+      {chot ? <p role="status">Đã chốt. {dich.daChon ? "Sắp có kết quả…" : thach ? `Đang chờ ${tenDich} chọn. Hết giờ thì hệ thống chọn thay.` : `Đang chờ ${tenDich}. Họ không thách thì thôi.`}</p> : (
         <>
           <div class="ba" role="group" aria-label="Chọn thế">
             {STANCE_IDS.map((t) => (
@@ -65,7 +67,7 @@ export function DuelDialog({ view, tenDich, now, busy, onPick, onClose }: DuelDi
             ))}
           </div>
           <button type="button" class="solid" disabled={!du || busy} onClick={() => onPick(chon as Stances)}>{du ? "Chốt ba thế" : `Chọn thêm ${chon.filter((c) => !c).length} thế`}</button>
-          <p class="note">Ai thắng nhiều hiệp hơn thì được {plus(DUEL.attack)} công trong trận này. Hết giờ thì hệ thống chọn thay.</p>
+          <p class="note">Ai thắng nhiều hiệp hơn thì được {plus(DUEL.attack)} công tới hết trận. Trận vẫn đang đánh, {thach ? "không thách cũng không sao." : "không chọn thì hệ thống chọn thay."}</p>
         </>
       )}
     </section>
@@ -92,10 +94,10 @@ function Result({ view: { ben: [toi, dich], ket }, tenDich, onClose }: { view: D
         })}
       </ol>
       <p class={`chung ${thang ? "thang" : hoa ? "hoa" : "thua"}`} role="status">
-        <strong>{thang ? "Bạn thắng" : hoa ? "Hòa" : `${tenDich} thắng`} {ket!.diem[0]}-{ket!.diem[1]}</strong>
-        {thang ? `Quân bạn ${plus(DUEL.attack)} công trong trận này.` : hoa ? "Không ai được thưởng." : `Quân ${tenDich} ${plus(DUEL.attack)} công trong trận này.`}
+        <strong>{thang ? "Bạn thắng" : hoa ? "Hòa" : `${tenDich} thắng`} {Math.max(...ket!.diem)}-{Math.min(...ket!.diem)}</strong>
+        {thang ? `Quân bạn ${plus(DUEL.attack)} công tới hết trận.` : hoa ? "Không ai được thưởng." : `Quân ${tenDich} ${plus(DUEL.attack)} công tới hết trận.`}
       </p>
-      <button type="button" class="solid" onClick={onClose}>Vào trận</button>
+      <button type="button" class="solid" onClick={onClose}>Xem trận đánh</button>
     </section>
   );
 }

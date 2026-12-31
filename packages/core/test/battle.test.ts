@@ -122,6 +122,7 @@ describe("hai người đánh nhau", () => {
     expect(total(a)).toBe(before[0]! - ra.ta!.chet);
     expect(total(b)).toBe(before[1]! - rb.ta!.chet);
     expect(ra.doi![0]).toMatchObject({ ten: "Bình", n0: 552, n: 0 });
+    expect(rb.doi![0]).toMatchObject({ ten: "An", n0: 600, n: ra.ta!.con - ra.ta!.nhe });
   });
 
   it("chặn được quân đang đi đường, và người bị chặn thắng thì đi tiếp", () => {
@@ -323,9 +324,9 @@ it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt, kể c�
     else if (k < 0.93) both((r) => { const e = r.setTrap(id, [r.players.get(id)!.base[0] + Math.cos(until) * 7, r.players.get(id)!.base[1] + Math.sin(until) * 7], now); seen.add(e ?? "bay"); return e; });
     else both((r) => r.scout(id, { muc: target }, now));
     // Có lời mời luận võ thì có lúc một bên chốt thế, có lúc cả hai, có lúc không ai
-    for (const [army] of awake.duels.filter((d) => d.xong === null).flatMap((d) => d.ben.map((b) => [b.id]))) {
+    for (const army of awake.duels.filter((d) => d.xong === null).flatMap((d) => d.ben.map((b) => b.id))) {
       const the = [0, 1, 2].map(() => STANCE_IDS[Math.floor(luck() * 3)]!);
-      if (luck() < 0.7) both((r) => { const e = r.pickStance(Math.floor(army! / 8), army! % 8, the, now); seen.add(e ?? "chon_the"); return e; });
+      if (luck() < 0.7) both((r) => { const e = r.pickStance(Math.floor(army / 8), army % 8, the, now); seen.add(e ?? "chon_the"); return e; });
     }
     both(dump(now));
     for (const p of awake.players.values()) expect(countTroops(p.eco.quan)).toBeGreaterThanOrEqual(0);

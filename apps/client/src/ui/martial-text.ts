@@ -20,10 +20,10 @@ export const MARTIAL_TEXT: Record<MartialError | MeridianError | DuelError, stri
   chua_toi_han_tay: "Mỗi 7 ngày mới tẩy điểm được một lần.",
   tu_thach_minh: "Không thể tự thách đấu mình.",
   khong_yeu_hon: "Chỉ bên yếu hơn mới được thách đấu.",
-  khong_trong_luan_vo: "Bạn không ở trong lần luận võ này.",
+  khong_trong_luan_vo: "Lần luận võ này đã kết thúc.",
   sai_the: "Hãy chọn đủ ba thế.",
   da_chon: "Bạn đã chốt ba thế rồi.",
-  het_gio: "Hết giờ, hệ thống đã chọn thay.",
+  het_gio: "Hết giờ chọn thế.",
 };
 
 export const MOD_NAMES: Record<keyof Mods, string> = { cong: "Công", thu: "Thủ", mau: "Máu", giam: "Giảm sát thương", noiLuc: "Nội lực", tuyetKy: "Tuyệt kỹ", toc: "Tốc độ đi" };

@@ -5,8 +5,8 @@ import "@fontsource/be-vietnam-pro/latin-600.css";
 import "@fontsource/charm/vietnamese-700.css";
 import "@fontsource/charm/latin-700.css";
 import "./style.css";
-import { BASE_ID, CONFIG, HEROES, MAP, autoMuster, type Point } from "@giang-ho/core";
-import type { ErrorCode } from "@giang-ho/protocol";
+import { BASE_ID, CONFIG, HEROES, MAP, MARTIALS, autoMuster, type HeroId, type Point } from "@giang-ho/core";
+import type { ErrorCode, LuanView } from "@giang-ho/protocol";
 import { render } from "preact";
 import { account, newCode } from "./game/account";
 import { Game } from "./game/game";
@@ -33,7 +33,7 @@ const invite = new URLSearchParams(location.hash.slice(1)).get("moi") ?? "";
 const state: HudState = {
   net: DEMO ? { status: "demo" } : { status: "connecting" },
   game, now: Date.now(), view: null, stats: null, showStats: false, measuring: false, bench: null,
-  picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code,
+  picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code, luan: null,
 };
 const set = (patch: Partial<HudState>) => {
   Object.assign(state, patch, { now: net?.now() ?? Date.now() });
@@ -72,7 +72,7 @@ function replan(): void {
   if (d && net && game.me) {
     const now = net.now(), out = game.myArmies(now).filter((a) => !a.thua), slot = game.freeSlot(now), e = game.economy(now)!;
     const add = (slot: number, army: Choice["army"], muster: Choice["muster"]) => {
-      const plan = game.plan(d.at, d.gap, now, army ?? undefined, muster?.he);
+      const plan = game.plan(d.at, d.gap, now, army ?? undefined, muster ?? undefined);
       if (plan) choices.push({ slot, army, muster, plan });
     };
     const first = out.find((a) => a.id === lead);
@@ -94,6 +94,21 @@ async function manage(o: Order, done?: string): Promise<void> {
   const e = await net.order(o);
   set({ sending: false });
   if (e) toast(errorText(e), true); else if (done) toast(done);
+}
+
+const duelKey = (l: LuanView) => `${l.view.ben[0].id}-${l.view.han}`;
+/** Những lần luận võ người chơi đã đóng lại, không tự bật nữa */
+const closedDuels = new Set<string>();
+
+/** Có lời mời luận võ thì tự bật, hết hiệu lực thì tự tắt. Kết quả thì để yên tới khi người chơi đóng. */
+function syncDuel(): void {
+  const cur = state.luan, next = cur && game.luan.find((l) => duelKey(l) === duelKey(cur));
+  if (next) state.luan = next;
+  else if (cur && !cur.view.ket) {
+    state.luan = null;
+    if (cur.view.ben[0].daChon) toast(`Luận võ với ${cur.ten} không diễn ra.`);
+  }
+  state.luan ??= game.luan.find((l) => !l.view.ket && !closedDuels.has(duelKey(l))) ?? null;
 }
 
 async function order(o: Order, done: string, keep = false): Promise<void> {
@@ -182,6 +197,7 @@ const actions: HudActions = {
     recruit: (id) => void manage({ t: "chieuMo", id }, `${HEROES[id].name} đã theo bạn.`),
     claim: () => void manage({ t: "nhanThuong" }, "Đã nhận thưởng."),
     swap: () => void manage({ t: "doiViec" }),
+    martial: () => set({ panel: "vo_hoc" }),
     toMap: (viec) => {
       set({ panel: null });
       const [x, z] = game.me!.base, now = net!.now();
@@ -192,6 +208,22 @@ const actions: HudActions = {
       world.pick({ type: "camp", id: near.id });
     },
   },
+  martial: {
+    onLearn: (id) => void manage({ t: "hocVo", id }, `Đã học ${MARTIALS[id].ten}.`),
+    onEquip: (hk, o, id) => void manage({ t: "lapVo", hk, o, id }, `${HEROES[hk as HeroId].name} đã luyện ${MARTIALS[id].ten}.`),
+    onUnequip: (hk, o) => void manage({ t: "thaoVo", hk, o }),
+    onAddPoints: (nhanh, so) => void manage({ t: "kinhMach", nhanh, so }),
+    onResetPoints: () => void manage({ t: "tayTuy" }, "Đã tẩy hết điểm kinh mạch."),
+    onClose: () => set({ panel: "mon_phai" }),
+  },
+  pickStances: (the) => void manage({ t: "chonThe", doi: state.luan!.doi, the }),
+  closeDuel: () => {
+    closedDuels.add(duelKey(state.luan!));
+    state.luan = null;
+    syncDuel();
+    set({});
+  },
+  serverNow: () => net?.now() ?? Date.now(),
   closePanel: () => {
     if (state.panel === "bao_cao") game.readUpTo = game.reports[0]?.id ?? 0;
     set({ panel: null });
@@ -207,6 +239,7 @@ const events: NetEvents = {
   state: (s) => set({ net: s }),
   message: (m) => {
     game.apply(m);
+    if (m.t === "luanVo" || m.t === "chao") syncDuel();
     if (m.t === "chao" && !m.toi && state.hasCode) set({ hasCode: false });
     if (game.me && !landed) {
       landed = true;

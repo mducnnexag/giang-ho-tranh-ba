@@ -723,6 +723,8 @@ export class Realm {
   /** Người này rời trận: ai đang đánh họ thì quay sang đối thủ khác, hết đối thủ thì trận của người đó kết thúc. */
   private release(id: number, t: number, won: boolean | null): void {
     const all = this.battlers();
+    // Đối thủ rời trận trước thì số quân của họ mất theo, nên ghi vào sổ của bên này ngay bây giờ
+    for (const d of this.sideOf(id).so?.doi ?? []) { const g = this.fighterOf(d.id); if (g) d.n = Math.max(0, Math.round(g.n)); }
     for (const b of all) {
       const book = b.id === id ? null : this.sideOf(b.id).so, gone = book?.doi.find((d) => d.id === id), f = this.fighterOf(id);
       if (gone && f) gone.n = Math.max(0, Math.round(f.n));
