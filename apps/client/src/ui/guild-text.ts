@@ -24,7 +24,7 @@ export const GUILD_TEXT: Record<GuildError | ChatError | SiteError | NightError 
   da_giup: "Bạn đã giúp việc này rồi.",
   du_luot: "Việc này đã đủ 10 lượt giúp.",
   tin_trong: "Hãy viết gì đó trước khi gửi.",
-  tin_qua_dai: "Tin dài quá 200 ký tự. Hãy rút ngắn lại.",
+  tin_qua_dai: "Tin dài quá 200 ký tự, hoặc quá nhiều biểu tượng. Hãy rút ngắn lại.",
   noi_qua_nhanh: "Bạn nói nhanh quá. Đợi vài giây rồi gửi lại.",
   tin_lap: "Bạn vừa gửi đúng câu này rồi.",
   khong_co_noi_nay: "Chỗ này không chiếm được.",

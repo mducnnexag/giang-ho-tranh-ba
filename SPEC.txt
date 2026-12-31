@@ -526,7 +526,8 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
 
   Ba chế độ:
    YÊN    Không có trận nào. Đặt báo thức (alarm) cho sự kiện gần nhất rồi ngủ. Người chơi
-          vẫn giữ kết nối, máy chủ gần như không tốn gì.
+          vẫn giữ kết nối, máy chủ gần như không tốn gì. Sự kiện gần hơn 30 giây thì hẹn giờ trong bộ nhớ,
+          báo thức chỉ để phòng, vì mỗi lần đặt báo thức tốn một dòng ghi.
    VẮNG   Không ai online. Mọi việc gom lại, cứ 5 phút mới thức một lần rồi tính bù. Có người vào
           thì tính bù ngay trước khi chào.
    CHIẾN  Có trận hoặc có quân đang đuổi nhau. Chạy 1 nhịp mỗi giây.
@@ -538,6 +539,12 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   giống hệt như chưa từng ngủ, và có kiểm thử riêng cho việc này.
 
   Tìm đường: A* trên lưới 128 x 128, vùng nối với nhau qua cửa ải. Côn Lôn đi thẳng.
+  Mồi đổi hướng thì kẻ đuổi tính lại đường ngay, nhưng sau đó 3 giây mới tính lại lần nữa (trên 30 kẻ đuổi thì
+  thưa hơn), để một người bị nhiều người đuổi không làm nghẽn máy chủ. Lần hoãn được lưu lại như một sự kiện.
+
+  Khi có lỗi: mỗi sự kiện được bọc riêng. Sự kiện nào lỗi thì ghi vào nhật ký, bỏ đúng việc đó (quân được gọi
+  về, trận bị dẹp, thám tử mất) rồi chạy tiếp. Lệnh lỗi thì người đó nhận câu báo lỗi. Bản lưu hỏng tới mức không
+  mở được thì game đóng cửa, không ghi gì đè lên, chỉ còn trang quản trị để tải về và nạp bản sao lưu.
 
 5.3 LƯU TRỮ
 
@@ -551,8 +558,13 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
      15 giây và dữ liệu không bao giờ lệch nhau.
    - Ghi ngay khi: tạo tài khoản, bí kíp đổi chủ, danh sơn đổi chủ.
    - Khóa chính kiểu INTEGER, không tạo chỉ mục phụ, vì chỉ mục cũng tính là dòng ghi.
-   - Bộ đếm: dùng quá 70% hạn mức ghi thì chuyển sang 30 giây/lần, quá 90% thì 60 giây/lần.
-   - Sao lưu: trang quản trị tải toàn bộ dữ liệu về một file JSON.
+   - Bộ đếm: dùng quá 30% hạn mức ghi thì lấy số dòng còn lại chia đều cho thời gian còn lại trong ngày, nên
+     không bao giờ vượt. Chừa 5.000 dòng cho những lần phải ghi ngay. Hết phần thì giữ trong bộ nhớ tới 00:00 UTC.
+   - Lệnh bị từ chối thì không ghi gì.
+   - Mọi dòng đều có trần để không chạm mức 2 MB: chat giữ 1.000 câu cho mọi bang (bỏ câu cũ của bang nói nhiều
+     nhất), mỗi câu tối đa 600 byte; mỗi người 20 báo cáo. Lỡ có dòng quá lớn thì chỉ dòng đó không ghi được, trang
+     quản trị báo ra.
+   - Sao lưu: trang quản trị tải toàn bộ dữ liệu về một file JSON. Nạp lại thì ai đang bị khóa vẫn bị khóa.
 
 5.4 GIAO THỨC (JSON qua WebSocket)
 
@@ -588,14 +600,18 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   - Máy chủ tự tính mọi thứ. Client gửi kết quả hay thời gian thì bỏ qua.
   - Không gửi cho client điều nó không được biết: bẫy của địch, số quân chính xác của địch
     chưa do thám (chỉ gửi khoảng, ví dụ 1.000-5.000).
-  - Giới hạn 5 lệnh/giây mỗi người, gửi dồn dập mãi (đều đều trên 30 lệnh/giây) thì ngắt kết nối.
+  - Giới hạn 5 lệnh/giây mỗi người, mở nhiều cửa sổ vẫn chung một nhịp. Gửi dồn dập mãi (đều đều trên 30 lệnh/giây) thì ngắt kết nối.
   - Đếm theo mạng: IPv4 là một địa chỉ, IPv6 là cả dải /64. Mỗi mạng tối đa 5 tài khoản mới mỗi ngày và
     40 kết nối cùng lúc, vì bạn bè dùng chung mạng di động có thể chung một IPv4. Chạy trên chính
     máy mình thì không đếm kết nối.
   - Hết chỗ thì kết nối chưa đăng nhập treo lâu nhất (quá 2 phút) phải nhường. Không hẹn giờ đi dọn, vì
     kết nối treo không tốn gì khi máy chủ ngủ. Người đã vào chơi không bao giờ bị đuổi.
   - Chỉ báo số online khi có người vào hay rời hẳn. Quân hay tổng đàn ở ngoài vùng nhìn có động thì không gửi gì cả.
-  - Tên và chat luôn hiển thị dạng văn bản thuần, không chèn HTML.
+  - Tên và chat luôn hiển thị dạng văn bản thuần, không chèn HTML. Tên người và tên bang đưa về NFKC, có ký tự ẩn
+    thì không nhận, để không ai giả tên người khác.
+  - Mọi thứ bốc thăm (mảnh võ học, luận võ, Đạo Kinh Đêm, chia đội Nam - Bắc) dùng hạt giống bí mật, không dùng hạt
+    giống dựng trại vì nhìn bản đồ là dò ra được.
+  - Mỗi người nhớ lệnh cuối của 4 phiên gần nhất, nên mở hai máy rồi rớt mạng cũng không bị làm một lệnh hai lần.
 
 
 ================================================================================

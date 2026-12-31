@@ -1,17 +1,17 @@
 /**
- * RÀ SOÁT BẢO MẬT. Mỗi bài dưới đây chứng minh một lỗi ĐANG CÓ: bài xanh nghĩa là khai thác được.
- * Sửa xong lỗi nào thì bài đó đỏ, khi ấy đổi các dòng có chữ "SAI" thành kết quả đúng ghi ngay bên cạnh.
+ * RÀ SOÁT BẢO MẬT. Bài nào còn chữ "SAI" là chứng minh một lỗi ĐANG CÓ: bài xanh nghĩa là khai thác được.
+ * Sửa xong lỗi nào thì bài đó đỏ, khi ấy đổi các dòng có chữ "SAI" thành kết quả đúng ghi ngay bên cạnh. Bài không có chữ đó là lỗi đã sửa.
  * Chỉ dùng những hàm mà applyOrder gọi, tức đúng những gì một client tự viết gửi lên được.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BASE_ID, CAMP_ID, META_ROW, PEAK, REALM_ROWS, Realm, answerInvite, banditReward, cancelUpgrade, cellAt, cleanName, countTroops, createGuild, hash2, leaveGuild, placeCamp,
+  BASE_ID, CAMP_ID, CONFIG, META_ROW, PEAK, REALM_ROWS, Realm, answerInvite, arenaView, banditReward, cancelUpgrade, cellAt, cleanName, countTroops, createGuild, createRng, hash2, leaveGuild, nightView, placeCamp,
   positionAt, resourcesAt, seasonTime, SEASON, troopsOf, upgrade, vnAt, vnDay, type Army, type Player, type Point, type SectId,
 } from "../src";
 
 const SEC = 1000, MIN = 60 * SEC, HOUR = 60 * MIN;
 const DAY = 20_802, NOON = vnAt(DAY, 12), EVENING = vnAt(DAY, 20, 5);
-const CHAT_ROW = 34;
+const ARENA_ROW = 32, CHAT_ROW = 34, NIGHT_ROW = 36;
 
 let r: Realm;
 const world = (o: ConstructorParameters<typeof Realm>[0] = {}, now = NOON): Realm => { r = new Realm(o); r.start(now, 42, 4242); return r; };
@@ -113,7 +113,7 @@ describe("sập máy chủ", () => {
     vi.restoreAllMocks();
   });
 
-  it("A2 mỗi lệnh của người bị đuổi bắt máy chủ tìm đường lại cho mọi kẻ đuổi, tới 19 lần A* mỗi kẻ: 10 tài khoản là nghẽn", () => {
+  it("A2 mồi đổi hướng liên tục thì vài giây kẻ đuổi mới tính lại đường một lần: 30 đạo đuổi mà lệnh vẫn nhẹ như không ai đuổi", () => {
     const v = add("Mồi", 3), foes = Array.from({ length: 10 }, (_, i) => add(`Đuổi ${"abcdefghij"[i]}`, i * 97 + 3));
     for (const p of [v, ...foes]) p.eco.cap.tong_dan = 8; // 3 đạo quân mỗi người
     expect(r.march(v.id, 0, [128, 40], NOON, squad(1))).toBeNull();
@@ -121,19 +121,75 @@ describe("sập máy chủ", () => {
     const alone = Math.min(cost(0), cost(1), cost(2));
     for (const p of foes) for (const slot of [0, 1, 2]) expect(r.march(p.id, slot, { muc: v.id * 8 }, NOON + 3000, squad(1))).toBeNull();
     const chased = Math.min(cost(3), cost(4), cost(5));
-    // Máy viết bài này: một lệnh lẻ chưa tới 1 ms, có 30 đạo đuổi thì 170 tới 600 ms. Người chơi được gửi 5 lệnh/giây.
-    expect(chased / alone).toBeGreaterThan(20); // SAI. Đúng: gần như không đổi
+    expect(chased / alone).toBeLessThan(20); // trước khi sửa: hơn 200 lần. Để rộng vì máy chạy thử có lúc bận
+    // Vẫn đuổi kịp: hoãn chứ không bỏ, tới giờ là tính bù theo hướng mới nhất
+    const target = r.armyOf(v.id, 0)!;
+    expect(target.ne!.cho).toBe(true);
+    const goal = target.path.at(-1)!, due = target.ne!.luc;
+    r.advance(due);
+    expect(target.ne).toMatchObject({ cho: false });
+    expect(target.path.at(-1)).toEqual(goal);
+    for (const p of foes) expect(r.armyOf(p.id, 0)?.t0 ?? due).toBe(due);
   }, 60_000);
 
-  it("A3 46 tài khoản phụ, mỗi người một bang, nói 50 câu toàn biểu tượng: dòng chat quá 2 MB, SQLite từ chối và cả thế giới không lưu được nữa", () => {
-    const text = (i: number) => "🐉".repeat(196) + String(i).padStart(4, "0");
+  it("A2 hoãn tính đường đuổi mà máy chủ thức từng giây hay ngủ rồi nạp lại vẫn ra y hệt nhau", () => {
+    const reload = (x: Realm, t: number) => { const n = new Realm(); for (let i = 0; i < REALM_ROWS; i++) if (i !== META_ROW) n.load(i, x.row(i)); n.start(t, 1, 2); return n; };
+    let late = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      world();
+      const rng = createRng(seed), prey = add("Mồi", 3 + seed), foes = Array.from({ length: 6 }, (_, i) => add(`Đuổi ${"abcdef"[i]}`, i * 97 + seed));
+      for (const p of [prey, ...foes]) p.eco.cap.tong_dan = 8;
+      let slept = reload(r, NOON), t = NOON;
+      const both = (f: (x: Realm) => unknown) => expect(f(slept)).toEqual(f(r));
+      both((x) => x.march(prey.id, 0, [128, 128], t));
+      both((x) => foes.map((p) => x.march(p.id, 0, { muc: prey.id * 8 }, t)));
+      for (let k = 0; k < 60; k++) {
+        const to = t + Math.round(200 + rng() * (k % 7 ? 2500 : 40_000)), goal: Point = [40 + rng() * 176, 40 + rng() * 176], foe = foes[Math.floor(rng() * 6)]!;
+        for (; t < to; t = Math.min(to, t + SEC)) r.advance(t);
+        both((x) => x.march(prey.id, 0, goal, t));
+        if (k % 5 === 0) both((x) => x.march(foe.id, 0, { muc: prey.id * 8 }, t));
+        if (r.armyOf(prey.id, 0)?.ne?.cho) late++;
+        slept = reload(slept, t);
+      }
+      r.advance(t + 10 * MIN);
+      slept.advance(t + 10 * MIN);
+      for (let i = 0; i < REALM_ROWS; i++) expect(slept.row(i), `dòng ${i}`).toBe(r.row(i));
+    }
+    expect(late).toBeGreaterThan(20);
+  }, 30_000);
+
+  it("A3 46 tài khoản phụ, mỗi người một bang, nói 50 câu dài hết cỡ: dòng chat vẫn dưới 1 MB, bang nói ít không bị mất lời", () => {
+    const text = (i: number) => "ế".repeat(196) + String(i).padStart(4, "0");
+    const an = add("An", 900);
+    expect(r.bang(NOON, (s) => createGuild(s, an.id, "Ít Lời", "IL", NOON))).toBeNull();
+    for (let k = 0; k < 5; k++) expect(r.talk(an.id, "bang", `câu ${k}`, NOON + k * SEC)).toBeNull();
     for (let i = 0; i < 46; i++) {
       const p = add(`Phụ ${String.fromCharCode(97 + (i % 26))}${String.fromCharCode(97 + Math.floor(i / 26))}`, i);
       expect(r.bang(NOON, (s) => createGuild(s, p.id, `Bang ${p.name}`, p.name.slice(-2), NOON))).toBeNull();
     }
-    for (let k = 0; k < 50; k++) for (const p of r.players.values()) expect(r.talk(p.id, "bang", text(k), NOON + k * 5 * SEC)).toBeNull();
-    // MAX_ROW_BYTES trong admin.ts: Durable Object chỉ nhận tối đa 2 MB mỗi dòng. World.save ghi mọi dòng trong MỘT giao dịch.
-    expect(new TextEncoder().encode(r.row(CHAT_ROW)).length).toBeGreaterThan(2_000_000); // SAI. Đúng: luôn dưới trần, ví dụ 1 MB
+    for (let k = 0; k < 50; k++) for (const p of r.players.values()) if (p !== an) expect(r.talk(p.id, "bang", text(k), NOON + MIN + k * 5 * SEC)).toBeNull();
+    expect(bytes(r.row(CHAT_ROW))).toBeLessThan(1_000_000);
+    expect(r.chat.guilds[r.guildId(an.id)!]!.length).toBe(5);
+    expect(r.talk(an.id, "bang", "🐉".repeat(196), NOON + HOUR)).toBe("tin_qua_dai"); // 784 byte
+    expect(r.talk(an.id, "bang", "\u3164\u115f", NOON + HOUR)).toBe("tin_trong");
+  });
+
+  it("server đủ 200 người, ai cũng đầy quân, đầy báo cáo: dòng nào cũng còn xa trần 2 MB", () => {
+    const wide = "ế".repeat(12), inside = r as unknown as { report(id: number, b: unknown): void; armies: Map<number, Army> };
+    for (let i = 0; i < CONFIG.world.maxPlayers; i++) add(`${wide}${String(i).padStart(3, "0")}`, i);
+    expect(r.players.size).toBeGreaterThan(150);
+    const foe = (k: number) => ({ id: 100_000 + k, ten: wide + "ếếếế", phai: "thieu_lam", cap: 10, n0: 6000, n: 5999 });
+    const loot = { luong: 123456, go: 123456, sat: 123456, danhVong: 1234 };
+    for (const p of r.players.values()) {
+      for (let k = 0; k < 25; k++) inside.report(p.id, { luc: NOON, loai: "giao_tranh", o: [123.456, 123.456], thang: true, ta: { n0: 6000, con: 6000, nhe: 6000, nang: 6000, chet: 6000, giay: 6000 }, doi: Array.from({ length: 8 }, (_, i) => foe(i)), thuong: loot, mat: loot, chu: "ế".repeat(150) });
+      for (const slot of [0, 1, 2]) {
+        const a = { id: p.id * 8 + slot, owner: p.id, slot, state: "dung", path: Array.from({ length: 60 }, (_, i): Point => [i + 0.1234, i + 0.5678]), t0: NOON, speed: 0.512345678, phan: [{ owner: p.id, sect: p.sect, slot, he: "quyen", quan: [2000, 2000, 2000], tuong: [null, null], mods: { cong: 0.123456789, thu: 0.123456789, mau: 0.123456789, toc: 0.123456789, giam: 0.123456789, noiLuc: 0.123456789, tuyetKy: 0.123456789 }, tauHoa: 0.1 }], muc: null, f: null, so: { tu: NOON, loai: "cong", doi: Array.from({ length: 8 }, (_, i) => foe(i)) }, tiep: null, cham: 0, mien: 0, thua: false };
+        inside.armies.set(a.id, a as unknown as Army);
+      }
+      for (let k = 0; k < 4; k++) r.markDone(p.id, "x".repeat(28) + k, 1_000_000);
+    }
+    const sizes = Array.from({ length: REALM_ROWS }, (_, i) => bytes(r.row(i)));
+    expect(Math.max(...sizes)).toBeLessThan(1_500_000);
   });
 });
 
@@ -368,38 +424,64 @@ describe("nhân lợi ích, lách luật", () => {
 });
 
 describe("đoán trước", () => {
-  it("B13 hạt giống lộ qua chỗ mọc trại: dò ra rồi biết trước bang nào bị chọn làm mục tiêu Đạo Kinh Đêm", () => {
+  it("B13 dò ra hạt giống từ chỗ mọc trại cũng không biết trước bang nào bị chọn làm mục tiêu Đạo Kinh Đêm, đội nào ở chiến trường", () => {
     world({}, NOON);
     // Kẻ dò chỉ dùng thứ ai cũng thấy: vị trí trại trên bản đồ. Ở đây dò 5.000 số cho nhanh, thật ra 2^32 số cũng chỉ là vài phút tính trên máy mình
     const seen = [0, 1, 2].map((k) => r.camps.get(CAMP_ID + k)!);
     const fits = (seed: number) => { const put: Point[] = []; return seen.every((c, k) => { const g = placeCamp(k, 0, NOON, put, seed); put.push([g.x, g.z]); return g.x === c.x && g.z === c.z; }); };
     const found = Array.from({ length: 5000 }, (_, i) => i).filter(fits);
-    expect(found).toEqual([42]); // SAI. Đúng: những thứ bốc thăm phải dùng `secret` (đã có sẵn cho võ học và luận võ), không dùng `seed`
+    expect(found).toEqual([42]); // chỗ mọc trại thì ai cũng thấy, nên hạt giống này coi như công khai
+    const secret = 987_654_321, fresh = new Realm({ mua: { tuan: 3 } });
+    fresh.start(NOON, 42, secret);
+    expect([fresh.night.seed, fresh.arena.hat]).toEqual([secret, secret]);
+    // Bản lưu cũ còn dùng hạt giống công khai thì đổi ngay lúc mở
+    const old = new Realm({ mua: { tuan: 3 } });
+    for (let i = 0; i < REALM_ROWS; i++) if (i !== META_ROW) old.load(i, i === NIGHT_ROW ? JSON.stringify({ ...fresh.night, seed: 42 }) : i === ARENA_ROW ? JSON.stringify({ san: { ...fresh.arena, hat: 42 } }) : fresh.row(i));
+    old.start(NOON, 7, 8);
+    expect([old.night.seed, old.arena.hat]).toEqual([secret, secret]);
+    r = fresh;
 
     const ids = [0, 1, 2, 3].map((g) => guild(`Bang ${"abcd"[g]!.repeat(2)}`, NOON, ...([0, 1, 2].map((k) => add(`Người ${"abcd"[g]}${"xyz"[k]}`, g * 10 + k)) as [Player, Player, Player])));
     const day = vnDay(r.night.start), guess = [...ids].sort((a, b) => hash2(a, day, found[0]!) - hash2(b, day, found[0]!)).slice(0, 2).sort((a, b) => a - b);
     expect(r.night.targets).toEqual([]); // còn lâu mới công bố
     r.advance(r.night.start - 10 * MIN);
-    expect(r.night.targets).toEqual(guess); // SAI. Biết trước cả ngày
+    const chosen = [...ids].sort((a, b) => hash2(a, day, secret) - hash2(b, day, secret)).slice(0, 2).sort((a, b) => a - b);
+    expect(r.night.targets).toEqual(chosen);
+    expect(chosen).not.toEqual(guess);
+    // Hạt giống này không có trong bất cứ thứ gì gửi cho người chơi
+    expect(JSON.stringify([nightView(r.night), arenaView(r.arena, null)])).not.toContain(String(secret));
   });
 });
 
 describe("mạo danh, gửi trùng", () => {
-  it("C1 tên có ký tự vô hình: lập được phái nhìn giống hệt người khác, hoặc tên trống trơn", () => {
+  it("C1 tên có ký tự vô hình hay chữ kiểu cách để giả người khác đều bị chặn, tên tiếng Việt vẫn nguyên dấu", () => {
     add("An", 1);
     expect(typeof r.join("An", "thieu_lam", "k2", NOON, 2)).toBe("string"); // trùng tên thì chặn
-    for (const [i, name] of ["An\uFE0F", "An\u034F", "An\u3164", "\u3164\u3164"].entries()) {
-      expect(cleanName(name)).not.toBeNull(); // SAI. Đúng: null, vì đó là dấu chọn kiểu chữ, dấu nối vô hình, ô trống Hangul
-      expect(typeof r.join(name, "thieu_lam", `gia-${i}`, NOON, 10 + i)).toBe("object"); // SAI
+    for (const [i, name] of ["An\uFE0F", "An\u034F", "An\u3164", "\u3164\u3164", "A\u200Dn", "\uFEFFAn", "An\u{E0100}", "A\u0301\u0302\u0303\u0304n", "\u0301An"].entries()) {
+      expect(cleanName(name)).toBeNull();
+      expect(r.join(name, "thieu_lam", `gia-${i}`, NOON, 10 + i)).toBe("ten_khong_hop_le");
     }
+    for (const name of ["Ａｎ", "𝐀𝐧", "ⓐn"]) expect(r.join(name, "thieu_lam", `gia-${name}`, NOON, 30)).toBe("trung_ten");
+    for (const name of ["Nguyễn Tường Ưng", "Đặng Quỳnh Ỷ", "Lâm Phong Ẵm Ọe"]) for (const form of ["NFC", "NFD"] as const) {
+      expect(cleanName(name.normalize(form))).toBe(name.normalize("NFC"));
+    }
+    expect(r.bang(NOON, (s) => createGuild(s, 1, "Hoa\u3164Khai", "HK", NOON))).toBe("ten_khong_hop_le");
+    expect(r.bang(NOON, (s) => createGuild(s, 1, "Hoa Khai", "H\u3164", NOON))).toBe("ten_tat_khong_hop_le");
   });
 
-  it("C2 chỉ nhớ một phiên gần nhất: mở hai máy rồi rớt mạng, lệnh gửi lại của máy cũ được làm lần hai", () => {
+  it("C2 nhớ vài phiên gần nhất: mở hai máy rồi rớt mạng, lệnh gửi lại của máy nào cũng không bị làm lần hai", () => {
     const p = add("An", 1);
     r.markDone(p.id, "maydienthoai", 5);
     expect(r.isRepeat(p.id, "maydienthoai", 5)).toBe(true);
     r.markDone(p.id, "maytinhban", 1);
-    expect(r.isRepeat(p.id, "maydienthoai", 5)).toBe(false); // SAI. Đúng: true, nhớ vài phiên gần nhất của mỗi người
+    expect(r.isRepeat(p.id, "maydienthoai", 5)).toBe(true);
+    expect(r.isRepeat(p.id, "maydienthoai", 6)).toBe(false);
+    const again = new Realm();
+    for (let i = 0; i < REALM_ROWS; i++) if (i !== META_ROW) again.load(i, r.row(i));
+    expect([again.isRepeat(p.id, "maydienthoai", 5), again.isRepeat(p.id, "maytinhban", 1), again.isRepeat(p.id, "maytinhban", 2)]).toEqual([true, true, false]);
+    for (const s of ["thu3", "thu4", "thu5"]) r.markDone(p.id, s, 1);
+    expect(r.isRepeat(p.id, "maydienthoai", 5)).toBe(false); // chỉ nhớ 4 phiên
   });
 });
+const bytes = (text: string) => new TextEncoder().encode(text).length;
 const positionOf = (a: Army, t: number): Point => { const p = positionAt(a, t); return [p.x, p.z]; };

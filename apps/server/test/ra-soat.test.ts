@@ -1,13 +1,12 @@
 /**
- * RÀ SOÁT BẢO MẬT phần máy chủ. Mỗi bài chứng minh một lỗi ĐANG CÓ: bài xanh nghĩa là khai thác được.
- * Sửa xong lỗi nào thì bài đó đỏ, khi ấy đổi các dòng có chữ "SAI" thành kết quả đúng ghi ngay bên cạnh.
+ * RÀ SOÁT BẢO MẬT phần máy chủ. Mỗi bài chạy lại đúng cách khai thác một lỗi đã sửa, để lỗi đó không quay lại.
  * Lớp World chạy thật, chỉ thay ổ đĩa, báo thức và ổ cắm mạng của Cloudflare bằng đồ giả ở dưới.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGuild, type Player, type Point, type Realm } from "@giang-ho/core";
 import { PROTOCOL_VERSION } from "@giang-ho/protocol";
 import { CONFIRM_TEXT } from "../src/admin";
-import { FREE_WRITES, savePeriod } from "../src/guard";
+import { FREE_WRITES, MAX_COUNTED, MAX_PER_NET, MAX_SOCKETS, bump, savePeriod } from "../src/guard";
 
 vi.mock("cloudflare:workers", () => ({ DurableObject: class { constructor(readonly ctx: unknown, readonly env: unknown) {} } }));
 const { World } = await import("../src/world");
@@ -35,6 +34,7 @@ class Disk {
   /** Số dòng đã ghi vì lưu, và số lần đặt báo thức (mỗi lần cũng tính một dòng) */
   written = 0;
   alarms = 0;
+  full = false;
   sockets: Socket[] = [];
   ready: Promise<unknown> = Promise.resolve();
   ctx() {
@@ -42,6 +42,7 @@ class Disk {
       if (q.startsWith("SELECT")) return [...this.rows].sort(([a], [b]) => a - b).map(([k, d]) => ({ id: k, data: d }));
       if (q.startsWith("DELETE")) this.rows.clear();
       if (q.startsWith("INSERT")) {
+        if (this.full) throw new Error("hết hạn mức");
         if (new TextEncoder().encode(data).length > MAX_ROW) throw new Error("string or blob too big: SQLITE_TOOBIG");
         this.rows.set(id!, data!);
         this.written++;
@@ -170,61 +171,96 @@ describe("sập, nghẽn", () => {
     expect(a.ws.got).toContainEqual({ t: "xong", n: 6 });
   });
 
-  it("M2 400 kết nối trống từ một máy, không cần mã mời, khóa cửa máy chủ vô thời hạn", async () => {
+  it("M2 một máy không chiếm được hết chỗ, và kết nối trống treo quá 2 phút phải nhường chỗ", async () => {
     const w = await boot();
-    for (let i = 0; i < 400; i++) expect(await plug(w, "198.51.100.1")).toBeInstanceOf(Socket); // SAI. Đúng: mỗi IP vài kết nối, ví dụ 10
-    vi.advanceTimersByTime(24 * HOUR);
-    expect(await plug(w, "203.0.113.9")).toBe(503); // SAI. Đúng: kết nối chưa vào phái sau 1-2 phút thì đóng, nhường chỗ
+    for (let i = 0; i < MAX_PER_NET; i++) expect(await plug(w, "198.51.100.1")).toBeInstanceOf(Socket);
+    expect(await plug(w, "198.51.100.1")).toBe(429);
+    for (let i = MAX_PER_NET; i < MAX_SOCKETS; i++) expect(await plug(w, `198.51.${100 + Math.floor(i / 200)}.${i % 200}`)).toBeInstanceOf(Socket);
+    expect(await plug(w, "203.0.113.9")).toBe(503);
+    vi.advanceTimersByTime(3 * MIN);
+    expect(await plug(w, "203.0.113.9")).toBeInstanceOf(Socket);
   });
 
-  it("M3 gửi quá nhịp không bao giờ bị ngắt: một kết nối chưa có tài khoản đốt hết 100.000 yêu cầu/ngày", async () => {
-    const w = await boot(), ws = (await plug(w, "198.51.100.1")) as Socket;
+  it("M3 gửi quá nhịp mãi thì bị ngắt, tin tới sau khi ngắt bị bỏ qua", async () => {
+    const w = await boot(), { ws, p } = await enroll(w, "An", "198.51.100.1");
     for (let i = 0; i < 3000; i++) await say(w, ws, { t: "xemMua", n: i });
-    expect(errors(ws).filter((e) => e === "qua_nhanh").length).toBeGreaterThan(2900);
-    expect(ws.readyState).toBe(1); // SAI. Đúng: đóng sau chừng 50 tin quá nhịp liên tiếp
-    // 20 tin là một yêu cầu: 3.000 tin này đã là 150 yêu cầu, 2 triệu tin là hết phần của cả ngày
+    expect(errors(ws).filter((e) => e === "qua_nhanh").length).toBeLessThan(50);
+    expect(ws.readyState).toBe(3);
+    vi.advanceTimersByTime(MIN);
+    await say(w, ws, { t: "xay", n: 5000, ct: "tong_dan" });
+    expect(p.eco.xay).toEqual([]);
   });
 
-  it("M4 nhịp lệnh tính theo kết nối chứ không theo người: 10 cửa sổ cùng mã là 10 lần nhịp", async () => {
+  it("M4 nhịp lệnh tính theo người: mở 10 cửa sổ cùng mã vẫn chung một nhịp", async () => {
     const w = await boot(), { ws, p, ma } = await enroll(w, "An", "203.0.113.1");
     const tabs = [ws];
     for (let i = 0; i < 9; i++) { const t = (await plug(w, "203.0.113.1")) as Socket; await say(w, t, { t: "hello", n: 1, phienBan: PROTOCOL_VERSION, ma }); tabs.push(t); }
     let done = 0;
     for (const [k, t] of tabs.entries()) for (let i = 0; i < 14; i++) { await say(w, t, { t: "hanhQuan", n: 10 + i, doi: 0, dich: near(p.base, 6 + k * 1.5 + (i % 2) * 4) }); }
     for (const t of tabs) done += t.got.filter((g) => g.t === "xong").length;
-    expect(done).toBeGreaterThan(100); // SAI. Đúng: SPEC "5 lệnh mỗi giây mỗi người", tức chừng 15 lệnh trong cùng một khắc
+    expect(done).toBeGreaterThan(5);
+    expect(done).toBeLessThanOrEqual(15); // SPEC: 5 lệnh mỗi giây mỗi người, dồn tối đa 15
   });
 
-  it("M5 mỗi tin hello làm máy chủ gửi lại số người online cho mọi kết nối, dù không ai vào ra", async () => {
+  it("M5 chào đi chào lại không làm máy chủ gửi số người online cho mọi kết nối", async () => {
     const w = await boot(), others: Socket[] = [];
-    for (let i = 0; i < 100; i++) others.push((await plug(w, "203.0.113.1")) as Socket);
+    for (let i = 0; i < 100; i++) others.push((await plug(w, `203.0.113.${i}`)) as Socket);
     const bad = (await plug(w, "198.51.100.1")) as Socket;
     for (let i = 0; i < 15; i++) await say(w, bad, { t: "hello", n: i, phienBan: PROTOCOL_VERSION });
-    expect(others.reduce((s, o) => s + o.got.length, 0)).toBe(1500); // SAI. Đúng: 0, vì tập người online không đổi
+    expect(others.reduce((s, o) => s + o.got.length, 0)).toBe(0);
   });
 });
 
 describe("hạn mức và ổ đĩa", () => {
-  it("M6 50 bang chat đầy biểu tượng: mọi lần ghi đĩa đều hỏng từ đó, máy chủ ngủ là mất sạch những gì đã chơi", async () => {
+  it("M6 50 bang chat dài hết cỡ: dòng chat vẫn dưới trần, mọi lần ghi đĩa đều chạy", async () => {
     const w = await boot();
     const { ws, p } = await enroll(w, "Người Thường", "203.0.113.250");
     // Mỗi tài khoản phụ lập một bang rồi nói 50 câu, cách nhau 5 giây. Gọi thẳng luật cho nhanh, không vượt luật nào
     const alts = Array.from({ length: 50 }, (_, i) => w.realm.join(`Phụ ${letters(i)}`, "thieu_lam", `k${i}`, Date.now(), i) as Player);
     for (const a of alts) expect(w.realm.bang(Date.now(), (s) => createGuild(s, a.id, `Bang ${a.name}`, a.name.slice(-2), Date.now()))).toBeNull();
-    for (let k = 0; k < 50; k++) { vi.setSystemTime(Date.now() + 5 * SEC); for (const a of alts) expect(w.realm.talk(a.id, "bang", "🐉".repeat(196) + String(k).padStart(4, "0"), Date.now())).toBeNull(); }
-    const before = disk.rows.get(p.id);
+    for (let k = 0; k < 50; k++) { vi.setSystemTime(Date.now() + 5 * SEC); for (const a of alts) expect(w.realm.talk(a.id, "bang", "ế".repeat(196) + String(k).padStart(4, "0"), Date.now())).toBeNull(); }
+    expect(w.realm.talk(alts[0]!.id, "bang", "🐉".repeat(196), Date.now() + MIN)).toBe("tin_qua_dai");
     await say(w, ws, { t: "xay", n: 5, ct: "tong_dan" });
     expect(errors(ws)).toEqual([]);
-    for (let i = 0; i < 3; i++) {
-      expect(() => vi.advanceTimersByTime(20 * SEC)).toThrow("TOOBIG"); // SAI. Đúng: dòng chat luôn có trần byte
-      await say(w, ws, { t: "luyen", n: 6 + i, he: "quyen", bac: 0, so: 1 });
-    }
-    expect(disk.rows.get(p.id)).toBe(before); // SAI. Việc xây của Người Thường không bao giờ xuống đĩa
+    vi.advanceTimersByTime(20 * SEC);
     const again = await boot();
-    expect(again.realm.players.get(p.id)!.eco.xay).toEqual([]); // ngủ dậy là mất
+    expect(again.realm.players.get(p.id)!.eco.xay).toEqual([expect.objectContaining({ ct: "tong_dan" })]);
+    expect(again.realm.chat.guilds[again.realm.guildId(alts[0]!.id)!]!.length).toBe(1000 / 50);
   });
 
-  it("M7 đặt lại báo thức sớm dần từng chút: một kết nối 5 lệnh/giây ghi hơn 250 dòng mỗi phút, 4-5 giờ là vào chế độ tiết kiệm", async () => {
+  it("một dòng quá lớn hay bị lỗi chỉ mất phần của dòng đó, trang quản trị báo ra, bản sao lưu vẫn tải được", async () => {
+    const w = await boot(), { ws, p } = await enroll(w, "An", "203.0.113.1"), complaints = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { world } = w.realm.chat;
+    w.realm.chat.world = [{ id: 1, at: 0, from: p.id, name: "An", text: "ế".repeat(800_000) }];
+    await say(w, ws, { t: "noi", n: 4, kenh: "the_gioi", chu: "chào" });
+    await say(w, ws, { t: "xay", n: 5, ct: "tong_dan" });
+    vi.advanceTimersByTime(20 * SEC);
+    expect(complaints).toHaveBeenCalled();
+    expect((await boot()).realm.players.get(p.id)!.eco.xay.length).toBe(1);
+    const admin = (path: string) => w.fetch(new Request(`https://game.test/quan-tri${path}`, { headers: { "CF-Connecting-IP": "203.0.113.99", Authorization: `Bearer ${KEY}` } }));
+    expect(await (await admin("/so-lieu")).json()).toMatchObject({ quaLon: [34] });
+    expect((await admin("/sao-luu")).status).toBe(200);
+    w.realm.chat.world = world;
+    await say(w, ws, { t: "noi", n: 6, kenh: "the_gioi", chu: "chào lần nữa" });
+    vi.advanceTimersByTime(40 * SEC);
+    expect(await (await admin("/so-lieu")).json()).toMatchObject({ quaLon: [] });
+    expect(disk.rows.get(34)).toContain("chào lần nữa");
+  });
+
+  it("ổ đĩa từ chối ghi thì giữ trong bộ nhớ và thử lại", async () => {
+    const w = await boot(), { ws, p } = await enroll(w, "An", "203.0.113.1");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    disk.full = true;
+    await say(w, ws, { t: "xay", n: 5, ct: "tong_dan" });
+    vi.advanceTimersByTime(MIN);
+    expect(w.realm.dirty.size).toBeGreaterThan(0);
+    disk.full = false;
+    vi.advanceTimersByTime(MIN);
+    expect(w.realm.dirty.size).toBe(0);
+    expect((await boot()).realm.players.get(p.id)!.eco.cap.tong_dan).toBe(2); // đã xây xong
+  });
+
+  it("M7 bắt máy chủ dời báo thức sớm dần từng chút: mỗi phút vẫn chỉ ghi vài chục dòng, mà quân vẫn tới đúng giây", async () => {
     const w = await boot(), { ws, p } = await enroll(w, "An", "203.0.113.1");
     const from = disk.written + disk.alarms, t0 = Date.now(), dir = p.base[0] > 128 ? -1 : 1;
     let n = 10, goal = 0;
@@ -240,18 +276,25 @@ describe("hạn mức và ổ đĩa", () => {
       vi.advanceTimersByTime(200);
     }
     const perMinute = disk.written + disk.alarms - from;
-    expect(perMinute).toBeGreaterThan(250); // SAI. Đúng: ví dụ báo thức chỉ được dời sớm lên khi chênh hơn vài giây, tức vài chục dòng mỗi phút
-    expect((FREE_WRITES * 0.7) / perMinute / 60).toBeLessThan(5); // giờ, rồi cả máy chủ ghi thưa 30 giây và báo thức reo trễ
+    expect(perMinute).toBeLessThan(60);
+    // Báo thức thưa mà đang có người chơi thì hẹn giờ trong bộ nhớ vẫn lo đúng giây
+    await say(w, ws, { t: "rutQuan", n: n++, doi: 0 });
+    const home = w.realm.nextEvent()!;
+    while (w.realm.luc < home) {
+      expect(Date.now()).toBeLessThan(home + SEC);
+      vi.advanceTimersByTime(200);
+      if (disk.alarm !== null && disk.alarm <= Date.now()) { disk.alarm = null; await w.alarm(); }
+    }
   });
 
-  it("M8 hạn mức không có trần cứng: 16 tài khoản làm bẩn gần hết các dòng, ghi thưa dần mà cả ngày vẫn quá 100.000", async () => {
+  it("M8 hạn mức ghi có trần cứng: 16 tài khoản cố làm bẩn gần hết các dòng cả ngày vẫn không vượt 100.000", async () => {
     const w = await boot(), us: { ws: Socket; p: Player }[] = [];
     for (let i = 0; i < 16; i++) us.push(await enroll(w, `Phái ${letters(i)}`, `203.0.113.${i}`));
     let n = 10;
     const round = async () => {
       for (const { ws, p } of us) for (const m of [
         { t: "doTham", dich: near(p.base, 1) }, { t: "hanhQuan", doi: 0, dich: near(p.base, 6 + (n % 2) * 3) },
-        // Ba lệnh này đều bị từ chối, vậy mà vẫn làm bẩn dòng
+        // Ba lệnh này đều bị từ chối
         { t: "xay", ct: "luyen_vo" }, { t: "chonLuat", luat: "khai_quan" }, { t: "namBac", viec: { loai: "he", he: "am" } },
       ]) await say(w, ws, { n: n++, ...m });
       await say(w, us[n % 16]!.ws, { t: "noi", n: n++, kenh: "the_gioi", chu: `câu ${n}` });
@@ -263,42 +306,56 @@ describe("hạn mức và ổ đĩa", () => {
       each.push(disk.written - from);
     }
     const rows = Math.min(...each);
-    expect(rows).toBeGreaterThan(30); // trên tổng 38 dòng, mỗi 15 giây
+    expect(rows).toBeGreaterThan(20); // trên tổng 38 dòng, mỗi 15 giây
     expect(us.flatMap(({ ws }) => errors(ws)).filter((e) => e === "qua_nhanh")).toEqual([]);
 
-    // Chạy tiếp cho hết ngày bằng chính savePeriod của máy chủ
-    const day = (alarmsPerSecond: number) => {
-      let total = 0;
-      for (let t = 0; t < 86_400;) { const step = savePeriod(15, total); total += rows + (step === 15 ? alarmsPerSecond * step : 1); t += step; }
-      return total;
-    };
-    expect(day(0)).toBeGreaterThan(FREE_WRITES); // SAI. Đúng: không bao giờ vượt, vì quá hạn mức là Cloudflare từ chối mọi lần ghi tới nửa đêm UTC
-    expect(day(4.5)).toBeGreaterThan(FREE_WRITES * 1.15); // SAI. Thêm trò dời báo thức ở bài M7
+    // Chạy tiếp cho hết ngày bằng chính savePeriod của máy chủ, tính cả mức xấu nhất: bẩn đủ 38 dòng và báo thức reo dày hết mức
+    for (const rows of [10, 25, 39]) for (const alarms of [1, 5]) {
+      let total = 0, longest = 0;
+      for (let t = 0; t < 86_400;) { const step = savePeriod(15, total, rows + 1, t * SEC); total += rows + alarms; longest = Math.max(longest, step); t += step; }
+      expect(total).toBeLessThan(FREE_WRITES);
+      expect(longest).toBeLessThan(150); // thưa dần đều, không có lúc nào phải nhịn tới hết ngày
+    }
+    // Hết phần thì thôi hẳn, chừa lại cho việc gấp, sang ngày mới ghi tiếp
+    w.meta.ghi!.dong = FREE_WRITES - 5000;
+    await round();
+    vi.advanceTimersByTime(20 * SEC);
+    const from = disk.written;
+    await round();
+    vi.advanceTimersByTime(10 * MIN);
+    expect(disk.written).toBe(from);
+    expect(w.realm.dirty.size).toBeGreaterThan(0);
+    vi.setSystemTime(NOON + 20 * HOUR);
+    await w.alarm();
+    vi.advanceTimersByTime(20 * SEC);
+    expect(disk.written).toBeGreaterThan(from);
+    expect(w.meta.ghi!.dong).toBeLessThan(200);
   });
 
-  it("M9 lệnh bị từ chối vẫn làm bẩn dòng, tức vẫn tốn lần ghi đĩa", async () => {
+  it("M9 lệnh bị từ chối không làm bẩn dòng, tức không tốn lần ghi đĩa", async () => {
     const w = await boot(), { ws } = await enroll(w, "An", "203.0.113.1");
     vi.advanceTimersByTime(20 * SEC);
     expect(w.realm.dirty.size).toBe(0);
     for (const [i, m] of [{ t: "xay", ct: "luyen_vo" }, { t: "chonLuat", luat: "khai_quan" }, { t: "namBac", viec: { loai: "he", he: "am" } }].entries()) await say(w, ws, { n: 10 + i, ...m });
     expect(errors(ws).length).toBe(3); // cả ba đều bị từ chối
-    expect([...w.realm.dirty].length).toBeGreaterThanOrEqual(3); // SAI. Đúng: 0. Dòng người chơi, dòng mùa, dòng chiến trường
+    expect([...w.realm.dirty]).toEqual([]);
   });
 });
 
 describe("tài khoản và quản trị", () => {
-  it("M10 đổi địa chỉ trong cùng một mạng IPv6 /64 là lách được cả giới hạn đoán mã mời lẫn 5 tài khoản mỗi ngày", async () => {
-    const w = await boot(), ip = (i: number) => `2001:db8:1:1::${(i + 1).toString(16)}`;
-    for (let i = 0; i < 60; i++) {
+  it("M10 đổi địa chỉ trong cùng một mạng IPv6 /64 không lách được giới hạn đoán mã mời và 5 tài khoản mỗi ngày", async () => {
+    const w = await boot(), ip = (i: number, net = 1) => `2001:db8:1:${net}::${(i + 1).toString(16)}`;
+    for (let i = 0; i < 30; i++) {
       const ws = (await plug(w, ip(i))) as Socket;
       await say(w, ws, { t: "lapPhai", n: 1, ten: `Dò ${letters(i)}`, phai: "thieu_lam", maMoi: `sai-${i}`, ma: code() });
-      expect(errors(ws)).toEqual(["sai_ma_moi"]); // SAI. Đúng: từ lần 21 trở đi là "qua_nhieu_tai_khoan"
+      expect(errors(ws)).toEqual([i < 20 ? "sai_ma_moi" : "qua_nhieu_tai_khoan"]);
     }
-    for (let i = 0; i < 20; i++) await enroll(w, `Phụ ${letters(i)}`, ip(i));
-    expect(w.realm.players.size).toBe(20); // SAI. Đúng: 5. Trang quản trị đã gom /64 bằng network() trong admin.ts, dùng lại hàm đó
+    const before = w.realm.players.size;
+    for (let i = 0; i < 20; i++) await enroll(w, `Phụ ${letters(i)}`, ip(i, 2));
+    expect(w.realm.players.size - before).toBe(5);
   });
 
-  it("M11 nạp bản sao lưu cũ thì người bị khóa sau lúc sao lưu được mở khóa mà không ai biết", async () => {
+  it("M11 nạp bản sao lưu cũ thì người bị khóa sau lúc sao lưu vẫn bị khóa, đang bị khóa thì không ra lệnh được", async () => {
     const w = await boot(), a = await enroll(w, "Kẻ Một", "203.0.113.1"), b = await enroll(w, "Kẻ Hai", "203.0.113.2");
     const admin = (path: string, body?: object) => w.fetch(new Request(`https://game.test/quan-tri${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { "CF-Connecting-IP": "203.0.113.99", Authorization: `Bearer ${KEY}` } }));
     expect((await admin("/khoa", { id: a.p.id, khoa: true })).status).toBe(200);
@@ -306,10 +363,24 @@ describe("tài khoản và quản trị", () => {
     expect((await admin("/khoa", { id: b.p.id, khoa: true })).status).toBe(200);
     expect(w.meta.khoa).toEqual([a.p.id, b.p.id]);
     expect((await admin("/nap", { xacNhan: CONFIRM_TEXT, saoLuu })).status).toBe(200);
-    expect(w.meta.khoa).toEqual([a.p.id]); // SAI. Đúng: gộp cả hai danh sách
+    expect(w.meta.khoa).toEqual([a.p.id, b.p.id]);
     const ws = (await plug(w, "203.0.113.2")) as Socket;
     await say(w, ws, { t: "hello", n: 1, phienBan: PROTOCOL_VERSION, ma: b.ma });
-    expect(errors(ws)).toEqual([]); // vào lại được
+    expect(errors(ws)).toEqual(["bi_khoa"]);
+    // Kết nối vào từ trước lúc bị khóa mà chưa kịp đóng cũng không ra lệnh được
+    const c = await enroll(w, "Kẻ Ba", "203.0.113.3");
+    w.meta.khoa!.push(c.p.id);
+    await say(w, c.ws, { t: "xay", n: 9, ct: "tong_dan" });
+    expect([errors(c.ws), c.ws.readyState, c.p.eco.xay.length]).toEqual([["bi_khoa"], 3, 0]);
+  });
+
+  it("sổ đếm số lần thử trong ngày có trần, kẻ phá dùng nhiều mạng không làm phình dòng lưu trữ", () => {
+    const c: Record<string, number> = {};
+    for (let i = 0; i < MAX_COUNTED + 500; i++) bump(c, `mang-${i}`);
+    bump(c, `mang-${MAX_COUNTED}`);
+    expect(Object.keys(c).length).toBe(MAX_COUNTED);
+    expect(c[`mang-${MAX_COUNTED}`]).toBe(2);
+    expect(c["mang-0"]).toBeUndefined();
   });
 });
 

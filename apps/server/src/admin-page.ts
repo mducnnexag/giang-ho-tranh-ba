@@ -44,6 +44,7 @@ li span { overflow-wrap: anywhere; } li small { color: var(--soft); margin-left:
 <section>
   <h2>Số liệu</h2>
   <p id="hong" class="warn" hidden>Máy chủ không mở được dữ liệu đang lưu nên game tạm đóng cửa. Hãy tải bản đang lưu về giữ lại, rồi nạp bản sao lưu gần nhất.</p>
+  <p id="lon" class="warn" hidden></p>
   <dl>
     <dt>Người chơi</dt><dd id="nguoi"></dd>
     <dt>Đang online</dt><dd id="online"></dd>
@@ -142,6 +143,8 @@ async function stats() {
   $("ghi").textContent = nf.format(s.daGhi) + " / " + nf.format(s.hanMuc) + " (" + Math.round(100 * s.daGhi / s.hanMuc) + "%)";
   $("thuc").textContent = new Date(s.thucTu).toLocaleString("vi-VN");
   $("hong").hidden = !s.hong;
+  $("lon").hidden = !s.quaLon.length;
+  $("lon").textContent = "Dòng dữ liệu số " + s.quaLon.join(", ") + " quá lớn nên chưa lưu được. Hãy tải bản sao lưu về ngay.";
   list();
 }
 
