@@ -1,8 +1,9 @@
-import { CHUNK, MAP, SECT_IDS, type Army, type Point, type RealmError, type SectId } from "@giang-ho/core";
+import { BUILDING_IDS, CHUNK, HERO_IDS, MAP, MAX_SLOTS, SECT_IDS, TROOP_IDS, type EconomyError, type RealmError } from "@giang-ho/core";
 import { z } from "zod";
+import type { ServerMessage as Message } from "./view";
 
 /** Tăng lên mỗi khi đổi tin nhắn theo cách bản cũ không hiểu được. */
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** Tin giữ kết nối. Máy chủ trả lời tự động, không bị đánh thức. */
 export const PING = "ping";
@@ -26,22 +27,42 @@ const n = z.int().nonnegative();
 const code = z.string().length(CODE_LENGTH).refine((s) => normalizeCode(s) === s);
 const coord = z.number().min(0).max(MAP.size);
 const chunk = z.int().min(0).max(SIDE);
-/** v1 chỉ có một đạo quân. Tổng đàn cấp 4 và 8 mở thêm ở giai đoạn 4 */
-const slot = z.literal(0);
+const slot = z.int().min(0).max(MAX_SLOTS - 1);
+const count = z.int().min(0).max(1_000_000);
+const hero = z.enum(HERO_IDS as [string, ...string[]]).nullable();
+/** Một điểm trên bản đồ, hoặc mã của thứ muốn đánh */
+const target = z.union([z.tuple([coord, coord]), z.strictObject({ muc: z.int().min(0).max(99_999) })]);
+const building = z.enum(BUILDING_IDS as [string, ...string[]]);
+const muster = z.strictObject({ he: z.enum(TROOP_IDS), quan: z.tuple([count, count, count]), tuong: z.tuple([hero, hero]) });
 
-/** Lệnh client gửi lên. n là số thứ tự trong một phiên, để gửi lại không bị làm hai lần. */
-export const clientMessage = z.discriminatedUnion("t", [
+/** Lệnh trong game. n là số thứ tự trong một phiên, để gửi lại không bị làm hai lần. */
+export const orderMessage = z.discriminatedUnion("t", [
+  /** Quân đang ở ngoài thì lệnh này là đổi hướng. Quân ở nhà mà không kèm `quan` thì máy chủ tự chọn */
+  z.object({ t: z.literal("hanhQuan"), n, doi: slot, dich: target, quan: muster.optional() }),
+  z.object({ t: z.literal("rutQuan"), n, doi: slot }),
+  z.object({ t: z.literal("datBay"), n, dich: z.tuple([coord, coord]) }),
+  z.object({ t: z.literal("doTham"), n, dich: target }),
+  z.object({ t: z.literal("xay"), n, ct: building }),
+  z.object({ t: z.literal("huyXay"), n, ct: building }),
+  z.object({ t: z.literal("luyen"), n, he: z.enum(TROOP_IDS), bac: z.literal([0, 1, 2]), so: count }),
+  z.object({ t: z.literal("chua"), n, so: count }),
+  z.object({ t: z.literal("nhanThuong"), n }),
+  z.object({ t: z.literal("doiViec"), n }),
+  z.object({ t: z.literal("chieuMo"), n, id: z.enum(HERO_IDS as [string, ...string[]]) }),
+]);
+export type OrderMessage = z.infer<typeof orderMessage>;
+
+export const clientMessage = z.union([
   z.object({ t: z.literal("hello"), n, phienBan: z.int(), phien: z.string().regex(/^[0-9a-z]{8,32}$/).optional(), ma: code.optional() }),
   z.object({ t: z.literal("lapPhai"), n, ten: z.string().max(64), phai: z.enum(SECT_IDS), maMoi: z.string().max(64), ma: code }),
   z.object({ t: z.literal("xem"), n, o: z.tuple([chunk, chunk, chunk, chunk]) }),
-  /** Quân đang ở ngoài thì lệnh này là đổi hướng */
-  z.object({ t: z.literal("hanhQuan"), n, doi: slot, dich: z.tuple([coord, coord]) }),
-  z.object({ t: z.literal("rutQuan"), n, doi: slot }),
+  orderMessage,
 ]);
 export type ClientMessage = z.infer<typeof clientMessage>;
 
 export type ErrorCode =
   | RealmError
+  | EconomyError
   | "sai_dinh_dang"
   | "sai_phien_ban"
   | "sai_ma"
@@ -49,36 +70,10 @@ export type ErrorCode =
   | "chua_mo"
   | "chua_vao"
   | "qua_nhanh"
-  | "qua_nhieu_tai_khoan";
+  | "qua_nhieu_tai_khoan"
+  | "bi_khoa";
 
-export interface Me {
-  id: number;
-  name: string;
-  sect: SectId;
-  base: Point;
-}
-
-export interface BaseView {
-  id: number;
-  name: string;
-  sect: SectId;
-  x: number;
-  z: number;
-}
-
-/** Đạo quân kèm tên và phái của chủ, vì tổng đàn của họ có thể nằm ngoài vùng đang nhìn. */
-export type ArmyView = Army & { name: string; sect: SectId };
-
-/** Tin máy chủ gửi xuống. */
-export type ServerMessage =
-  /** thucTu = máy chủ thức dậy lúc nào, để biết nó có ngủ giữa chừng không */
-  | { t: "chao"; n: number; gioMayChu: number; phienBan: number; online: number; thucTu: number; toi: Me | null }
-  | { t: "online"; online: number }
-  /** Toàn bộ những gì có trong vùng đang nhìn, thay cho dữ liệu cũ. Đồ của mình thì luôn có */
-  | { t: "khuVuc"; nha: BaseView[]; quan: ArmyView[] }
-  | { t: "thayDoi"; nha?: BaseView[]; quan?: ArmyView[]; xoa?: number[] }
-  | { t: "xong"; n: number }
-  | { t: "loi"; n: number | null; ma: ErrorCode };
+export type ServerMessage = Message;
 
 export function parseClientMessage(data: unknown): ClientMessage | null {
   if (typeof data !== "string" || data.length > MAX_MESSAGE_CHARS) return null;
@@ -90,3 +85,4 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
   }
 }
 export * from "./view";
+export * from "./orders";

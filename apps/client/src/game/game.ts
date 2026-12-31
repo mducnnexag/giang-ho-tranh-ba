@@ -1,5 +1,5 @@
-import { CONFIG, SECTS, arrivalTime, findPath, marchSpeed, pathLength, positionAt, shorten, travelTime, type Point } from "@giang-ho/core";
-import type { ArmyView, BaseView, Me, ServerMessage } from "@giang-ho/protocol";
+import { BASE_ID, CONFIG, SECTS, advanceEconomy, armySlots, arrivalTime, findPath, kindOf, marchSpeed, pathLength, positionAt, shorten, travelTime, type Camp, type Economy, type Point, type HeroId, type Report, type TroopId } from "@giang-ho/core";
+import type { ArmyView, BaseView, BattleView, Me, ServerMessage, TrapView } from "@giang-ho/protocol";
 
 export interface Plan {
   /** Điểm sẽ gửi lên máy chủ */
@@ -13,34 +13,101 @@ export class Game {
   me: Me | null = null;
   readonly bases = new Map<number, BaseView>();
   readonly armies = new Map<number, ArmyView>();
+  readonly camps = new Map<number, Camp>();
+  readonly battles = new Map<number, BattleView>();
+  /** Đổi mỗi khi có thêm một nhịp đánh */
+  battleBeat: unknown = null;
+  traps: TrapView[] = [];
+  /** Mới nhất đứng đầu */
+  reports: Report[] = [];
+  /** Báo cáo có mã lớn hơn số này là chưa đọc */
+  readUpTo = 0;
   /** Tăng mỗi khi danh sách thay đổi, để phần vẽ biết lúc nào cần dựng lại */
   version = 0;
+  /** Trại đổi thì hiếm, tách riêng để khỏi dựng lại cây cối mỗi giây */
+  campVersion = 0;
 
   apply(m: ServerMessage): void {
-    if (m.t === "chao") {
-      this.me = m.toi;
-      if (m.toi) this.addBase({ id: m.toi.id, name: m.toi.name, sect: m.toi.sect, x: m.toi.base[0], z: m.toi.base[1] });
-    } else if (m.t === "khuVuc") {
-      this.bases.clear();
-      this.armies.clear();
-      m.nha.forEach((b) => this.addBase(b));
-      m.quan.forEach((a) => this.armies.set(a.id, a));
-    } else if (m.t === "thayDoi") {
-      m.nha?.forEach((b) => this.addBase(b));
-      m.quan?.forEach((a) => this.armies.set(a.id, a));
-      m.xoa?.forEach((id) => this.armies.delete(id));
+    switch (m.t) {
+      case "chao":
+        this.setMe(m.toi);
+        break;
+      case "toi":
+        this.setMe(m.toi);
+        break;
+      case "khuVuc":
+        this.bases.clear();
+        this.armies.clear();
+        this.camps.clear();
+        this.campVersion++;
+        m.nha.forEach((b) => this.bases.set(b.id, b));
+        m.quan.forEach((a) => this.armies.set(a.id, a));
+        m.trai.forEach((c) => this.camps.set(c.id, c));
+        this.traps = m.bay;
+        this.setBattles(m.tran);
+        break;
+      case "thayDoi":
+        for (const id of m.xoa ?? []) if (kindOf(id) === "nha") this.bases.delete(id - BASE_ID); else this.armies.delete(id);
+        m.nha?.forEach((b) => this.bases.set(b.id, b));
+        m.quan?.forEach((a) => this.armies.set(a.id, a));
+        if (m.trai) { m.trai.forEach((c) => this.camps.set(c.id, c)); this.campVersion++; }
+        if (m.bay) this.traps = m.bay;
+        if (m.tran) this.setBattles(m.tran);
+        break;
+      case "baoCao": {
+        const known = new Set(this.reports.map((r) => r.id));
+        this.reports = [...m.bao.filter((r) => !known.has(r.id)), ...this.reports].sort((a, b) => b.id - a.id).slice(0, CONFIG.report.keep);
+        break;
+      }
+      default: return;
     }
     this.version++;
   }
 
-  private addBase(b: BaseView): void {
-    this.bases.set(b.id, b);
+  private setMe(me: Me | null): void {
+    this.me = me;
+    if (me) this.bases.set(me.id, { id: me.id, name: me.name, sect: me.sect, x: me.base[0], z: me.base[1], cap: me.eco.cap.tong_dan, bao: Math.max(me.bao, me.moi) });
   }
 
-  /** Đạo quân của mình. undefined = đang ở tổng đàn. */
-  mine(now: number): ArmyView | undefined {
-    for (const a of this.armies.values()) if (a.owner === this.me?.id && !this.isHome(a, now)) return a;
-    return undefined;
+  private setBattles(list: BattleView[]): void {
+    this.battles.clear();
+    this.battleBeat = list;
+    for (const b of list) this.battles.set(b[0], b);
+  }
+
+  /** Kinh tế của mình tính tới giờ này. Chạy đúng luật của máy chủ nên không cần hỏi lại. */
+  economy(now: number): Economy | null {
+    if (!this.me) return null;
+    advanceEconomy(this.me.eco, now);
+    return this.me.eco;
+  }
+
+  /** Các đạo quân của mình đang ở ngoài, theo thứ tự. */
+  myArmies(now: number): ArmyView[] {
+    return [...this.armies.values()].filter((a) => a.owner === this.me?.id && !this.isHome(a, now)).sort((a, b) => a.slot - b.slot);
+  }
+
+  /** Số đạo quân còn cho đi được: trống chỗ và có quân ở nhà. null = không còn */
+  freeSlot(now: number): number | null {
+    const e = this.economy(now);
+    if (!e) return null;
+    const busy = new Set(this.myArmies(now).map((a) => a.slot));
+    for (let i = 0; i < armySlots(e); i++) if (!busy.has(i)) return i;
+    return null;
+  }
+
+  /** Hiệp khách đang đi cùng quân ở ngoài. */
+  busyHeroes(): Set<HeroId> {
+    const out = new Set<HeroId>();
+    for (const a of this.armies.values()) if (a.owner === this.me?.id) for (const id of [a.tuong, a.dong]) if (id) out.add(id);
+    return out;
+  }
+
+  /** Quân địch đang kéo tới đánh mình. */
+  incoming(): ArmyView[] {
+    const me = this.me?.id;
+    if (!me) return [];
+    return [...this.armies.values()].filter((a) => a.owner !== me && a.muc !== null && (a.muc === BASE_ID + me || this.armies.get(a.muc)?.owner === me));
   }
 
   /** Đã về tới nhà mà máy chủ chưa kịp báo. */
@@ -48,13 +115,13 @@ export class Game {
     return a.state === "ve" && arrivalTime(a) <= now;
   }
 
-  /** Tính trước đường đi và thời gian, bằng đúng luật của máy chủ. gap = dừng cách đích bao xa. */
-  plan(target: Point, gap: number, now: number): Plan | null {
+  /** Tính trước đường đi và thời gian, bằng đúng luật của máy chủ. from = đạo quân đang ở ngoài, hoặc từ nhà. gap = dừng cách đích bao xa. */
+  plan(target: Point, gap: number, now: number, from?: ArmyView, he?: TroopId): Plan | null {
     if (!this.me) return null;
-    const a = this.mine(now), at = a && positionAt(a, now);
+    const at = from && positionAt(from, now);
     let path = findPath(at ? [at.x, at.z] : this.me.base, target, SECTS[this.me.sect].crossesMountains);
     if (path && gap) path = shorten(path, gap);
     if (!path || pathLength(path) < CONFIG.march.minDistance) return null;
-    return { to: path.at(-1)!, path, ms: travelTime(path, marchSpeed(this.me.sect)) };
+    return { to: path.at(-1)!, path, ms: travelTime(path, from?.speed || marchSpeed(from?.he ?? he ?? SECTS[this.me.sect].troop)) };
   }
 }

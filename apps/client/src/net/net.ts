@@ -1,18 +1,21 @@
-import type { Area, Point, SectId } from "@giang-ho/core";
-import type { ErrorCode, ServerMessage } from "@giang-ho/protocol";
+import type { Area, SectId } from "@giang-ho/core";
+import type { ErrorCode, OrderMessage, ServerMessage } from "@giang-ho/protocol";
 
 export type NetState =
   | { status: "demo" }
   | { status: "connecting" }
   | { status: "online"; latency: number | null; online: number }
   | { status: "lost"; retryIn: number }
-  | { status: "outdated" };
+  | { status: "outdated" }
+  | { status: "locked" };
 
-export type Order = { t: "hanhQuan"; doi: 0; dich: Point } | { t: "rutQuan"; doi: 0 };
+type Unsent<T> = T extends unknown ? Omit<T, "n"> : never;
+/** Một lệnh trong game, chưa đánh số thứ tự */
+export type Order = Unsent<OrderMessage>;
 
 export interface NetEvents {
   state(s: NetState): void;
-  /** chao, khuVuc, thayDoi */
+  /** Mọi tin về thế giới: chao, khuVuc, thayDoi, toi, baoCao... */
   message(m: ServerMessage): void;
 }
 
@@ -37,11 +40,45 @@ const TEXT: Record<ErrorCode, string> = {
   chua_vao: "Bạn chưa vào game. Hãy tải lại trang.",
   qua_nhanh: "Bạn ra lệnh nhanh quá. Đợi một giây rồi thử lại.",
   qua_nhieu_tai_khoan: "Mạng này đã tạo hoặc thử quá nhiều lần hôm nay. Hãy quay lại vào ngày mai.",
+  bi_khoa: "Môn phái này đang bị người quản trị khóa.",
   ten_khong_hop_le: "Tên cần 2 đến 16 ký tự, chỉ gồm chữ, số và dấu cách.",
   trung_ten: "Tên này đã có người dùng. Hãy chọn tên khác.",
   het_cho: "Thế giới đã đủ người. Chưa có chỗ cho môn phái mới.",
   khong_toi_duoc: "Không có đường tới chỗ đó.",
   da_o_do: "Quân đang ở ngay chỗ đó rồi.",
   khong_co_quan: "Đạo quân này đang ở tổng đàn.",
+  dang_bai_tran: "Đạo quân này vừa thua trận, đang chạy về. Đợi về tới nhà rồi điều tiếp.",
+  het_dao_quan: "Chưa có thêm đạo quân. Tổng Đàn cấp 4 và cấp 8 mở thêm.",
+  so_quan_sai: "Số quân vượt sức chứa của một đạo quân.",
+  khong_du_quan: "Ở nhà không đủ đệ tử. Hãy luyện thêm hoặc chờ quân về.",
+  hiep_khach_ban: "Hiệp khách này đang đi cùng đạo quân khác.",
+  dang_bi_cong: "Tổng đàn đang bị công, chưa cho quân ra ngoài được.",
+  muc_tieu_mat: "Mục tiêu không còn ở đó nữa.",
+  quan_minh: "Đây là người của mình.",
+  dang_bao_ho: "Người này đang được bảo hộ, chưa đánh được.",
+  vua_thoat: "Đạo quân này vừa thoát trận, đợi vài giây mới chặn lại được.",
+  ngoai_gio: "Chỉ công được tổng đàn từ 20:00 đến 22:00 giờ Việt Nam.",
+  khong_duoi_kip: "Không đuổi kịp đạo quân này.",
+  phai_khong_co_bay: "Chỉ Đường Môn mới biết đặt bẫy.",
+  het_bay: "Đã đặt đủ 3 bẫy. Đợi bẫy cũ hết hạn.",
+  bay_qua_xa: "Chỉ đặt được bẫy gần tổng đàn hoặc ngay chỗ quân mình đang đứng.",
+  bay_qua_gan: "Không đặt được bẫy sát tổng đàn người khác.",
+  het_tham_tu: "Hai thám tử đang đi cả rồi. Đợi họ về.",
+  khong_hop_le: "Lệnh này không hợp lệ.",
+  thieu_tai_nguyen: "Chưa đủ tài nguyên.",
+  cap_toi_da: "Đã đạt cấp cao nhất.",
+  thieu_dieu_kien: "Chưa đủ điều kiện nâng cấp.",
+  hang_cho_day: "Thợ đang bận và hàng chờ đã đầy.",
+  khong_co_viec_xay: "Không có việc xây này trong hàng chờ.",
+  bac_chua_mo: "Bậc đệ tử này chưa mở. Hãy nâng Luyện Võ Trường.",
+  dang_luyen: "Đang luyện một tốp khác. Đợi xong rồi luyện tiếp.",
+  qua_dong: "Mỗi lần không luyện được đông như vậy.",
+  khong_co_thuong_binh: "Không có ai cần chữa.",
+  dang_chua: "Đang chữa một tốp khác. Đợi xong rồi chữa tiếp.",
+  da_co_hiep_khach: "Hiệp khách này đã theo bạn rồi.",
+  tuu_quan_day: "Tửu Quán hết chỗ. Hãy nâng Tửu Quán.",
+  thieu_danh_vong: "Chưa đủ Danh Vọng.",
+  viec_chua_xong: "Việc này chưa xong.",
+  het_luot_viec: "Hôm nay Kỳ Nhân hết việc. Mai quay lại nhé.",
 };
 export const errorText = (e: ErrorCode): string => TEXT[e];

@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -32,8 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.13" }
       - run: pip install -r tools/art/requirements.txt
       - run: python -m unittest
@@ -52,6 +52,7 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       MA_MOI: ${{ secrets.MA_MOI }}
+      KHOA_QUAN_TRI: ${{ secrets.KHOA_QUAN_TRI }}
     steps:
       - name: Kiểm tra khóa Cloudflare
         id: key
@@ -59,7 +60,7 @@ jobs:
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
           else echo "::warning::Chưa có khóa Cloudflare nên bỏ qua bước đưa lên mạng. Xem README."; fi
       - if: steps.key.outputs.ok
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - if: steps.key.outputs.ok
         uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
@@ -67,7 +68,7 @@ jobs:
         run: |
           npm ci
           if [ -n "$MA_MOI" ]; then
-            jq -n --arg m "$MA_MOI" '{MA_MOI: $m}' > "$RUNNER_TEMP/bi-mat.json"
+            jq -n --arg m "$MA_MOI" --arg k "$KHOA_QUAN_TRI" '{MA_MOI: $m} + (if $k == "" then {} else {KHOA_QUAN_TRI: $k} end)' > "$RUNNER_TEMP/bi-mat.json"
             npm run deploy -- --secrets-file "$RUNNER_TEMP/bi-mat.json"
             rm "$RUNNER_TEMP/bi-mat.json"
           else

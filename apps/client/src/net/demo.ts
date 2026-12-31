@@ -1,12 +1,12 @@
-import { MAP, Realm, SECT_IDS, type Area, type Point, type SectId } from "@giang-ho/core";
-import { difference, meView, snapshot, type ErrorCode } from "@giang-ho/protocol";
+import { CONFIG, MAP, Realm, SECT_IDS, type Area, type Point, type SectId } from "@giang-ho/core";
+import { applyOrder, meView, snapshot, updates, type ErrorCode, type OrderMessage } from "@giang-ho/protocol";
 import type { Net, NetEvents, Order } from "./net";
 
 const WHOLE: Area = [0, 0, 8, 8];
 const BOTS = 24;
 
 /**
- * Bản xem thử không có máy chủ: chạy thẳng luật chơi (Realm) trong trình duyệt, với vài môn phái do máy điều khiển.
+ * Bản chơi thử không có máy chủ: chạy thẳng luật chơi (Realm) trong trình duyệt, với vài môn phái do máy điều khiển.
  * Không lưu gì cả. Tải lại trang là chơi lại từ đầu.
  */
 export class DemoNet implements Net {
@@ -14,11 +14,16 @@ export class DemoNet implements Net {
   private me = 0;
 
   constructor(private readonly on: NetEvents) {
-    for (let i = 1; i <= BOTS; i++) this.realm.join(`Máy ${i}`, SECT_IDS[i % 3]!, `may-${i}`, Date.now(), i * 97);
+    const now = Date.now();
+    this.realm.start(now, now % 2 ** 31);
+    for (let i = 1; i <= BOTS; i++) {
+      const p = this.realm.join(`Máy ${i}`, SECT_IDS[i % 3]!, `may-${i}`, now, i * 97);
+      if (typeof p !== "string") p.moi = 0;
+    }
     for (let i = 1; i <= BOTS; i += 2) this.botMove(i);
-    this.realm.changed.clear();
+    this.realm.news.clear();
     on.state({ status: "demo" });
-    setInterval(() => this.tick(), 1000);
+    setInterval(() => this.tick(), 500);
   }
 
   now(): number {
@@ -31,6 +36,7 @@ export class DemoNet implements Net {
     this.me = p.id;
     this.on.message({ t: "chao", n: 0, gioMayChu: Date.now(), phienBan: 0, online: 1, thucTu: 0, toi: meView(this.realm, p.id) });
     this.on.message(snapshot(this.realm, p.id, WHOLE));
+    this.realm.news.clear();
     return null;
   }
 
@@ -39,7 +45,7 @@ export class DemoNet implements Net {
   }
 
   async order(o: Order): Promise<ErrorCode | null> {
-    const e = o.t === "hanhQuan" ? this.realm.march(this.me, o.doi, o.dich, Date.now()) : this.realm.recall(this.me, o.doi, Date.now());
+    const e = applyOrder(this.realm, this.me, { ...o, n: 0 } as OrderMessage, Date.now());
     this.push();
     return e;
   }
@@ -47,27 +53,28 @@ export class DemoNet implements Net {
   look(): void {}
 
   private botMove(id: number): void {
-    const b = this.realm.players.get(id)!.base, r = MAP.regions[Math.floor(Math.random() * MAP.regions.length)]!;
-    const far = Math.random() < 0.35;
-    const to: Point = far ? [r.x, r.z] : [b[0] + (Math.random() - 0.5) * 50, b[1] + (Math.random() - 0.5) * 50];
-    this.realm.march(id, 0, [Math.min(Math.max(to[0], 0), MAP.size), Math.min(Math.max(to[1], 0), MAP.size)], Date.now());
+    const p = this.realm.players.get(id)!, b = p.base, now = Date.now(), k = Math.random();
+    const near = [...this.realm.camps.values()].filter((c) => c.cap <= 2 && c.tu <= now && Math.hypot(c.x - b[0], c.z - b[1]) < 45);
+    const camp = near[Math.floor(Math.random() * near.length)];
+    if (k < 0.6 && camp) { this.realm.march(id, 0, { muc: camp.id }, now); return; }
+    const r = MAP.regions[Math.floor(Math.random() * MAP.regions.length)]!, clamp = (v: number) => Math.min(Math.max(v, 0), MAP.size);
+    const to: Point = k > 0.9 ? [r.x, r.z] : [b[0] + (Math.random() - 0.5) * 50, b[1] + (Math.random() - 0.5) * 50];
+    this.realm.march(id, 0, [clamp(to[0]), clamp(to[1])], now);
   }
 
   private tick(): void {
     this.realm.advance(Date.now());
-    if (Math.random() < 0.3) {
+    if (Math.random() < 0.15) {
       const id = 1 + Math.floor(Math.random() * BOTS), a = this.realm.armyOf(id, 0);
       if (!a) this.botMove(id);
-      else if (a.state === "dung") this.realm.recall(id, 0, Date.now());
+      else if (a.state === "dung" && Date.now() - a.t0 > CONFIG.combat.escapeMs) this.realm.recall(id, 0, Date.now());
     }
     this.push();
   }
 
   private push(): void {
-    if (this.me && this.realm.changed.size) {
-      const m = difference(this.realm, this.me, WHOLE, this.realm.changed, []);
-      if (m) this.on.message(m);
-    }
-    this.realm.changed.clear();
+    if (this.realm.news.empty) return;
+    if (this.me) for (const m of updates(this.realm, this.me, WHOLE)) this.on.message(m);
+    this.realm.news.clear();
   }
 }

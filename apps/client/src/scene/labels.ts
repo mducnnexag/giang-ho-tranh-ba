@@ -8,6 +8,7 @@ export type Place =
   | { type: "site"; id: number }
   | { type: "base"; id: number }
   | { type: "army"; id: number }
+  | { type: "camp"; id: number }
   | { type: "ground"; x: number; z: number };
 
 export interface LabelSpec {
@@ -91,7 +92,7 @@ export class Labels {
 
   /** Các khung giao diện đang che cảnh. Chữ không hiện dưới chúng. */
   private readHud(): void {
-    this.hud = [...document.querySelectorAll(".top, .where, .zoom, .pill, .perf, .card, .toast, .join")].map((e) => {
+    this.hud = [...document.querySelectorAll(".top, .where, .zoom, .pill, .perf, .card, .toast, .join, .dialog, .alarm, .resbar")].map((e) => {
       const r = e.getBoundingClientRect();
       return [r.left, r.top, r.right, r.bottom];
     });

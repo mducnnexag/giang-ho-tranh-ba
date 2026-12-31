@@ -1,39 +1,150 @@
-import { armyInArea, pointInArea, type Area, type Realm } from "@giang-ho/core";
-import type { ArmyView, BaseView, Me, ServerMessage } from "./index";
+import { BASE_ID, armyInArea, countTroops, kindOf, pointInArea, troopsOf, type Area, type Army, type ArmyState, type Camp, type Economy, type HeroId, type Point, type Realm, type Report, type Scout, type SectId, type Tiers, type TroopId } from "@giang-ho/core";
+import type { ErrorCode } from "./index";
 
-/** Chọn ra đúng những gì một người được thấy. Dùng chung cho máy chủ thật và bản xem thử. */
+/** Chọn ra đúng những gì một người được thấy. Dùng chung cho máy chủ thật và bản chơi thử. */
+
+export interface Me {
+  id: number;
+  name: string;
+  sect: SectId;
+  base: Point;
+  eco: Economy;
+  /** Tổng đàn được bảo hộ tới giờ này, và bảo hộ người mới (cả quân lẫn nhà) */
+  bao: number;
+  moi: number;
+  /** Thám tử đang đi */
+  tham: Scout[];
+}
+
+export interface BaseView {
+  id: number;
+  name: string;
+  sect: SectId;
+  x: number;
+  z: number;
+  cap: number;
+  /** Không ai đánh được tới giờ này. 0 = không */
+  bao: number;
+}
+
+export interface ArmyView {
+  id: number;
+  owner: number;
+  slot: number;
+  name: string;
+  sect: SectId;
+  state: ArmyState;
+  path: Point[];
+  t0: number;
+  speed: number;
+  he: TroopId;
+  /** Đang đuổi hoặc đang đánh ai */
+  muc: number | null;
+  thua: boolean;
+  /** Chủ tướng, để vẽ */
+  tuong: HeroId | null;
+  /** Quân người khác: chỉ biết khoảng */
+  khoang?: [number, number];
+  /** Quân của mình: con số chính xác theo bậc, và người đồng hành */
+  quan?: Tiers;
+  dong?: HeroId | null;
+}
+
+export interface TrapView { id: number; x: number; z: number; het: number; cuaToi: boolean }
+
+/** Một bên trong trận đánh: mã, đang đánh ai, còn bao nhiêu phần quân (0-1), nội lực (0-1), vừa tung tuyệt kỹ */
+export type BattleView = [id: number, muc: number | null, con: number, noi: number, chieu: 0 | 1];
+
+/** Tin máy chủ gửi xuống. */
+export type ServerMessage =
+  /** thucTu = máy chủ thức dậy lúc nào, để biết nó có ngủ giữa chừng không */
+  | { t: "chao"; n: number; gioMayChu: number; phienBan: number; online: number; thucTu: number; toi: Me | null }
+  | { t: "online"; online: number }
+  /** Toàn bộ những gì có trong vùng đang nhìn, thay cho dữ liệu cũ. Đồ của mình thì luôn có */
+  | { t: "khuVuc"; nha: BaseView[]; quan: ArmyView[]; trai: Camp[]; bay: TrapView[]; tran: BattleView[] }
+  | { t: "thayDoi"; nha?: BaseView[]; quan?: ArmyView[]; trai?: Camp[]; bay?: TrapView[]; xoa?: number[]; tran?: BattleView[] }
+  /** Kinh tế, bảo hộ của mình vừa đổi. Client tự chạy economy.ts để đếm giờ từ đây */
+  | { t: "toi"; toi: Me }
+  | { t: "baoCao"; bao: Report[] }
+  /** Lời nhắn của người quản trị cho cả thế giới */
+  | { t: "bao"; noiDung: string }
+  | { t: "xong"; n: number }
+  | { t: "loi"; n: number | null; ma: ErrorCode };
+
 export const meView = (r: Realm, id: number): Me => {
-  const { name, sect, base } = r.players.get(id)!;
-  return { id, name, sect, base };
+  const { name, sect, base, eco, bao, moi } = r.players.get(id)!;
+  return { id, name, sect, base, eco, bao, moi, tham: r.scouts.filter((s) => s.owner === id) };
 };
 
 export const baseView = (r: Realm, id: number): BaseView => {
   const p = r.players.get(id)!;
-  return { id, name: p.name, sect: p.sect, x: p.base[0], z: p.base[1] };
+  return { id, name: p.name, sect: p.sect, x: p.base[0], z: p.base[1], cap: p.eco.cap.tong_dan, bao: Math.max(p.bao, p.moi) };
 };
 
-const armyView = (r: Realm, id: number): ArmyView => {
-  const a = r.armies.get(id)!, p = r.players.get(a.owner)!;
-  return { ...a, name: p.name, sect: p.sect };
+const STEPS = [0, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000, 50_000];
+/** Chỉ cho đối thủ biết khoảng, muốn biết chính xác thì phải do thám. */
+export const roughly = (n: number): [number, number] => {
+  const i = STEPS.filter((s) => n >= s).length - 1;
+  return [STEPS[i]!, STEPS[i + 1] ?? STEPS[i]! * 2];
 };
+
+function armyView(r: Realm, a: Army, me: number): ArmyView {
+  const lead = a.phan[0]!, p = r.players.get(a.owner)!, mine = a.phan.some((x) => x.owner === me);
+  const base = { id: a.id, owner: a.owner, slot: a.slot, name: p.name, sect: p.sect, state: a.state, path: a.path, t0: a.t0, speed: a.speed, he: lead.he, muc: a.muc, thua: a.thua, tuong: lead.tuong[0] };
+  if (mine) return { ...base, quan: a.phan.reduce<Tiers>((s, x) => [s[0] + x.quan[0], s[1] + x.quan[1], s[2] + x.quan[2]], [0, 0, 0]), dong: lead.tuong[1] };
+  return { ...base, khoang: roughly(a.phan.reduce((s, x) => s + countTroops(troopsOf(x.he, x.quan)), 0)) };
+}
+
+/** Mục tiêu này là của mình: tổng đàn mình hoặc quân mình */
+const isMine = (r: Realm, me: number, id: number | null): boolean =>
+  id !== null && (id === BASE_ID + me || (kindOf(id) === "quan" && r.armies.get(id)?.owner === me));
+
+/** Thấy quân trong vùng nhìn, quân mình ở bất cứ đâu, và quân đang kéo tới đánh mình. */
+const seesArmy = (r: Realm, a: Army, me: number, area: Area | null): boolean =>
+  a.phan.some((p) => p.owner === me) || isMine(r, me, a.muc) || (!!area && armyInArea(a, area));
+
+const trapViews = (r: Realm, me: number): TrapView[] => r.visibleTraps(me).map(({ id, x, z, het, owner }) => ({ id, x, z, het, cuaToi: owner === me }));
+
+const round = (x: number) => Math.round(x * 1000) / 1000;
+function battleViews(r: Realm, me: number, area: Area | null): BattleView[] {
+  if (!r.fighting) return [];
+  const all = r.battlers(), mine = all.filter((b) => isMine(r, me, b.id)), foes = new Set(mine.map((b) => b.muc));
+  return all.filter((b) => mine.includes(b) || foes.has(b.id) || isMine(r, me, b.muc) || (area && pointInArea(b.at, area)))
+    .map((b) => [b.id, b.muc, round(b.f.n / b.f.n0), round(Math.min(1, b.f.noi / 1000)), r.news.chieu.has(b.id) ? 1 : 0]);
+}
 
 export function snapshot(r: Realm, me: number, area: Area | null): ServerMessage {
   return {
     t: "khuVuc",
     nha: [...r.players.values()].filter((p) => p.id === me || (area && pointInArea(p.base, area))).map((p) => baseView(r, p.id)),
-    quan: [...r.armies.values()].filter((a) => a.owner === me || (area && armyInArea(a, area))).map((a) => armyView(r, a.id)),
+    quan: [...r.armies.values()].filter((a) => seesArmy(r, a, me, area)).map((a) => armyView(r, a, me)),
+    trai: area ? [...r.camps.values()].filter((c) => pointInArea([c.x, c.z], area)) : [],
+    bay: trapViews(r, me),
+    tran: battleViews(r, me, area),
   };
 }
 
-/** Phần thay đổi mà người này cần biết, null nếu không có gì. */
-export function difference(r: Realm, me: number, area: Area | null, armies: Iterable<number>, bases: Iterable<number>): ServerMessage | null {
-  const quan: ArmyView[] = [], xoa: number[] = [], nha: BaseView[] = [];
-  for (const id of armies) {
+/** Những tin một người cần nhận sau lần thay đổi vừa rồi. Rỗng nếu không có gì liên quan tới họ. */
+export function updates(r: Realm, me: number, area: Area | null): ServerMessage[] {
+  const news = r.news, out: ServerMessage[] = [], quan: ArmyView[] = [], xoa: number[] = [];
+  for (const id of news.quan) {
     const a = r.armies.get(id);
-    if (a && (a.owner === me || (area && armyInArea(a, area)))) quan.push(armyView(r, id));
+    if (a && seesArmy(r, a, me, area)) quan.push(armyView(r, a, me));
     else xoa.push(id);
   }
-  for (const id of bases) if (area && pointInArea(r.players.get(id)!.base, area)) nha.push(baseView(r, id));
-  if (!quan.length && !xoa.length && !nha.length) return null;
-  return { t: "thayDoi", ...(nha.length && { nha }), ...(quan.length && { quan }), ...(xoa.length && { xoa }) };
+  const nha = [...news.nha].filter((id) => id === me || (area && pointInArea(r.players.get(id)!.base, area))).map((id) => baseView(r, id));
+  // Tổng đàn dời khỏi vùng nhìn thì cũng phải báo, nếu không người xem còn thấy nhà cũ
+  const moved = [...news.nha].filter((id) => !nha.some((b) => b.id === id)).map((id) => BASE_ID + id);
+  // Trại vừa dời: gửi cả khi chỗ mới nằm ngoài vùng nhìn, để trại cũ biến mất
+  const trai = [...news.trai].map((id) => r.camps.get(id)!);
+  const change = {
+    ...(nha.length && { nha }), ...(quan.length && { quan }), ...(trai.length && { trai }),
+    ...((xoa.length || moved.length) && { xoa: [...xoa, ...moved] }),
+    ...(news.bay.has(me) && { bay: trapViews(r, me) }), ...(news.nhip && { tran: battleViews(r, me, area) }),
+  };
+  if (Object.keys(change).length) out.push({ t: "thayDoi", ...change });
+  if (news.toi.has(me)) out.push({ t: "toi", toi: meView(r, me) });
+  const bao = news.baoCao.filter(([id]) => id === me).map(([, b]) => b);
+  if (bao.length) out.push({ t: "baoCao", bao });
+  return out;
 }

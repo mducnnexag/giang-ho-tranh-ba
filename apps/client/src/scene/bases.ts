@@ -6,8 +6,11 @@ import type { CameraRig } from "./camera";
 import type { Ground } from "./ground";
 import type { Labels } from "./labels";
 import { Pool } from "./pool";
+import type { Clearing } from "./scatter";
 import { box, merge, paint, roof } from "./shapes";
 
+/** Khoảng trống quanh tổng đàn, không có cây */
+const CLEAR = 4.2;
 const WHITE = 0xffffff, PLASTER = 0xefe6cf, STONE = 0xbab5a3, STONE_DARK = 0x969381, WOOD = 0x7a4a33, RED = 0xa93b2c, TILE = 0x44555a;
 
 /** Tổng đàn: sân đá có tường bao, cổng hướng nam, chính điện hai tầng mái và hai dãy nhà. Mái cổng và mái chính điện mang màu phái. */
@@ -44,7 +47,7 @@ export class Bases {
   private items: { id: number; x: number; y: number; z: number; color: number; mine: boolean }[] = [];
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 5);
 
-  constructor(private readonly ground: Ground, private readonly labels: Labels, private readonly onMoved: (points: { x: number; z: number }[]) => void) {
+  constructor(private readonly ground: Ground, private readonly labels: Labels, private readonly onMoved: (points: Clearing[]) => void) {
     const mat = withAtmosphere(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { tint: true });
     this.near = new Pool(full(), mat, 60);
     this.far = new Pool(lite(), mat, CONFIG.world.maxPlayers + 10);
@@ -54,9 +57,10 @@ export class Bases {
 
   private sync(game: Game): void {
     this.seen = game.version;
-    const before = this.items.map((b) => b.id).join();
+    const mark = () => this.items.map((b) => `${b.id},${b.x},${b.z}`).join();
+    const before = mark();
     this.items = [...game.bases.values()].map((b) => ({ id: b.id, x: b.x, y: this.ground.at(b.x, b.z), z: b.z, color: ROOF[b.sect], mine: b.id === game.me?.id }));
-    if (this.items.map((b) => b.id).join() === before) return;
+    if (mark() === before) return;
     const keep = new Set<string>();
     for (const b of this.items) {
       const key = `base${b.id}`;
@@ -64,7 +68,7 @@ export class Bases {
       this.labels.set(key, { place: { type: "base", id: b.id }, text: game.bases.get(b.id)!.name, kind: b.mine ? "base mine" : "base", pos: new THREE.Vector3(b.x, b.y + 4.2, b.z), levels: b.mine ? ["near", "mid", "far"] : ["near", "mid"], rank: b.mine ? 5 : 50 });
     }
     this.labels.prune("base", keep);
-    this.onMoved(this.items);
+    this.onMoved(this.items.map((b) => ({ x: b.x, z: b.z, r: CLEAR })));
   }
 
   update(game: Game, rig: CameraRig, frustum: THREE.Frustum): void {
