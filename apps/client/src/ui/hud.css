@@ -20,7 +20,7 @@
 .settings .perf { padding: 0; width: auto; }
 .settings dl { margin: 0 0 10px; }
 .settings .note { margin: 6px 0 0; }
-.dialog { z-index: 2; }
+.dialog, .join { z-index: 2; }
 #hud:has(.settings) :is(.zoom, .armies) { visibility: hidden; }
 
 /* Điện thoại: đã có hai ngón để phóng, chỉ giữ một nút đổi gần với xa */
@@ -29,7 +29,7 @@
   .zoom .flip { display: block; min-width: 74px; }
   .where span { display: none; }
   /* Bảng lớn chiếm gần hết màn hình: giấu mấy thứ nằm dưới cho khỏi lòi ra quanh mép */
-  #hud:has(.dialog, .sect-panel, .vo) :is(.dock, .zoom, .armies, .where, .top) { visibility: hidden; }
+  #hud:has(.dialog, .join, .sect-panel, .vo) :is(.dock, .zoom, .armies, .where, .top) { visibility: hidden; }
 }
 @media (max-width: 560px) {
   #hud { --edge: 8px; }
