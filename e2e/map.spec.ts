@@ -7,21 +7,21 @@ test("ba mức zoom và mọi góc nhìn đều trong giới hạn vẽ", async 
   await page.setViewportSize({ width: 1600, height: 740 });
   await visit(page);
   expect(bytes, "tải lần đầu tối đa 8 MB").toBeLessThan(8 * 1024 * 1024);
-  // Lúc đông nhất: 200 tổng đàn và 150 đạo quân cùng hành quân
+  // Lúc đông nhất: 200 tổng đàn đều cấp 10 và 150 đạo quân cùng hành quân, đạo nào cũng có hiệp khách
   await page.evaluate(() => {
-    const { world, game, net } = window as any, sects = ["thieu_lam", "duong_mon", "con_lon"];
+    const { world, game, net } = window as any, sects = ["thieu_lam", "duong_mon", "con_lon"], heroes = ["thach_tam", "moc_an", "duong_lac_vu", "duong_tieu_mach", "bach_lo", "han_phong", "a_tuu", "to_diep"];
     let s = 7;
     const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    for (let i = 1; i <= 200; i++) game.bases.set(i, { id: i, name: `Người ${i}`, sect: sects[i % 3], x: 20 + rnd() * 216, z: 20 + rnd() * 216 });
+    for (let i = 1; i <= 200; i++) game.bases.set(i, { id: i, name: `Người ${i}`, sect: sects[i % 3], x: 20 + rnd() * 216, z: 20 + rnd() * 216, cap: 10 });
     for (let i = 1; i <= 150; i++) {
       const a = game.bases.get(i), b = game.bases.get(1 + Math.floor(rnd() * 200));
-      game.armies.set(i, { id: i, owner: i, slot: 0, state: "di", path: [[a.x, a.z], [b.x + 1, b.z]], t0: net.now() - rnd() * 60000, speed: 0.5, name: a.name, sect: a.sect });
+      game.armies.set(i, { id: i, owner: i, slot: 0, state: "di", path: [[a.x, a.z], [b.x + 1, b.z]], t0: net.now() - rnd() * 60000, speed: 0.5, name: a.name, sect: a.sect, he: "quyen", muc: null, tuong: heroes[i % 8] });
     }
     game.version++;
     world.onArea = () => {};
   });
   const spots: [number, number][] = [[128, 128], [50, 50], [200, 60], [60, 200], [200, 200]];
-  for (const d of [30, 77, 119, 149, 151, 220, Infinity])
+  for (const d of [30, 49, 57, 77, 119, 149, 151, 220, Infinity])
     for (const [x, z] of d === Infinity ? spots.slice(0, 1) : spots) {
       await view(page, x, z, d);
       const r = await page.evaluate(() => ({ ...(window as any).world.renderer.info.render }));

@@ -4,6 +4,7 @@ import type { Game } from "../game/game";
 import type { Place } from "../scene/labels";
 import { RallyStart } from "./GuildPanel";
 import type { Choice, HudActions, HudState } from "./Hud";
+import { Portrait } from "./Portrait";
 import { armyText, counterText, duration, num, range, region, sum, timeOf, where } from "./text";
 
 const RING = { outer: "Vùng ngoài", inner: "Vùng trong", center: "Trung tâm" } as const;
@@ -198,8 +199,9 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     body = (
       <>
         <p>{armyText(g, q, s.now)}.</p>
+        <div class={q.tuong ? "with-portrait" : ""}>{q.tuong && <Portrait id={q.tuong} />}
         {q.quan ? <p>{TIER_NAMES.map((t, i) => q.quan![i] ? `${num(q.quan![i]!)} ${t}` : "").filter(Boolean).join(", ")}{q.tuong && `. Do ${HEROES[q.tuong].name} dẫn đầu`}.</p>
-          : <p>Khoảng {range(q.khoang!)} người{q.tuong && `, do ${HEROES[q.tuong].name} dẫn đầu`}.</p>}
+          : <p>Khoảng {range(q.khoang!)} người{q.tuong && `, do ${HEROES[q.tuong].name} dẫn đầu`}.</p>}</div>
         {g.hasBook(q.id) && <p class="good">Đang mang một tàn quyển{mine ? ". Về tới nhà thì ghi điểm" : g.isMate(q.owner) ? "" : ". Hạ được thì sách rơi lại"}.</p>}
         {q.doi && <p>Có phần của {q.doi.map(([id]) => (id === g.me?.id ? "bạn" : g.people.get(id)?.[1] ?? "người khác")).join(", ")}.</p>}
         {led && <p class="note">Quân của bạn đi theo chủ xướng, đánh xong sẽ tự về.</p>}

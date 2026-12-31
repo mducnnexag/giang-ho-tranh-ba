@@ -1,7 +1,8 @@
-import { ARENA, ARENA_SIDES, TROOP_IDS, createRng, hash2, type ArenaTarget, type ArenaViewData, type TroopId } from "@giang-ho/core";
+import { ARENA, ARENA_SIDES, SECTS, SECT_IDS, TROOP_IDS, createRng, hash2, type ArenaTarget, type ArenaViewData, type SectId, type TroopId } from "@giang-ho/core";
 import * as THREE from "three";
 import { MapControls } from "three/examples/jsm/controls/MapControls.js";
 import { MIST, env, initAtmosphere, withAtmosphere } from "./atmosphere";
+import { blow, Crowd, manMaterial, Models } from "./models";
 import { Pool } from "./pool";
 import { box, merge, paint, roof } from "./shapes";
 
@@ -9,7 +10,7 @@ type Match = NonNullable<ArenaViewData["tran"]>;
 
 /** Rìa cây và sương quanh sân. Tọa độ sân cộng thêm chừng này ra tọa độ trong cảnh */
 const EDGE = 26, WORLD = ARENA.size + EDGE * 2;
-const WHITE = 0xffffff, SKIN = 0xf0cba0, STRAW = 0xd8b464, WOOD = 0x5b3b2a, STONE = 0xbab5a3, STONE_DARK = 0x969381, RED = 0xa93b2c, NEUTRAL = 0xe6dfc9, GOLD = 0xffd86b, DARK = 0x2c2a2e;
+const WHITE = 0xffffff, WOOD = 0x5b3b2a, STONE = 0xbab5a3, STONE_DARK = 0x969381, RED = 0xa93b2c, NEUTRAL = 0xe6dfc9, GOLD = 0xffd86b, DARK = 0x2c2a2e;
 const FOV = 38, TILT = THREE.MathUtils.degToRad(46), MIN_DIST = 34;
 const SQUAD = 9;
 const COLORS = ARENA_SIDES.map((s) => s.color);
@@ -17,17 +18,8 @@ const COLORS = ARENA_SIDES.map((s) => s.color);
 const cyl = (r0: number, r1: number, h: number, y: number, hex: number, seg = 6) => paint(new THREE.CylinderGeometry(r1, r0, h, seg, 1).translate(0, y + h / 2, 0), hex);
 const cone = (r: number, h: number, y: number, hex: number, seg = 7) => paint(new THREE.ConeGeometry(r, h, seg).translate(0, y + h / 2, 0), hex);
 
-/** Đệ tử quân mượn. Mỗi hệ một dáng để nhìn là biết: Quyền cước vai rộng cầm côn, Khinh công nón lá đeo kiếm, Ám khí trùm khăn. */
-function fighter(he: TroopId): THREE.BufferGeometry {
-  const head = paint(new THREE.IcosahedronGeometry(0.19, 0).translate(0, 0.72, 0), SKIN);
-  if (he === "quyen") {
-    return merge([cyl(0.27, 0.23, 0.6, 0, WHITE), box(0.24, 0.16, 0.66, 0, 0.42, 0, WHITE), head, paint(new THREE.TorusGeometry(0.18, 0.04, 3, 6).rotateX(Math.PI / 2).translate(0, 0.78, 0), RED), box(0.06, 0.06, 1.5, 0.26, 0.5, 0, WOOD)]);
-  }
-  if (he === "khinh") {
-    return merge([cyl(0.25, 0.11, 0.6, 0, WHITE), head, cone(0.33, 0.2, 0.8, WHITE), cone(0.17, 0.13, 0.9, STRAW), paint(new THREE.BoxGeometry(0.05, 0.75, 0.07).rotateX(0.7).translate(-0.17, 0.55, 0), 0xdfe6e6)]);
-  }
-  return merge([cone(0.31, 0.72, 0, WHITE, 6), head, paint(new THREE.ConeGeometry(0.26, 0.36, 6).rotateZ(0.35).translate(-0.06, 0.86, 0), DARK), box(0.12, 0.14, 0.4, 0.17, 0.3, 0, STRAW)]);
-}
+/** Quân mượn của ba hệ mặc áo màu phe: Quyền cước là võ tăng, Khinh công là kiếm khách, Ám khí là người bịt mặt. */
+const LOOK: Record<TroopId, SectId> = Object.fromEntries(SECT_IDS.map((s) => [SECTS[s].troop, s])) as Record<TroopId, SectId>;
 
 /** Cờ phe: Nam là cờ đuôi nheo tam giác, Bắc là cờ vuông, để không cần nhìn màu cũng phân biệt được. */
 function banner(side: number): THREE.BufferGeometry {
@@ -96,7 +88,9 @@ export class ArenaScene {
   private readonly camera = new THREE.PerspectiveCamera(FOV, 1, 1, 900);
   private readonly controls: MapControls;
   private readonly own = { uTime: { value: 0 }, uFar: { value: 0 }, uCamDist: { value: 100 }, uSize: { value: WORLD }, uMist: { value: new THREE.Color(MIST) }, uNoise: { value: null as THREE.Texture | null } };
-  private readonly pools: Record<TroopId | "nam" | "bac" | "ring" | "dot" | "spark" | "shadow" | "shrine", Pool>;
+  /** Quân ba hệ, có sau khi model tải xong */
+  private crowds: Record<TroopId, Crowd> | null = null;
+  private readonly pools: Record<"nam" | "bac" | "ring" | "dot" | "spark" | "shadow" | "shrine", Pool>;
   private readonly units: Unit[] = [];
   private readonly points: Tag[] = [];
   private readonly watch: ResizeObserver;
@@ -131,14 +125,20 @@ export class ArenaScene {
     const disc = (r: number, seg: number) => paint(new THREE.CircleGeometry(r, seg).rotateX(-Math.PI / 2), WHITE);
     const max = ARENA.team * 2;
     this.pools = {
-      quyen: new Pool(fighter("quyen"), solid, max * SQUAD), khinh: new Pool(fighter("khinh"), solid, max * SQUAD), am: new Pool(fighter("am"), solid, max * SQUAD),
       nam: new Pool(banner(0), cloth, max + 8), bac: new Pool(banner(1), cloth, max + 8),
       shrine: new Pool(shrine(), solid, ARENA.points.length),
-      shadow: new Pool(disc(1, 14), flat(0.2), max + 4),
+      shadow: new Pool(disc(1, 14), flat(0.42), max + 4),
       ring: new Pool(paint(new THREE.RingGeometry(0.87, 1, 36).rotateX(-Math.PI / 2), WHITE), flat(0.95), 60),
       dot: new Pool(disc(0.22, 8), flat(0.9), 60),
       spark: new Pool(paint(new THREE.OctahedronGeometry(0.2).scale(2.4, 0.7, 0.7), WHITE), cloth, 90),
     };
+    void Models.load().then((m) => {
+      // Tải xong thì có thể người chơi đã đóng sân
+      if (this.off.signal.aborted) return;
+      const cloth = this.alone(manMaterial());
+      this.crowds = Object.fromEntries(TROOP_IDS.map((h) => [h, new Crowd(m.men[LOOK[h]].near.clone(), cloth, max * SQUAD)])) as Record<TroopId, Crowd>;
+      this.scene.add(...Object.values(this.crowds).map((p) => p.mesh));
+    });
     this.scene.add(new THREE.Mesh(field(), this.misty(new THREE.MeshBasicMaterial({ vertexColors: true }), false)), ...Object.values(this.pools).map((p) => p.mesh));
     this.scene.add(new THREE.HemisphereLight(0xf4f7ea, 0x7d8c70, 1.75));
     const sun = new THREE.DirectionalLight(0xfff1d2, 2.3);
@@ -157,7 +157,10 @@ export class ArenaScene {
 
   /** Dùng lại sương của bản đồ chính nhưng với biến riêng, để hai cảnh không giẫm lên nhau. */
   private misty<T extends THREE.Material>(mat: T, tint = true): T {
-    withAtmosphere(mat, { tint });
+    return this.alone(withAtmosphere(mat, { tint }));
+  }
+
+  private alone<T extends THREE.Material>(mat: T): T {
     const base = mat.onBeforeCompile;
     mat.onBeforeCompile = (s, r) => {
       base.call(mat, s, r);
@@ -295,7 +298,8 @@ export class ArenaScene {
 
   private draw(m: Match, t: number, dt: number, d: number): void {
     const P = this.pools, k = Math.min(1, (t - this.got) / 1000), time = t / 1000, size = THREE.MathUtils.clamp(d * 0.0185, 1.35, 3);
-    for (const p of Object.values(P)) p.begin();
+    const pools = [...Object.values(P), ...(this.crowds ? Object.values(this.crowds) : [])];
+    for (const p of pools) p.begin();
     m.cuDiem.forEach((c, i) => {
       const p = ARENA.points[i]!, x = p.x + EDGE, z = p.z + EDGE, color = c.giu === null ? NEUTRAL : COLORS[c.giu]!;
       P.shrine.add(x, 0, z, 0, 1, color);
@@ -319,12 +323,13 @@ export class ArenaScene {
       const face = other ? Math.atan2(other.z - u.z, other.x - u.x) : moving ? Math.atan2(u.tz - u.fz, u.tx - u.fx) : u.turn;
       u.turn += Math.atan2(Math.sin(face - u.turn), Math.cos(face - u.turn)) * Math.min(1, dt * 7);
       const cos = Math.cos(u.turn), sin = Math.sin(u.turn), men = Math.max(1, Math.ceil((q.n / ARENA.troops) * SQUAD)), me = m.toi?.id === i;
-      P.shadow.add(u.x, 0.27, u.z, 0, size * 1.2, 0x16211f);
+      // Nhìn từ trên chỉ thấy đầu người, nên nền dưới chân mang màu phe
+      P.shadow.add(u.x, 0.27, u.z, 0, size * 1.2, color);
       for (let j = 0; j < men; j++) {
-        const lunge = other ? Math.max(0, Math.sin(time * 9 + i * 2 + j * 2.3)) * 0.3 : 0;
-        const a = (1 - Math.floor(j / 3)) * 0.72 + lunge, b = ((j % 3) - 1) * 0.68;
-        const hop = moving ? Math.abs(Math.sin(time * 8 + j * 1.9)) * 0.14 : 0;
-        P[q.he].add(u.x + (cos * a - sin * b) * size, 0.2 + hop * size, u.z + (sin * a + cos * b) * size, -u.turn, size * 1.12, color);
+        const [arm, lunge] = other ? blow((time * 1.1 + i * 0.31 + j * 0.377) % 1) : [0, 0], phase = time * 8 + j * 1.9;
+        const a = (1 - Math.floor(j / 3)) * 0.72 + lunge * 0.4, b = ((j % 3) - 1) * 0.68;
+        const hop = moving ? Math.abs(Math.cos(phase)) * 0.06 : 0;
+        this.crowds?.[q.he].add(u.x + (cos * a - sin * b) * size, 0.2 + hop * size, u.z + (sin * a + cos * b) * size, -u.turn, size * 1.12, color, phase, moving ? 1 : 0, arm);
       }
       (q.phe ? P.bac : P.nam).add(u.x, 0.2, u.z, 0, size * (me ? 1.15 : 0.9), color);
       if (me) P.ring.add(u.x, 0.32, u.z, 0, size * 1.75 * (1 + Math.sin(time * 4) * 0.03), GOLD);
@@ -349,7 +354,7 @@ export class ArenaScene {
         for (let s = size * 1.8 + ((time * 2.5) % gap); s < len - 1; s += gap) P.dot.add(me.x + ((to.x - me.x) * s) / len, 0.1, me.z + ((to.z - me.z) * s) / len, 0, size * 0.8, GOLD);
       }
     }
-    for (const p of Object.values(P)) p.end();
+    for (const p of pools) p.end();
   }
 
   /** Đặt chữ lên trên quân và cứ điểm. Chữ kém quan trọng hơn mà bị đè thì ẩn đi. */
