@@ -77,14 +77,15 @@ describe("tuyệt kỹ hiệp khách", () => {
     const seen = Array.from({ length: 8 }, () => { tick(all, [{ from: 1, to: 2, ground: 1 }]); return a.hieu.length; });
     expect(seen).toEqual([1, 1, 1, 1, 1, 0, 0, 0]);
   });
-  it("tẩu hỏa nhập ma chỉ mất quân khi xui", () => {
-    const run = (roll: number) => {
+  it("tẩu hỏa nhập ma chỉ mất quân khi xui, tính theo số quân lúc vào trận", () => {
+    const run = (roll: number, n = 5000) => {
       const a = withSpell({}, true);
       a.noi = 990;
+      a.n = n;
       tick(new Map([[1, a], [2, army(5000, "quyen")]]), [{ from: 1, to: 2, ground: 1 }], () => roll);
       return a.n;
     };
-    expect([run(0.2), run(0.1)]).toEqual([5000, 4850]);
+    expect([run(0.2), run(0.1), run(0.1, 1000), run(0.1, 100)]).toEqual([5000, 4850, 850, 0]);
   });
 });
 

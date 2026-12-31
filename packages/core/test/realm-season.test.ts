@@ -230,7 +230,9 @@ describe("chiến trường trong thế giới", () => {
 
 it("trọn hai mùa tua nhanh với bot: hết mùa thì làm lại từ đầu, giữ đúng những gì được giữ", () => {
   const o = { mua: { tocDo: SEASON.fast } }, N = 24, { r, p } = world(o, NIGHT, N, 11), rng = createRng(5);
-  p.forEach((q, i) => { strong(q, 800); q.eco.danhVong = 5000; q.eco.cap.tuu_quan = 4; if (i % 2) { expect(r.manage(q.id, NIGHT, (e) => recruit(e, "thach_tam", NIGHT))).toBeNull(); q.eco.hiepKhach[0]!.cap = 9; } });
+  p.forEach((q, i) => { strong(q, 800); q.eco.danhVong = 5000; q.eco.cap.tuu_quan = 4; if (i % 2) { expect(r.manage(q.id, NIGHT, (e) => recruit(e, "thach_tam", NIGHT))).toBeNull(); q.eco.hiepKhach[0]!.cap = 9; Object.assign(q.vo, { hoc: ["da_vu", "huyen_mac"], manh: { huyen_mac: 2, hoa_dien: 4 }, o: { thach_tam: [null, null, "da_vu", null] } }); Object.assign(q.mach, { cong: 3, tay: NIGHT }); } });
+  // Tuyệt học lắp ở ô nội công thì hết mùa phải tự rời ra
+  p[1]!.vo.o.thach_tam![0] = "huyen_mac";
   const bases = p.map((q) => [...q.base]), names = p.map((q) => q.name), end = NIGHT + Math.round((29 * DAY) / SEASON.fast);
   let t = NIGHT, crowned = 0;
   while (t < end - 1) {
@@ -256,12 +258,19 @@ it("trọn hai mùa tua nhanh với bot: hết mùa thì làm lại từ đầu,
   expect(r.news.lai).toBe(true);
   expect(r.season).toMatchObject({ so: 2, luat: "luc_lam", batDau: end, minhChu: null, truyNa: [], hoSo: titles });
   expect(titles[crowned]!.danhHieu.map((d) => d.ma)).toContain("minh_chu");
+  expect(r.duels).toEqual([]);
   expect([r.armies.size, r.stands.size, r.traps.length, r.scouts.length, r.fighting]).toEqual([0, 0, 0, 0, false]);
   expect(r.camps.size).toBe(CAMP_SLOTS.length * 1.5);
   expect(p.map((q) => q.name)).toEqual(names);
   p.forEach((q, i) => {
     expect(q.eco).toMatchObject({ danhVong: 0, xay: [], cho: [], luyen: null, chua: null, cap: { tong_dan: 1 }, luat: { kinhNghiem: 1.5 } });
     expect(q.eco.hiepKhach).toEqual(heroes[i]!.map((id) => ({ id, cap: 1, kinhNghiem: 0 })));
+    if (i % 2) {
+      expect(q.vo).toMatchObject({ hoc: ["da_vu"], o: { thach_tam: [null, null, "da_vu", null] } });
+      expect(q.vo.manh).toMatchObject({ hoa_dien: expect.any(Number) });
+      expect(q.vo.manh).not.toHaveProperty("huyen_mac");
+    }
+    expect(q.mach).toEqual({ cong: 0, thu: 0, hanh: 0, tay: null });
     expect(r.season!.nguoi[q.id]).toMatchObject({ diem: 0, phe: null });
     expect(r.findByKey(q.key)).toBe(q);
   });

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { META_ROW, Realm, nextArenaEvent, type Area } from "@giang-ho/core";
-import { PING, PONG, PROTOCOL_VERSION, applyOrder, arenaMessage, meView, parseClientMessage, seasonMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
+import { PING, PONG, PROTOCOL_VERSION, applyOrder, arenaMessage, duelViews, meView, parseClientMessage, seasonMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
 import { createAdmin, isAdminPath, type AdminHost } from "./admin";
 import { Bucket, FREE_WRITES, savePeriod, seasonOptions, today, type DayCount } from "./guard";
 import type { Env } from "./index";
@@ -40,7 +40,7 @@ async function sha256(text: string): Promise<string> {
  * Không ai ra lệnh thì máy chủ ngủ (Hibernation API) mà kết nối vẫn giữ.
  */
 export class World extends DurableObject<Env> {
-  private realm: Realm;
+  private realm = this.blank();
   private meta: Meta = { muoi: crypto.randomUUID() };
   private metaDirty = false;
   private readonly born = Date.now();
@@ -53,7 +53,6 @@ export class World extends DurableObject<Env> {
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
-    this.realm = new Realm(seasonOptions(env.MUA_TOC_DO));
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     void ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS kho (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
@@ -62,7 +61,8 @@ export class World extends DurableObject<Env> {
         else this.realm.load(id, data);
       }
       this.alarmAt = await ctx.storage.getAlarm();
-      this.realm.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
+      const [seed, secret] = crypto.getRandomValues(new Uint32Array(2));
+      this.realm.start(Date.now(), seed!, secret!);
       this.realm.advance(Date.now());
       this.settle();
     });
@@ -121,6 +121,12 @@ export class World extends DurableObject<Env> {
     this.settle();
   }
 
+  private blank(): Realm {
+    const r = new Realm(seasonOptions(this.env.MUA_TOC_DO));
+    if (this.env.BAO_HO_GIO) r.newbieMs = Number(this.env.BAO_HO_GIO) * 3_600_000;
+    return r;
+  }
+
   private readonly admin = createAdmin({
     exportRows: () => {
       this.save();
@@ -128,9 +134,10 @@ export class World extends DurableObject<Env> {
     },
     importRows: (rows) => {
       // Đọc thử hết vào một thế giới mới, có dòng hỏng thì dừng ở đây và chưa đụng gì tới dữ liệu cũ
-      const next = new Realm(seasonOptions(this.env.MUA_TOC_DO));
+      const next = this.blank();
       for (const r of rows) if (r.id !== META_ROW) next.load(r.id, r.data);
-      next.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
+      const [seed, secret] = crypto.getRandomValues(new Uint32Array(2));
+      next.start(Date.now(), seed!, secret!);
       next.advance(Date.now());
       const saved = rows.find((r) => r.id === META_ROW), ghi = this.written();
       // Hạn mức ghi tính theo hôm nay chứ không theo ngày sao lưu
@@ -203,7 +210,11 @@ export class World extends DurableObject<Env> {
     if (s.id !== undefined && this.meta.khoa?.includes(s.id)) return this.fail(ws, n, "bi_khoa");
     ws.serializeAttachment(s);
     this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: this.online(), thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id) });
-    if (s.id !== undefined) for (const m of [{ t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] } as const, ...seasonMessage(this.realm, s.id, Date.now()), arenaMessage(this.realm, s.id)]) this.send(ws, m);
+    if (s.id !== undefined) {
+      this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });
+      this.send(ws, { t: "luanVo", luan: duelViews(this.realm, s.id) });
+      for (const m of [...seasonMessage(this.realm, s.id, Date.now()), arenaMessage(this.realm, s.id)]) this.send(ws, m);
+    }
     this.castOnline(ws);
   }
 

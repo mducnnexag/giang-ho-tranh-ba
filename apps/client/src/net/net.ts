@@ -1,5 +1,6 @@
 import type { Area, SectId } from "@giang-ho/core";
 import type { ErrorCode, OrderMessage, ServerMessage } from "@giang-ho/protocol";
+import { MARTIAL_TEXT } from "../ui/martial-text";
 
 export type NetState =
   | { status: "demo" }
@@ -101,5 +102,7 @@ const TEXT: Record<ErrorCode, string> = {
   lenh_sai: "Không ra lệnh này được.",
   dang_trong_tran: "Bạn đang ở trong trận rồi.",
   da_dang_ky: "Bạn đã đăng ký trận tới rồi.",
+  hiep_khach_di_vang: "Hiệp khách này đang đi cùng quân ở ngoài. Về tới nhà mới đổi được võ học.",
+  ...MARTIAL_TEXT,
 };
 export const errorText = (e: ErrorCode): string => TEXT[e];

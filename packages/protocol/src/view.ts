@@ -1,4 +1,4 @@
-import { BASE_ID, arenaView, armyInArea, countTroops, kindOf, pointInArea, seasonView, troopsOf, type ArenaViewData, type Area, type Army, type ArmyState, type Camp, type Economy, type HeroId, type Point, type Realm, type Report, type Scout, type SeasonView, type SectId, type Tiers, type TroopId } from "@giang-ho/core";
+import { BASE_ID, MAX_SLOTS, arenaView, armyInArea, countTroops, duelView, kindOf, pointInArea, seasonView, troopsOf, type Area, type ArenaViewData, type Army, type ArmyState, type Camp, type DuelView, type Economy, type HeroId, type MartialState, type MeridianState, type Point, type Realm, type Report, type Scout, type SeasonView, type SectId, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ErrorCode } from "./index";
 
 /** Chọn ra đúng những gì một người được thấy. Dùng chung cho máy chủ thật và bản chơi thử. */
@@ -14,6 +14,9 @@ export interface Me {
   moi: number;
   /** Thám tử đang đi */
   tham: Scout[];
+  /** Võ học và kinh mạch */
+  vo: MartialState;
+  mach: MeridianState;
 }
 
 export interface BaseView {
@@ -52,6 +55,9 @@ export interface ArmyView {
 
 export interface TrapView { id: number; x: number; z: number; het: number; cuaToi: boolean }
 
+/** Một lần luận võ, nhìn từ đạo quân số `doi` của mình. Thế của địch bị giấu tới khi ngã ngũ */
+export interface LuanView { doi: number; ten: string; view: DuelView }
+
 /** Một bên trong trận đánh: mã, đang đánh ai, còn bao nhiêu phần quân (0-1), nội lực (0-1), vừa tung tuyệt kỹ */
 export type BattleView = [id: number, muc: number | null, con: number, noi: number, chieu: 0 | 1];
 
@@ -72,12 +78,14 @@ export type ServerMessage =
   | { t: "mua"; mua: SeasonView; cho: [player: number, x: number, z: number][] }
   /** Chiến trường Nam - Bắc. Đang có trận thì mỗi giây một tin, chỉ gửi cho người trong trận và người đang xem */
   | { t: "san"; san: ArenaViewData }
+  /** Mọi lần luận võ mình đang có phần, thay cho danh sách cũ. Chỉ gửi cho hai bên */
+  | { t: "luanVo"; luan: LuanView[] }
   | { t: "xong"; n: number }
   | { t: "loi"; n: number | null; ma: ErrorCode };
 
 export const meView = (r: Realm, id: number): Me => {
-  const { name, sect, base, eco, bao, moi } = r.players.get(id)!;
-  return { id, name, sect, base, eco, bao, moi, tham: r.scouts.filter((s) => s.owner === id) };
+  const { name, sect, base, eco, bao, moi, vo, mach } = r.players.get(id)!;
+  return { id, name, sect, base, eco, bao, moi, tham: r.scouts.filter((s) => s.owner === id), vo, mach };
 };
 
 export const baseView = (r: Realm, id: number): BaseView => {
@@ -136,6 +144,14 @@ function seasonUpdates(r: Realm, me: number, watching: boolean): ServerMessage[]
   return out;
 }
 
+export function duelViews(r: Realm, me: number): LuanView[] {
+  const owner = (army: number) => Math.floor(army / MAX_SLOTS);
+  return r.duels.flatMap((d) => {
+    const toi = d.ben.find((b) => owner(b.id) === me), dich = d.ben.find((b) => b !== toi)!;
+    return toi ? [{ doi: toi.id % MAX_SLOTS, ten: r.players.get(owner(dich.id))!.name, view: duelView(d, toi.id) }] : [];
+  });
+}
+
 export function snapshot(r: Realm, me: number, area: Area | null): ServerMessage {
   return {
     t: "khuVuc",
@@ -172,5 +188,6 @@ export function updates(r: Realm, me: number, area: Area | null, watching = fals
   const bao = news.baoCao.filter(([id]) => id === me).map(([, b]) => b);
   if (bao.length) out.push({ t: "baoCao", bao });
   out.push(...seasonUpdates(r, me, watching));
+  if (news.luan.has(me)) out.push({ t: "luanVo", luan: duelViews(r, me) });
   return out;
 }

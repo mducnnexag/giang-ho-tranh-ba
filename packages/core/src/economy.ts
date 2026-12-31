@@ -57,6 +57,8 @@ export interface Economy {
   viec: QuestState;
   /** Luật mùa đang đổi những gì. Bỏ trống = như thường */
   luat?: SeasonEconomy;
+  /** Y Quán chữa nhanh gấp mấy lần, nhờ kinh mạch */
+  tocChua: number;
 }
 export interface SeasonEconomy { sanLuong: number; giaHiepKhach: number; tocLuyen: number; kinhNghiem: number }
 
@@ -195,7 +197,7 @@ export function healPlan(e: Economy, soLuong: number): HealPlan {
     }
   }
   for (const id of RESOURCE_IDS) gia[id] = Math.ceil(gia[id] * ECONOMY.heal.cost);
-  return { quan, gia, ms: Math.round(seconds * 1000 * ECONOMY.heal.time * (1 - ECONOMY.heal.fasterPerLevel * (e.cap.y_quan - 1))) };
+  return { quan, gia, ms: Math.round((seconds * 1000 * ECONOMY.heal.time * (1 - ECONOMY.heal.fasterPerLevel * (e.cap.y_quan - 1))) / e.tocChua) };
 }
 
 /** Tửu Quán giữ được bao nhiêu hiệp khách. */
@@ -284,6 +286,7 @@ export function newEconomy(phai: SectId, now: number, seed: number): Economy {
     xay: [], cho: [], tocXay: 1, luyen: null, chua: null,
     quan, thuong: noTroops(), hiepKhach: [],
     viec: { dang: { ...TUTORIAL[0]!.viec }, tienDo: 0, so: 0, xong: 0, luot: ECONOMY.start.quests, ngay: dayOf(now) },
+    tocChua: 1,
   };
 }
 
@@ -401,6 +404,11 @@ export function speedUp(e: Economy, viec: number, giamMs: number, now: number): 
 export function setBuildSpeed(e: Economy, tocXay: number, now: number): void {
   advanceEconomy(e, now);
   if (Number.isFinite(tocXay) && tocXay > 0) e.tocXay = tocXay;
+}
+
+/** Đổi tốc độ chữa thương. Đợt đang chữa giữ nguyên giờ xong. */
+export function setHealSpeed(e: Economy, tocChua: number): void {
+  if (Number.isFinite(tocChua) && tocChua > 0) e.tocChua = tocChua;
 }
 
 export function checkTrain(e: Economy, he: TroopId, bac: Tier, soLuong: number, now: number): EconomyError | null {

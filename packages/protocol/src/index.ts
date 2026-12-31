@@ -1,4 +1,4 @@
-import { ARENA, BUILDING_IDS, CHUNK, COSTUMES, HERO_IDS, MAP, MAX_SLOTS, SEASON_RULE_IDS, SEASON_TITLES, SECT_IDS, SIDE_IDS, TROOP_IDS, type ArenaError, type EconomyError, type RealmError, type SeasonError } from "@giang-ho/core";
+import { ARENA, BUILDING_IDS, CHUNK, COSTUMES, HERO_IDS, MAP, MARTIAL_IDS, MAX_SLOTS, MERIDIAN, MERIDIAN_IDS, SEASON_RULE_IDS, SEASON_TITLES, SECT_IDS, SIDE_IDS, STANCE_IDS, TROOP_IDS, type ArenaError, type DuelError, type EconomyError, type MartialError, type MeridianError, type RealmError, type SeasonError } from "@giang-ho/core";
 import { z } from "zod";
 import type { ServerMessage as Message } from "./view";
 
@@ -66,6 +66,13 @@ export const orderMessage = z.discriminatedUnion("t", [
   z.object({ t: z.literal("chonLuat"), n, luat: z.enum(SEASON_RULE_IDS as [string, ...string[]]) }),
   z.object({ t: z.literal("deoDanhHieu"), n, mac: names(COSTUMES).nullable().optional(), deo: names(SEASON_TITLES).nullable().optional() }),
   z.object({ t: z.literal("namBac"), n, viec: arena }),
+  z.object({ t: z.literal("hocVo"), n, id: z.enum(MARTIAL_IDS) }),
+  z.object({ t: z.literal("lapVo"), n, hk: z.enum(HERO_IDS as [string, ...string[]]), o: z.literal([0, 1, 2, 3]), id: z.enum(MARTIAL_IDS) }),
+  z.object({ t: z.literal("thaoVo"), n, hk: z.enum(HERO_IDS as [string, ...string[]]), o: z.literal([0, 1, 2, 3]) }),
+  z.object({ t: z.literal("kinhMach"), n, nhanh: z.enum(MERIDIAN_IDS), so: z.int().min(1).max(MERIDIAN.points) }),
+  z.object({ t: z.literal("tayTuy"), n }),
+  /** Luận võ: đạo quân `doi` của mình chốt ba thế */
+  z.object({ t: z.literal("chonThe"), n, doi: slot, the: z.tuple([z.enum(STANCE_IDS), z.enum(STANCE_IDS), z.enum(STANCE_IDS)]) }),
 ]);
 export type OrderMessage = z.infer<typeof orderMessage>;
 
@@ -86,6 +93,9 @@ export type ErrorCode =
   | EconomyError
   | SeasonError
   | ArenaError
+  | MartialError
+  | MeridianError
+  | DuelError
   | "sai_dinh_dang"
   | "sai_phien_ban"
   | "sai_ma"

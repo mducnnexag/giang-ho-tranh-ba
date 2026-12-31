@@ -1,4 +1,5 @@
 import { MAP } from "@giang-ho/core";
+import { readFile } from "./files";
 
 /** Loại đất trong kind.bin, cùng thứ tự với tools/art/map/palette.py */
 export const KIND = { land: 0, mountain: 1, river: 2, pass: 3, site: 4 } as const;
@@ -12,14 +13,8 @@ export interface TerrainData {
   shade: Float32Array;
 }
 
-async function load(name: string): Promise<ArrayBuffer> {
-  const res = await fetch(`${import.meta.env.BASE_URL}map/${name}`);
-  if (!res.ok) throw new Error(`Không tải được ${name} (${res.status})`);
-  return res.arrayBuffer();
-}
-
 export async function loadTerrain(): Promise<TerrainData> {
-  const [h, k, s] = await Promise.all([load("height.bin"), load("kind.bin"), load("shade.bin")]);
+  const [h, k, s] = await Promise.all([readFile("map/height.bin"), readFile("map/kind.bin"), readFile("map/shade.bin")]);
   const { min, max } = MAP.height;
   const raw = new DataView(h);
   const n = MAP.size + 1;

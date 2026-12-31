@@ -1,4 +1,4 @@
-import { CONFIG, MAP, Realm, SECT_IDS, type Area, type Point, type SectId } from "@giang-ho/core";
+import { CONFIG, MAP, MAX_SLOTS, SECT_IDS, STANCE_IDS, Realm, type Area, type Point, type SectId } from "@giang-ho/core";
 import { applyOrder, arenaMessage, meView, seasonMessage, snapshot, updates, type ErrorCode, type OrderMessage } from "@giang-ho/protocol";
 import type { Net, NetEvents, Order } from "./net";
 
@@ -37,6 +37,9 @@ export class DemoNet implements Net {
     const p = this.realm.join(ten, phai, "toi", Date.now(), Math.floor(Math.random() * 2 ** 31));
     if (typeof p === "string") return p;
     this.me = p.id;
+    // Chơi thử thì tặng sẵn vài món võ học để lắp thử, ngoài đời phải nhặt từng mảnh
+    p.vo.hoc = ["hieu_chung", "truc_anh", "dam_thuy", "da_vu", "hoi_thoa", "hoa_dien", "tra_ma"];
+    p.vo.manh = { thao_duong: 10, suong_nhan: 6, lo_hoa: 12 };
     this.on.message({ t: "chao", n: 0, gioMayChu: Date.now(), phienBan: 0, online: 1, thucTu: 0, toi: meView(this.realm, p.id) });
     this.on.message(snapshot(this.realm, p.id, WHOLE));
     for (const m of [...seasonMessage(this.realm, p.id, Date.now()), arenaMessage(this.realm, p.id)]) this.on.message(m);
@@ -98,7 +101,17 @@ export class DemoNet implements Net {
       if (!a) this.botMove(id);
       else if (a.state === "dung" && Date.now() - a.t0 > CONFIG.combat.escapeMs) this.realm.recall(id, 0, Date.now());
     }
+    this.botStances(Date.now());
     this.push();
+  }
+
+  /** Máy cũng biết luận võ: ra thế ngẫu nhiên sau vài giây. */
+  private botStances(now: number): void {
+    for (const d of this.realm.duels) for (const { id, the } of d.ben) {
+      const owner = Math.floor(id / MAX_SLOTS);
+      if (the || d.xong !== null || owner === this.me || now < d.han - 12_000 || Math.random() > 0.2) continue;
+      this.realm.pickStance(owner, id % MAX_SLOTS, [0, 1, 2].map(() => STANCE_IDS[Math.floor(Math.random() * 3)]!), now);
+    }
   }
 
   private push(): void {

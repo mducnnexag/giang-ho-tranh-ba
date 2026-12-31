@@ -18,8 +18,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm run typecheck
@@ -32,8 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with: { python-version: "3.13" }
       - run: pip install -r tools/art/requirements.txt
       - run: python -m unittest
@@ -60,9 +60,9 @@ jobs:
           if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "ok=1" >> "$GITHUB_OUTPUT"
           else echo "::warning::Chưa có khóa Cloudflare nên bỏ qua bước đưa lên mạng. Xem README."; fi
       - if: steps.key.outputs.ok
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - if: steps.key.outputs.ok
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with: { node-version: 22, cache: npm }
       - if: steps.key.outputs.ok
         run: |
