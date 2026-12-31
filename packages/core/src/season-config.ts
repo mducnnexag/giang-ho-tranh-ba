@@ -187,6 +187,8 @@ export const ARENA = {
   /** Một đạo quân đứng một mình mất chừng này giây để chiếm, nhiều hơn thì nhanh tới ba lần */
   captureSeconds: 12,
   captureMax: 3,
+  /** Bot không dồn quá chừng này đạo quân bạn vào một cứ điểm */
+  crowd: 3.5,
   respawn: 20,
   /** Đứng gần doanh trại nhà thì hồi quân */
   healRange: 7,

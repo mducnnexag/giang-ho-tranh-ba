@@ -317,7 +317,7 @@ function think(m: ArenaMatch, u: ArenaUnit, i: number): ArenaTarget {
   const back = u.lenh?.loai === "di" && mass < 0.9;
   if (back || (mass < 0.3 && !Q.some((e) => e.phe !== u.phe && e.n > 0 && dist(u.x, u.z, e.x, e.z) < ARENA.range))) return { loai: "di", x: b[0], z: b[1] };
   // Phe đang dẫn thì bot lơ là hơn, phe đang thua thì tập trung hơn, để trận đấu giằng co tới cuối
-  const lead = m.diem[u.phe] - m.diem[1 - u.phe]!, ease = Math.max(0.3, Math.min(3, 1 + lead / 500));
+  const lead = m.diem[u.phe] - m.diem[1 - u.phe]!, ease = Math.max(0.5, Math.min(2, 1 + lead / 1000));
   let best = 0, most = -Infinity;
   ARENA.points.forEach((p, k) => {
     let ours = 0, theirs = 0;
@@ -330,7 +330,7 @@ function think(m: ArenaMatch, u: ArenaUnit, i: number): ArenaTarget {
     let v = mine ? (theirs > 0 ? 0.85 : 0) : 0.8;
     v += (p.points - 1) * 0.2 - dist(u.x, u.z, p.x, p.z) / 75;
     // Đủ người rồi thì đi chỗ khác. Thiếu người thì chỉ tới khi gộp lại đủ sức, không đi lẻ vào chỗ chết
-    if (ours > theirs * 1.4 + 0.6) v -= 0.8;
+    if (ours > Math.min(ARENA.crowd, theirs * 1.4 + 0.6)) v -= 0.8;
     else if (theirs > 0) v += ours + mass > theirs * 0.8 ? 0.25 : -0.55 + 0.15 * ours;
     if (u.lenh?.loai === "cu_diem" && u.lenh.id === k) v += 0.3;
     v += hash2(m.nhip * 8 + k, i, m.hat) * 0.45 * ease;
