@@ -8,6 +8,10 @@ import { CAMP_ID, type Camp } from "./state";
 /** Mỗi trại gắn với một vùng và một cấp cố định, chỉ đổi chỗ sau mỗi lần bị dẹp. */
 export const CAMP_SLOTS: { region: number; cap: number }[] = MAP.regions.flatMap((r) => CONFIG.camp.levels[r.ring].map((cap) => ({ region: r.id, cap })));
 
+/** Chỗ cho những trại mọc thêm khi luật mùa cho nhiều trại hơn. Rải đều mọi vùng, mọi cấp. */
+const ALL_SLOTS = [...CAMP_SLOTS, ...CAMP_SLOTS.filter((_, i) => i % 2), ...CAMP_SLOTS.filter((_, i) => i % 2 === 0)];
+export const campCount = (times: number): number => Math.min(ALL_SLOTS.length, Math.round(CAMP_SLOTS.length * times));
+
 const spots = new Map<number, Point[]>();
 /** Đất trống dựng được trại trong một vùng: không sát núi, xa cửa ải và danh sơn. */
 function spotsOf(region: number): Point[] {
@@ -26,7 +30,7 @@ function spotsOf(region: number): Point[] {
 
 /** Chỗ mới cho một trại, tránh những thứ đang có. Cùng hạt giống và cùng bản đồ thì luôn ra cùng một chỗ. */
 export function placeCamp(slot: number, lan: number, tu: number, avoid: readonly Point[], seed: number): Camp {
-  const { region, cap } = CAMP_SLOTS[slot]!, all = spotsOf(region), rng = createRng(seed ^ Math.imul(slot + 1, 7919) ^ Math.imul(lan + 1, 104_729));
+  const { region, cap } = ALL_SLOTS[slot]!, all = spotsOf(region), rng = createRng(seed ^ Math.imul(slot + 1, 7919) ^ Math.imul(lan + 1, 104_729));
   let best = all[0]!, bestD = -1;
   for (let i = 0; i < 40; i++) {
     const p = all[Math.floor(rng() * all.length)]!;

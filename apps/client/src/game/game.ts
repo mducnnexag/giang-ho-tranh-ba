@@ -1,4 +1,4 @@
-import { BASE_ID, CONFIG, SECTS, advanceEconomy, armySlots, arrivalTime, findPath, kindOf, leadPower, marchSpeed, pathLength, positionAt, shorten, travelTime, type Camp, type Economy, type Point, type HeroId, type Muster, type Report } from "@giang-ho/core";
+import { BASE_ID, CONFIG, MAP, NO_MODS, SECTS, SIDES, addMods, advanceEconomy, armySlots, arrivalTime, cellAt, findPath, kindOf, leadPower, marchSpeed, nextArenaTime, pathLength, positionAt, seasonRules, shorten, travelTime, type ArenaViewData, type Camp, type Economy, type HeroId, type Mods, type Muster, type Point, type Report, type SeasonView } from "@giang-ho/core";
 import type { ArmyView, BaseView, BattleView, LuanView, Me, ServerMessage, TrapView } from "@giang-ho/protocol";
 
 export interface Plan {
@@ -24,6 +24,11 @@ export class Game {
   reports: Report[] = [];
   /** Báo cáo có mã lớn hơn số này là chưa đọc */
   readUpTo = 0;
+  /** null = thế giới này không có mùa */
+  season: SeasonView | null = null;
+  arena: ArenaViewData | null = null;
+  /** Tổng đàn của những người đang bị truy nã */
+  wantedAt = new Map<number, Point>();
   /** Tăng mỗi khi danh sách thay đổi, để phần vẽ biết lúc nào cần dựng lại */
   version = 0;
   /** Trại đổi thì hiếm, tách riêng để khỏi dựng lại cây cối mỗi giây */
@@ -65,6 +70,12 @@ export class Game {
         this.reports = [...m.bao.filter((r) => !known.has(r.id)), ...this.reports].sort((a, b) => b.id - a.id).slice(0, CONFIG.report.keep);
         break;
       }
+      case "mua":
+        this.season = m.mua;
+        this.wantedAt = new Map(m.cho.map(([id, x, z]) => [id, [x, z]]));
+        break;
+      // Trận đổi mỗi giây mà không dính gì tới bản đồ
+      case "san": this.arena = m.san; return;
       default: return;
     }
     this.version++;
@@ -109,10 +120,11 @@ export class Game {
     return out;
   }
 
-  /** Phần mạnh thêm nếu cặp này dẫn quân: hiệp khách, võ học, kinh mạch. */
+  /** Phần mạnh thêm nếu cặp này dẫn quân: hiệp khách, võ học, kinh mạch, phe Chính Tà. */
   power(tuong: readonly [HeroId | null, HeroId | null]): ReturnType<typeof leadPower> {
     const [chu, dong] = tuong.map((id) => this.me!.eco.hiepKhach.find((h) => h.id === id) ?? null);
-    return leadPower(this.me!, chu!, dong!);
+    const p = leadPower(this.me!, chu!, dong!);
+    return { ...p, mods: addMods(p.mods, this.sideMods()) };
   }
 
   /** Quân địch đang kéo tới đánh mình. */
@@ -120,6 +132,29 @@ export class Game {
     const me = this.me?.id;
     if (!me) return [];
     return [...this.armies.values()].filter((a) => a.owner !== me && a.muc !== null && (a.muc === BASE_ID + me || this.armies.get(a.muc)?.owner === me));
+  }
+
+  /** Người này có đang bị truy nã không, thưởng bao nhiêu. */
+  wanted(id: number): SeasonView["truyNa"][number] | undefined {
+    return this.season?.truyNa.find((b) => b.nguoi === id);
+  }
+
+  /** Nơi này nằm sau những cửa ải chưa mở. */
+  closed(x: number, z: number): boolean {
+    const ring = MAP.regions.find((r) => r.id === cellAt(x, z))?.ring;
+    return !!this.season && !this.season.pha.co.vungTrong && ring !== undefined && ring !== "outer";
+  }
+
+  /** Phần cộng thêm từ kỹ năng Chính, Tà của mình. */
+  sideMods(): Mods {
+    const me = this.season?.toi;
+    return me?.phe ? addMods(...SIDES[me.phe].skills.slice(0, me.kyNang).map((k) => ({ ...NO_MODS, ...k.mods }))) : NO_MODS;
+  }
+
+  /** Chiến trường lúc này. Không ai đăng ký thì máy chủ không báo khi qua giờ mở, nên tự tính giờ kế tiếp. */
+  arenaNow(now: number): ArenaViewData | null {
+    const a = this.arena;
+    return a && !a.tran && !a.soDangKy && a.tiep <= now ? { ...a, tiep: nextArenaTime(now) } : a;
   }
 
   /** Đã về tới nhà mà máy chủ chưa kịp báo. */
@@ -134,6 +169,6 @@ export class Game {
     let path = findPath(at ? [at.x, at.z] : this.me.base, target, SECTS[this.me.sect].crossesMountains);
     if (path && gap) path = shorten(path, gap);
     if (!path || pathLength(path) < CONFIG.march.minDistance) return null;
-    return { to: path.at(-1)!, path, ms: travelTime(path, from?.speed || marchSpeed(from?.he ?? m?.he ?? SECTS[this.me.sect].troop) * (m ? 1 + this.power(m.tuong).mods.toc : 1)) };
+    return { to: path.at(-1)!, path, ms: travelTime(path, from?.speed || marchSpeed(from?.he ?? m?.he ?? SECTS[this.me.sect].troop) * seasonRules(this.season?.luat ?? null).hanhQuan * (m ? 1 + this.power(m.tuong).mods.toc : 1)) };
   }
 }
