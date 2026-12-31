@@ -1126,10 +1126,10 @@ export class Realm {
     const saved = kindOf(a.muc) === "quan" ? this.armies.get(a.muc)!.phan.map((x) => x.owner) : [a.muc - BASE_ID];
     for (const b of foes) for (const { owner } of b.phan) {
       const helped = site !== null ? this.holds(owner, site) : !b.phan.some((x) => saved.includes(x.owner)) && saved.some((id) => sameGuild(this.guilds, id, owner));
-      if (helped) this.deed({ loai: "cuu_vien", nguoi: owner }, t);
+      if (helped) this.deed({ loai: "cuu_vien", nguoi: owner, nan: a.owner }, t);
     }
     if (kindOf(a.muc) !== "nha") return;
-    for (const part of a.phan) this.deed({ loai: "thua_cong", nguoi: part.owner }, t);
+    for (const part of a.phan) this.deed({ loai: "thua_cong", nguoi: part.owner, nan: a.muc - BASE_ID }, t);
     // Đạo cuối cùng bị đẩy lui thì nhà mới coi là giữ được
     if (![...this.armies.values()].some((b) => b.f && b.id !== a.id && b.muc === a.muc)) this.deed({ loai: "thu_thang", nguoi: a.muc - BASE_ID, nan: a.owner }, t);
   }
@@ -1143,9 +1143,9 @@ export class Realm {
   }
 
   /** Việc của cả bang: chiếm và giữ danh sơn, giữ cửa ải, luyện thành bí kíp. */
-  guildDeed(loai: GuildDeedId, bang: number, now: number, so = 1): void {
+  guildDeed(loai: GuildDeedId, bang: number, now: number, so = 1, noi?: number): void {
     if (!this.season) return;
-    seasonGuildEvent(this.season, { loai, bang, so }, now);
+    seasonGuildEvent(this.season, { loai, bang, so, noi }, now);
     this.seasonNews(now);
   }
 
@@ -1568,7 +1568,7 @@ export class Realm {
     if (best === undefined) return;
     this.countHold(id, t);
     captured(this.sites, id, best, t);
-    if (big) this.guildDeed("chiem_danh_son", best, t);
+    if (big) this.guildDeed("chiem_danh_son", best, t, 1, id);
     if (id === PEAK) this.peakHeld(t);
     for (const a of winners) a.tiep = this.guildId(a.owner) === best ? { muc: s.id } : "ve";
     // Ai có quân trong trận chiếm danh sơn thì nhặt được mảnh võ học, mỗi người mỗi ngày một lần

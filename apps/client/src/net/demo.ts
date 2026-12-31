@@ -36,7 +36,7 @@ export class DemoNet implements Net {
       for (let i = lead + 1; i < lead + PER_GUILD; i++) this.realm.bang(now, (s) => requestJoin(s, i, id, now) ?? answerRequest(s, lead, i, true, now));
       for (const k of sites) {
         captured(this.realm.sites, k, id, now - 3_600_000);
-        if (k > 200) this.realm.guildDeed("chiem_danh_son", id, now);
+        if (k > 200) this.realm.guildDeed("chiem_danh_son", id, now, 1, k);
         if (k === PEAK) this.realm.peak(lead, now);
       }
       this.realm.talk(lead + 1, "the_gioi", WORLD_TALK[g]!, now);

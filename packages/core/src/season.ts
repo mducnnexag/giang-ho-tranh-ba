@@ -1,5 +1,6 @@
 import { NO_MODS, countTroops, share, troopsOf, type Casualties, type Mods, type Troops } from "./combat";
 import { TROOP_IDS } from "./config";
+import { vnDay } from "./hours";
 import { hash2 } from "./rng";
 import {
   SEASON_DEEDS, SEASON_GUILD_DEEDS, NORMAL_RULES, SEASON, SEASON_RULES, SEASON_RULE_IDS, SIDES, SEASON_TITLES,
@@ -19,11 +20,14 @@ export interface SeasonMember {
   phan: number;
   /** Giờ của những lần cướp gần đây */
   cuop: number[];
-  /** Người bị truy nã đã hạ trong mùa, mỗi lần một mục */
+  /** Người bị truy nã đã hạ trong mùa, mỗi người một mục */
   san: number[];
   /** Ngày mùa đang đếm, và số lần mỗi việc trong ngày đó */
   ngay: number;
   dem: Partial<Record<DeedId, number>>;
+  /** Trong ngày đó: mỗi việc đã làm với mỗi đối thủ mấy lần, và đã nhận bao nhiêu Danh Vọng truy nã */
+  gap?: Record<string, number>;
+  thuong?: number;
   /** Điểm chiến trường Nam - Bắc */
   tran: number;
 }
@@ -32,6 +36,8 @@ export interface SeasonGuild {
   phe: SideId | null;
   diem: number;
   phan: number;
+  /** Những danh sơn đã có điểm chiếm trong tối gần nhất */
+  chiem?: { ngay: number; noi: number[] };
 }
 
 export interface SeasonBounty {
@@ -330,15 +336,27 @@ export function seasonEvent(s: SeasonState, e: SeasonEvent, now: number): void {
   advanceSeason(s, now);
   if (s.moc >= AWARDED) return;
   const d = SEASON_DEEDS[e.loai], m = member(s, e.nguoi), day = Math.floor(Math.max(0, elapsed(s, now)) / DAY);
-  if (m.ngay !== day) { m.ngay = day; m.dem = {}; }
-  const n = (m.dem[e.loai] = (m.dem[e.loai] ?? 0) + 1), k = n > d.daily ? SEASON.tired : 1;
-  const points = Math.ceil(d.points * clean(e.so, d.max) * k);
+  if (m.ngay !== day) { m.ngay = day; m.dem = {}; delete m.gap; delete m.thuong; }
+  const k = worth(m, e, d.daily), points = Math.ceil(d.points * clean(e.so, d.max) * k);
   lean(m, d.lean * k);
   if (e.loai === "nam_bac") m.tran += points;
   gain(s, m, points);
   if (e.loai === "cuop") raid(s, e.nguoi, m, now);
   // Thắng quân, giữ được nhà hay phá được nhà của người bị truy nã đều tính là hạ được người đó
   if ((e.loai === "ha_quan" || e.loai === "thu_thang" || e.loai === "cuop") && e.nan !== undefined) hunt(s, e.nguoi, m, e.nan);
+}
+
+/** Việc này còn đáng mấy phần: đủ, giảm, hay hết vì đã làm quá nhiều trong ngày. */
+function worth(m: SeasonMember, e: SeasonEvent, daily: number): number {
+  if (e.nan !== undefined) {
+    const key = `${e.loai}:${e.nan}`, met = (m.gap ??= {})[key] ?? 0;
+    if (met >= SEASON.sameFoe) return 0;
+    m.gap[key] = met + 1;
+  }
+  const n = m.dem[e.loai] ?? 0;
+  if (n >= daily * SEASON.spent) return 0;
+  m.dem[e.loai] = n + 1;
+  return n < daily ? 1 : SEASON.tired;
 }
 
 function lean(m: SeasonMember, by: number): void {
@@ -351,11 +369,16 @@ function gain(s: SeasonState, m: SeasonMember, points: number): void {
   if (m.phe) s.diemPhe[m.phe] += points;
 }
 
-/** Việc của cả bang: chiếm và giữ danh sơn, cửa ải, luyện thành bí kíp. */
-export function seasonGuildEvent(s: SeasonState, e: { loai: GuildDeedId; bang: number; so?: number }, now: number): void {
+/** Việc của cả bang: chiếm và giữ danh sơn, cửa ải, luyện thành bí kíp. Mỗi danh sơn (`noi`) mỗi tối chỉ cho một bang điểm chiếm một lần, để hai bang không nhường qua nhường lại. */
+export function seasonGuildEvent(s: SeasonState, e: { loai: GuildDeedId; bang: number; so?: number; noi?: number }, now: number): void {
   advanceSeason(s, now);
   if (s.moc >= AWARDED) return;
   const d = SEASON_GUILD_DEEDS[e.loai], g = guild(s, e.bang), points = Math.round(d.points * clean(e.so, d.max));
+  if (e.loai === "chiem_danh_son" && e.noi !== undefined) {
+    const ngay = vnDay(now), noi = g.chiem?.ngay === ngay ? g.chiem.noi : [];
+    if (noi.includes(e.noi)) return;
+    g.chiem = { ngay, noi: [...noi, e.noi] };
+  }
   g.diem += points;
   if (g.phe) s.diemPhe[g.phe] += points;
 }
@@ -375,12 +398,16 @@ function raid(s: SeasonState, id: number, m: SeasonMember, now: number): void {
 function hunt(s: SeasonState, id: number, m: SeasonMember, target: number): void {
   const b = s.truyNa.find((k) => k.nguoi === target), t = s.nguoi[target];
   if (!b || !t || target === id || (m.bang !== null && m.bang === t.bang)) return;
-  const so = Math.round(b.thuong * (m.san.includes(target) ? SEASON.bounty.again : 1));
-  m.san.push(target);
+  const again = m.san.includes(target), got = m.thuong ?? 0, so = Math.min(SEASON.bounty.daily - got, Math.round(b.thuong * (again ? SEASON.bounty.again : 1)));
+  if (!again) m.san.push(target);
   t.cuop = [];
-  lean(m, SEASON.bounty.lean);
   s.truyNa = s.truyNa.filter((k) => k !== b);
-  s.tin.push({ loai: "danh_vong", nguoi: id, so, ke: target }, { loai: "go_truy_na", nguoi: target, boi: id });
+  if (so > 0) {
+    m.thuong = got + so;
+    lean(m, SEASON.bounty.lean);
+    s.tin.push({ loai: "danh_vong", nguoi: id, so, ke: target });
+  }
+  s.tin.push({ loai: "go_truy_na", nguoi: target, boi: id });
 }
 
 /** Báo danh sơn trung tâm vừa đổi chủ. null = không ai giữ. Gọi cả trước giờ luận kiếm, để người đang giữ được tính ngay khi mở trận. */

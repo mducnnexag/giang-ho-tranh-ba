@@ -46,7 +46,7 @@ export interface NightState {
   /** Ai đang lấy sách ở đâu, tới lúc nào thì lấy xong */
   grabs: (NightUnit & { book: number; done: number })[];
   points: Record<number, number>;
-  /** "người hạ:kẻ trộm" đã tính điểm mấy lần */
+  /** "người hạ:kẻ trộm" và "người nhặt:sách" đã tính điểm mấy lần */
   beats: Record<string, number>;
   /** Mỗi bang đã làm mục tiêu mấy lần, lần gần nhất vào ngày nào, để luân phiên */
   turns: Record<number, { n: number; day: number }>;
@@ -159,7 +159,9 @@ export function nightPickup(s: NightState, u: NightUnit, book: number): NightErr
   if (isNightTarget(s, u.owner)) {
     if (s.defenders[u.owner] !== b.guild) return "chi_phong_thu";
     shelve(b);
-    score(s, u.owner, NIGHT.points.recover);
+    // Mỗi người nhặt lại một quyển chỉ có điểm một lần, để không nhờ người lấy ra rồi trả về mãi
+    const key = `${u.owner}:sach${b.id}`;
+    if (!s.beats[key]) { s.beats[key] = 1; score(s, u.owner, NIGHT.points.recover); }
     return null;
   }
   if (bookOf(s, u.army)) return "dang_mang_sach";

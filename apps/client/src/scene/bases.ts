@@ -5,7 +5,7 @@ import { withAtmosphere } from "./atmosphere";
 import type { CameraRig } from "./camera";
 import type { Ground } from "./ground";
 import { ALLY } from "./guild-marks";
-import { hall, hallLite, hallTop, roofColor, TIERS, tierOf, type Tier } from "./houses";
+import { hall, hallLite, hallRing, hallTop, roofColor, TIERS, tierOf, type Tier } from "./houses";
 import type { Labels } from "./labels";
 import { Pool, reach } from "./pool";
 import type { Clearing } from "./scatter";
@@ -65,7 +65,7 @@ export class Bases {
       this.sphere.center.set(b.x, b.y, b.z);
       if (!frustum.intersectsSphere(this.sphere)) continue;
       ((b.x - c.x) ** 2 + (b.z - c.z) ** 2 <= sharp ? this.near : this.far)[b.sect][b.tier]!.add(b.x, b.y, b.z, 0, scale, roofColor(b.sect));
-      if (b.mine || b.mate) this.ring.add(b.x, b.y + 0.32, b.z, 0, scale, b.mine ? 0xffe9a8 : ALLY);
+      if (b.mine || b.mate) this.ring.add(b.x, b.y + 0.32, b.z, 0, scale * hallRing(b.tier), b.mine ? 0xffe9a8 : ALLY);
     }
     for (const p of this.pools) p.end();
   }

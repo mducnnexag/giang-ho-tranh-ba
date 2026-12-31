@@ -18,6 +18,10 @@ export const SEASON = {
   rest: DAY,
   /** Quá số lần mỗi ngày thì việc chỉ còn đáng chừng này */
   tired: 0.25,
+  /** Quá chừng này lần hạn mức thì hôm đó không còn điểm và danh tiếng nữa */
+  spent: 2,
+  /** Mỗi việc với cùng một đối thủ chỉ tính chừng này lần một ngày, để không nuôi điểm cho nhau */
+  sameFoe: 3,
   /** Danh tiếng nghiêng tối đa về mỗi bên */
   lean: 100,
   /** Danh tiếng cần có để mở kỹ năng thứ 1, 2, 3 */
@@ -35,6 +39,8 @@ export const SEASON = {
     max: 300,
     /** Hạ lại đúng người đã hạ trong mùa thì chỉ còn chừng này */
     again: 0.5,
+    /** Mỗi người nhận tối đa chừng này Danh Vọng truy nã một ngày */
+    daily: 300,
     lean: 6,
   },
   /** Điểm mùa tối thiểu để được ghi danh */
