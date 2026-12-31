@@ -40,7 +40,7 @@ async function sha256(text: string): Promise<string> {
  * Không ai ra lệnh thì máy chủ ngủ (Hibernation API) mà kết nối vẫn giữ.
  */
 export class World extends DurableObject<Env> {
-  private realm = new Realm();
+  private realm = this.blank();
   private meta: Meta = { muoi: crypto.randomUUID() };
   private metaDirty = false;
   private readonly born = Date.now();
@@ -108,6 +108,12 @@ export class World extends DurableObject<Env> {
     this.settle();
   }
 
+  private blank(): Realm {
+    const r = new Realm();
+    if (this.env.BAO_HO_GIO) r.newbieMs = Number(this.env.BAO_HO_GIO) * 3_600_000;
+    return r;
+  }
+
   private readonly admin = createAdmin({
     exportRows: () => {
       this.save();
@@ -115,7 +121,7 @@ export class World extends DurableObject<Env> {
     },
     importRows: (rows) => {
       // Đọc thử hết vào một thế giới mới, có dòng hỏng thì dừng ở đây và chưa đụng gì tới dữ liệu cũ
-      const next = new Realm();
+      const next = this.blank();
       for (const r of rows) if (r.id !== META_ROW) next.load(r.id, r.data);
       next.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
       next.advance(Date.now());

@@ -39,12 +39,14 @@ test("hai người thấy quân của nhau đi, đổi hướng và rút về", 
   const first = await army(b, id / 8);
   expect(first.path.at(-1)[0]).toBeCloseTo(x, 0);
 
-  // Đổi hướng giữa đường: quân đi tiếp từ chỗ đang đứng
+  // Đổi hướng giữa đường: quân đi tiếp từ chỗ đang đứng, tức một điểm nằm giữa đường cũ (đường thẳng)
   const before = (await drawn(b, id))!;
   await marchTo(a, ...(await spotNear(a, 7, before)));
   await expect.poll(async () => (await army(b, id / 8)).t0).not.toBe(first.t0);
   const turned = await army(b, id / 8);
-  expect(Math.hypot(turned.path[0][0] - before.x, turned.path[0][1] - before.z)).toBeLessThan(1.5);
+  const [from, to] = first.path as [number, number][], at = turned.path[0] as [number, number], gap = (p: number[], q: number[]) => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!);
+  expect(gap(from!, at) + gap(at, to!)).toBeCloseTo(gap(from!, to!), 1);
+  expect(gap(from!, at)).toBeGreaterThan(gap(from!, [before.x, before.z]) - 0.5);
   await samePlace(a, b, id);
 
   await a.locator(".pill.army").click();
