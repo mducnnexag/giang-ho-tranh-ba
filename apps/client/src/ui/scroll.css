@@ -27,6 +27,8 @@
   .scroll-head { padding: 5px 10px 6px 8px; font-size: 14px; }
 }
 @media (max-height: 420px) {
-  .scroll-more { max-height: calc(100dvh - 126px); }
-  .alarm ~ .scroll-status .scroll-more { max-height: calc(100dvh - 176px); }
+  /* Vừa giữa tên môn phái và hai cột nút, không che hàng nút phóng to thu nhỏ */
+  .scroll-status { max-width: 300px; }
+  .scroll-more { max-height: calc(100dvh - 158px); }
+  .alarm ~ .scroll-status .scroll-more { max-height: calc(100dvh - 218px); }
 }
