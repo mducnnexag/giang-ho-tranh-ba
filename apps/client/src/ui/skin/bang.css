@@ -56,14 +56,14 @@
 
 /* Nút */
 /* Hoa văn hai đầu nút ăn vào 19 px, chữ đứng cách đó thêm 10 px. Nút hẹp thì hoa văn cũng thu lại */
-:is(.bang,.arena) .nut{height:44px;flex:none;padding-inline:29px}
+:is(.bang,.arena,.chat) .nut{height:44px;flex:none;padding-inline:29px}
 .bang .nut:disabled{cursor:default;color:var(--dem-2);text-shadow:0 1px 0 rgba(255,255,255,.6)}
 .bang .nut:disabled::before{border-image-source:url(./hinh/nut-tat.webp)}
 .bang .nut:disabled:active{transform:none;filter:none}
 .bang .nut.hep{min-width:74px;padding-inline:23px} .bang .nut.hep::before{border-width:0 16px;border-image-width:0 16px}
 .bang .nut:not(:disabled):active::after,.the-bai:active::after{content:"";position:absolute;inset:-16px -18px;z-index:-2;border-style:solid;border-width:0 42px;border-image:url(./hinh/quang-nut.webp) 0 84 fill/0 42px stretch}
 /* Nút giấy: việc ít dùng. Hình cao 34, vùng chạm vẫn 44 */
-#hud .khung .chu-nut{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 23px 3px;color:var(--lam-3);font-weight:800;font-size:14px;line-height:18px;white-space:nowrap;isolation:isolate}
+#hud :is(.khung,.card) .chu-nut{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 23px 3px;color:var(--lam-3);font-weight:800;font-size:14px;line-height:18px;white-space:nowrap;isolation:isolate}
 .chu-nut::before{content:"";position:absolute;inset:5px 0;z-index:-1;border-style:solid;border-width:0 16px;border-image:url(./hinh/nut-tat.webp) 0 48 fill/0 16px stretch;filter:brightness(1.07)}
 .chu-nut:active{transform:translateY(2px)}
 #hud .khung .chu-nut.son{color:var(--son-3)}
@@ -105,9 +105,9 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
 .keo>input:disabled{opacity:.55;cursor:default}
 
 /* Ô nhập: tấm thẻ giấy, chữ trái. Ô đặt tên (.dai-ten-nhap) thì chữ khắc giữa */
-#hud .khung :is(input[type="text"],input:not([type]),textarea){font:700 15px/20px var(--chu);width:100%;min-width:0;height:44px;padding:0 0 3px;border:0 solid;border-width:0 24px;border-image:url(./hinh/nut-tat.webp) 0 48 fill/5px 24px stretch;border-radius:0;background:none;filter:brightness(1.07);color:var(--dem);user-select:text}
-#hud .khung :is(input[type="text"],input:not([type]),textarea):focus-visible{outline:0;border-image-source:url(./hinh/nut-kim.webp);filter:brightness(1.12) saturate(.75)}
-#hud .khung input::placeholder{color:var(--dem-2);opacity:1}
+#hud :is(.khung,.chat) :is(input[type="text"],input:not([type]),textarea){font:700 15px/20px var(--chu);width:100%;min-width:0;height:44px;padding:0 0 3px;border:0 solid;border-width:0 24px;border-image:url(./hinh/nut-tat.webp) 0 48 fill/5px 24px stretch;border-radius:0;background:none;filter:brightness(1.07);color:var(--dem);user-select:text}
+#hud :is(.khung,.chat) :is(input[type="text"],input:not([type]),textarea):focus-visible{outline:0;border-image-source:url(./hinh/nut-kim.webp);filter:brightness(1.12) saturate(.75)}
+#hud :is(.khung,.chat) input::placeholder{color:var(--dem-2);opacity:1}
 
 /* Dải giấy để viết tên: hai đầu vàng, chữ khắc giữa */
 #hud .khung .dai-ten-nhap{position:relative;display:block;width:min(100%,320px);height:44px;isolation:isolate}

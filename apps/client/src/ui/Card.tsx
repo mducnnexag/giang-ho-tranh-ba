@@ -147,12 +147,15 @@ function CampBody({ s, id }: { s: HudState; id: number }) {
     </>
   );
 }
+/** Điều phần trên chưa nói: quân trại thuộc bậc nào, cử hệ nào thì có lợi. */
 function CampMore({ s, id }: { s: HudState; id: number }) {
-  const g = s.game, c = g.camps.get(id)!, quan = campTroops(c), he = TROOP_IDS.find((h) => quan[h].some(Boolean))!, r = banditReward(c.cap), mine = s.choices[0] && partOf(g, s.choices[0]);
+  const g = s.game, c = g.camps.get(id)!, quan = campTroops(c), he = TROOP_IDS.find((h) => quan[h].some(Boolean))!, fear = TROOP_IDS.find((h) => TROOPS[h].beats === he)!, mine = s.choices[0] && partOf(g, s.choices[0]);
+  const tiers = TIER_NAMES.map((t, i) => (quan[he][i] ? `${num(quan[he][i]!)} ${t}` : "")).filter(Boolean);
   return (
     <>
-      <p>{num(countTroops(quan))} tên, đánh bằng {TROOPS[he].name}. {mine && counterText(mine.he, he)}</p>
-      <p>Thưởng: {num(r.luong)} Lương, {num(r.go)} Gỗ, {num(r.sat)} Sắt, {num(r.danhVong)} Danh Vọng.{c.cap >= MARTIAL.campLevel && " Có thể nhặt được mảnh võ học."}</p>
+      <p>{tiers.length > 1 ? `Có ${tiers.join(", ")}.` : `Toàn đệ tử ${TIER_NAMES[quan[he].findIndex(Boolean)]}.`}</p>
+      {mine && <p>{counterText(mine.he, he) || "Hai bên không khắc nhau."}{mine.he !== fear && ` Cùng số quân thì ${TROOPS[fear].name} lợi hơn.`}</p>}
+      {c.cap >= MARTIAL.campLevel && <p>Có thể nhặt được mảnh võ học.</p>}
     </>
   );
 }
@@ -167,7 +170,7 @@ function SiteBody({ s, id }: { s: HudState; id: number }) {
   return (
     <>
       <p class={ours ? "minh" : ""}>{holder ? (ours ? "Bang bạn đang giữ" : `Bang ${holder.name} đang giữ`) : "Lính gác trung lập"}{holder && h.shield > s.now && `, miễn chiến ${duration(h.shield - s.now)}`}.</p>
-      {mine ? <Versus ta={men(s.choices[0]!)} dich={countTroops(npc)} /> : <p>{npc ? `${num(countTroops(npc))} lính gác, đủ cả ba hệ.` : guards.length ? `${guards.length}/${SITE.maxGuards} đạo quân giữ, ${many[0] === many[1] ? num(many[0]) : `khoảng ${range(many)}`} người.` : "Chưa có đạo quân nào ở lại giữ."}</p>}
+      {mine ? <Versus ta={men(s.choices[0]!)} dich={countTroops(npc)} /> : <p>{npc ? `${num(countTroops(npc))} lính gác.` : guards.length ? `${guards.length}/${SITE.maxGuards} đạo quân giữ, ${many[0] === many[1] ? num(many[0]) : `khoảng ${range(many)}`} người.` : "Chưa có đạo quân nào ở lại giữ."}</p>}
       {f && <Guess good={f.thang}>{f.thang ? `Thắng, ${loss(f.con)}` : "Đi một mình thì thua"}</Guess>}
       <p>{bonus ? <>Giữ được: <strong>{bonus.text}</strong>.</> : "Giữ được thì đi qua đây nhanh hơn 10%."}</p>
     </>
@@ -175,7 +178,7 @@ function SiteBody({ s, id }: { s: HudState; id: number }) {
 }
 function SiteMore({ s, id }: { s: HudState; id: number }) {
   const h = s.game.sites[id], npc = h && guardsAt(s.game.sites, id, s.now);
-  return h ? <p>{npc && `${num(countTroops(npc))} lính gác, đủ cả ba hệ. Quân ít thì nên rủ bang hội quân. `}{SITE_BONUS[id] ? `Bang giữ nơi này thu thêm ${h.rate}% từ các trại trong vùng.` : "Không ai bị chặn đường qua đây."}</p> : null;
+  return h ? <p>{npc && "Lính gác có đủ cả ba hệ. Quân ít thì nên rủ bang hội quân. "}{SITE_BONUS[id] ? `Bang giữ nơi này thu thêm ${h.rate}% từ các trại trong vùng.` : "Không ai bị chặn đường qua đây."}</p> : null;
 }
 
 /** Người này chưa có bang và mình có quyền thì mời được. */

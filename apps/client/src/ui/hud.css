@@ -68,21 +68,20 @@
 .chat-pill > :not(.dai, .bao) { position: relative; flex: none; }
 .chat-pill .cau { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 .chat-pill .bao { left: 9px; top: -8px; z-index: 1; }
-.man-chinh .chat { background: none; border-radius: 0; overflow: visible; left: calc(var(--trai) + 8px); bottom: calc(var(--duoi) + 6px); z-index: 1; display: flex; flex-direction: column; width: min(350px, calc(100vw - 40px)); height: min(300px, calc(100dvh - 130px)); padding: 6px 8px; font-size: 14px; }
-.man-chinh .chat .tabs { display: flex; flex: none; padding-right: 40px; }
-.man-chinh .chat .tabs button { position: relative; flex: 1; height: 44px; color: var(--dem-2); font-size: 15px; }
-.man-chinh .chat .tabs button[aria-pressed="true"] { color: var(--dem); box-shadow: inset 0 -2px var(--lam); }
+.man-chinh .chat { background: none; border-radius: 0; overflow: visible; left: calc(var(--trai) + 8px); bottom: calc(var(--duoi) + 6px); z-index: 1; display: flex; flex-direction: column; width: min(350px, calc(100vw - 40px)); max-height: min(300px, calc(100dvh - 130px)); padding: 6px 8px; font-size: 14px; }
+.man-chinh .chat .tabs { display: flex; flex: none; gap: 6px; padding-right: 40px; }
+.man-chinh .chat .tabs .co { height: 44px; padding-inline: 16px 26px; font-size: 15px; }
+.man-chinh .chat .tabs .co::before { inset: 5px 0; }
 .man-chinh .chat .tabs button:disabled { opacity: 0.55; cursor: default; }
 .man-chinh .chat .tabs .bao { position: static; display: inline-block; margin-left: 5px; }
-.man-chinh .chat .log { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 6px; font-weight: 700; line-height: 1.35; user-select: text; }
+.man-chinh .chat .log { flex: 0 1 auto; min-height: 60px; overflow: auto; overscroll-behavior: contain; padding: 6px; font-weight: 700; line-height: 1.35; user-select: text; }
 .man-chinh .chat .log p { overflow-wrap: anywhere; }
 .man-chinh .chat .log p + p { padding-top: 3px; }
 .man-chinh .chat .log time { color: var(--dem-2); font-size: 12px; }
 .man-chinh .chat .log strong { color: var(--lam-3); font-weight: 800; }
 .man-chinh .chat .log .own strong { color: var(--kim-3); }
 .man-chinh .chat form { flex: none; display: flex; align-items: center; gap: 6px; padding-top: 4px; }
-.man-chinh .chat input { flex: 1; min-width: 0; height: 44px; padding: 0 10px; font: inherit; font-size: 16px; }
-.man-chinh .chat form .nut { height: 44px; min-width: 72px; padding-inline: 16px; }
+.man-chinh .chat input { flex: 1; }
 .man-chinh:has(.chat) :is(.zoom, .where) { visibility: hidden; }
 .dong-the { position: absolute; right: -14px; top: -14px; width: 44px; height: 44px; padding: 10px; }
 #hud .chat .tabs .dong-the { position: absolute; right: -4px; top: -2px; flex: none; width: 44px; }
@@ -122,9 +121,9 @@
 .card strong { font-weight: 800; }
 /* Tên vùng nằm trong câu: nới chỗ chạm ra trên dưới mà dòng chữ không giãn */
 .card .link { padding-block: 14px; margin-block: -14px; }
-.card .nut { width: 100%; height: 44px; flex-direction: column; gap: 0; font-size: 14px; line-height: 15px; }
+.card .nut { justify-self: center; max-width: 220px; height: 44px; padding-inline: 27px; flex-direction: column; gap: 0; font-size: 14px; line-height: 15px; }
 .card .nut small { font-size: 12px; line-height: 13px; }
-.cach-khac { display: grid; gap: 2px; }
+.cach-khac { display: grid; justify-items: center; gap: 2px; }
 .card .chi-tiet { left: calc(100% - 12px); top: calc(100% + 44px); }
 .card.mo .than { padding-bottom: 14px; -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent); mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
 .card .thu-gon { display: block; margin: 0 auto; }
@@ -144,10 +143,10 @@
 
 /* Cài đặt nằm trong khung bảng chung (Bang.tsx), ở đây chỉ xếp các mục */
 #hud .settings .cuon { display: grid; align-content: start; gap: 14px; padding: 4px 6px 20px; font-size: 14px; }
-#hud .settings .nut { width: 100%; }
-#hud .settings h3 { margin-bottom: 4px; }
-.settings .ba-muc { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-#hud .settings .ba-muc .nut { min-width: 0; }
+.settings .dau-muc { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+.settings .so-hang > :first-child { width: 72px; }
+.settings .dau-muc .co { height: 44px; padding-inline: 16px 24px; font-size: 15px; }
+.settings .dau-muc .co::before { inset: 6px 0; }
 .settings .perf dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px; padding-bottom: 8px; }
 .settings .perf dd { text-align: right; }
 #hud .settings p { margin-top: 6px; }
@@ -166,7 +165,7 @@
   .zoom { bottom: calc(var(--duoi) + 58px); }
   .where { bottom: calc(var(--duoi) + 94px); }
   .chat-pill { bottom: calc(var(--duoi) + 66px); max-width: calc(100vw - 80px); }
-  .man-chinh .chat { bottom: calc(var(--duoi) + 62px); width: calc(100vw - 32px); height: min(340px, calc(100dvh - 260px)); }
+  .man-chinh .chat { bottom: calc(var(--duoi) + 62px); width: calc(100vw - 32px); max-height: 45dvh; }
   .dock { left: var(--trai); }
   .dock > div { flex: 1; justify-content: space-between; gap: 0; margin-right: 10px; }
   .dock > .tron { margin-left: auto; }
