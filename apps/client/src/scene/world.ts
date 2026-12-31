@@ -131,6 +131,15 @@ export class World {
     this.renderer.setAnimationLoop((now) => this.frame(now));
   }
 
+  /** Ngừng vẽ khi có màn khác che kín bản đồ, để máy chỉ phải vẽ một cảnh. */
+  pause(): void {
+    this.renderer.setAnimationLoop(null);
+  }
+
+  resume(): void {
+    this.start();
+  }
+
   pick(p: Place | null): void {
     this.onPick(p);
     if (!p) return;

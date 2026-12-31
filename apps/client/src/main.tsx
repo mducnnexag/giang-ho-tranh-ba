@@ -39,6 +39,7 @@ const state: HudState = {
   picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code, luan: null,
 };
 const set = (patch: Partial<HudState>) => {
+  if (patch.panel !== undefined && (patch.panel === "nam_bac") !== (state.panel === "nam_bac")) net?.watchArena(patch.panel === "nam_bac");
   Object.assign(state, patch, { now: net?.now() ?? Date.now() });
   render(<Hud s={{ ...state }} a={actions} />, $("hud"));
 };
@@ -47,6 +48,17 @@ function toast(text: string, bad = false): void {
   clearTimeout(toastTimer);
   set({ toast: { text, bad } });
   toastTimer = setTimeout(() => set({ toast: null }), bad ? 5000 : 3000);
+}
+
+/** Tin lớn trong giang hồ có khi tới cùng lúc: hiện lần lượt, không cái nào đè cái nào. */
+const rumors: string[] = [];
+function rumor(text: string): void {
+  if (rumors.push(text) > 1) return;
+  const next = () => {
+    toast(rumors[0]!);
+    setTimeout(() => { rumors.shift(); if (rumors.length) next(); }, 3200);
+  };
+  next();
 }
 
 /** Nơi quân sẽ tới nếu chọn địa điểm này, dừng cách tâm bao xa, và mã mục tiêu nếu là tới để đánh. */
@@ -212,6 +224,36 @@ const actions: HudActions = {
       world.pick({ type: "camp", id: near.id });
     },
   },
+  openSeason: () => {
+    world.pick(null);
+    net!.askSeason();
+    set({ panel: "mua" });
+  },
+  season: {
+    onSide: (phe) => void manage({ t: "chonPhe", phe }),
+    onDefect: () => void manage({ t: "phanPhai" }),
+    onRule: (luat) => void manage({ t: "chonLuat", luat }),
+    onWear: (o) => void manage({ t: "deoDanhHieu", ...o }),
+    onFind: (id) => {
+      const at = game.wantedAt.get(id);
+      if (!at) return;
+      set({ panel: null });
+      world.rig.goTo("near", ...at);
+      world.pick({ type: "base", id });
+    },
+  },
+  openArena: () => {
+    world.pick(null);
+    set({ panel: "nam_bac" });
+  },
+  arena: {
+    onJoin: (he) => void manage({ t: "namBac", viec: { loai: "vao", he } }, game.arena?.tran ? "Đã vào trận." : "Đã ghi tên."),
+    onLeave: () => void manage({ t: "namBac", viec: { loai: "roi" } }),
+    // Lệnh trong trận gửi dồn dập, không khóa nút chờ trả lời
+    onOrder: (viec) => void net!.order({ t: "namBac", viec }).then((e) => e && toast(errorText(e), true)),
+    onStage: (on) => (on ? world.pause() : world.resume()),
+    ...(DEMO && { onOpenNow: (he) => void net!.order({ t: "namBac", viec: { loai: "vao", he } }).then(() => net!.openArena!()) }),
+  },
   martial: {
     onLearn: (id) => void manage({ t: "hocVo", id }, `Đã học ${MARTIALS[id].ten}.`),
     onEquip: (hk, o, id) => void manage({ t: "lapVo", hk, o, id }, `${HEROES[hk as HeroId].name} đã luyện ${MARTIALS[id].ten}.`),
@@ -245,7 +287,7 @@ const events: NetEvents = {
     game.apply(m);
     if (net) cues.hear(m, net.now());
     if (m.t === "luanVo" || m.t === "chao") syncDuel();
-    if (m.t === "bao") return toast(m.noiDung);
+    if (m.t === "bao") return rumor(m.noiDung);
     if (m.t === "chao" && !m.toi && state.hasCode) set({ hasCode: false });
     if (game.me && !landed) {
       landed = true;
@@ -282,6 +324,7 @@ async function start(): Promise<void> {
   setInterval(() => {
     if (!game.me) return;
     cues.tick(net!.now());
+    if (state.panel === "mua" && tick % 20 === 0) net!.askSeason();
     if (++tick % 4 === 0 && destination(state.picked)) replan(); else set({});
   }, 500);
   if (import.meta.env.DEV || new URLSearchParams(location.hash.slice(1)).has("do")) Object.assign(window, { world, game, net, now: () => net!.now() });

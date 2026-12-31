@@ -1,5 +1,5 @@
-import { CONFIG, MAP, MAX_SLOTS, Realm, SECT_IDS, STANCE_IDS, type Area, type Point, type SectId } from "@giang-ho/core";
-import { applyOrder, meView, snapshot, updates, type ErrorCode, type OrderMessage } from "@giang-ho/protocol";
+import { CONFIG, MAP, MAX_SLOTS, SECT_IDS, STANCE_IDS, Realm, type Area, type Point, type SectId } from "@giang-ho/core";
+import { applyOrder, arenaMessage, meView, seasonMessage, snapshot, updates, type ErrorCode, type OrderMessage } from "@giang-ho/protocol";
 import type { Net, NetEvents, Order } from "./net";
 
 const WHOLE: Area = [0, 0, 8, 8];
@@ -10,8 +10,10 @@ const BOTS = 24;
  * Không lưu gì cả. Tải lại trang là chơi lại từ đầu.
  */
 export class DemoNet implements Net {
-  private readonly realm = new Realm();
+  /** Bắt đầu từ tuần 3 để thử được mọi thứ ngay */
+  private readonly realm = new Realm({ mua: { tuan: 3 } });
   private me = 0;
+  private arena = false;
 
   constructor(private readonly on: NetEvents) {
     const now = Date.now();
@@ -21,6 +23,7 @@ export class DemoNet implements Net {
       if (typeof p !== "string") p.moi = 0;
     }
     for (let i = 1; i <= BOTS; i += 2) this.botMove(i);
+    this.gossip(now);
     this.realm.news.clear();
     on.state({ status: "demo" });
     setInterval(() => this.tick(), 500);
@@ -39,6 +42,7 @@ export class DemoNet implements Net {
     p.vo.manh = { thao_duong: 10, suong_nhan: 6, lo_hoa: 12 };
     this.on.message({ t: "chao", n: 0, gioMayChu: Date.now(), phienBan: 0, online: 1, thucTu: 0, toi: meView(this.realm, p.id) });
     this.on.message(snapshot(this.realm, p.id, WHOLE));
+    for (const m of [...seasonMessage(this.realm, p.id, Date.now()), arenaMessage(this.realm, p.id)]) this.on.message(m);
     this.realm.news.clear();
     return null;
   }
@@ -54,6 +58,31 @@ export class DemoNet implements Net {
   }
 
   look(): void {}
+
+  askSeason(): void {
+    this.realm.news.mua.add(this.me);
+    this.push();
+  }
+
+  watchArena(on: boolean): void {
+    this.arena = on;
+    if (on) this.realm.news.san.add(this.me);
+    this.push();
+  }
+
+  openArena(): void {
+    this.realm.openArena(Date.now());
+    this.push();
+  }
+
+  /** Giang hồ có sẵn chuyện để xem: bảng điểm, phe phái, vài người đang bị truy nã. */
+  private gossip(now: number): void {
+    for (let i = 1; i <= BOTS; i++) {
+      for (let k = 0; k < 2 + ((i * 7) % 9); k++) this.realm.deed({ loai: "dep_trai", nguoi: i, so: 1 + ((i + k) % 6) }, now);
+      if (i % 8 === 3) for (let k = 0; k < 3 + (i % 4); k++) this.realm.deed({ loai: "cuop", nguoi: i }, now);
+      this.realm.chooseSide(i, i % 2 ? "ta" : "chinh", now);
+    }
+  }
 
   private botMove(id: number): void {
     const p = this.realm.players.get(id)!, b = p.base, now = Date.now(), k = Math.random();
@@ -87,7 +116,7 @@ export class DemoNet implements Net {
 
   private push(): void {
     if (this.realm.news.empty) return;
-    if (this.me) for (const m of updates(this.realm, this.me, WHOLE)) this.on.message(m);
+    if (this.me) for (const m of updates(this.realm, this.me, WHOLE, this.arena)) this.on.message(m);
     this.realm.news.clear();
   }
 }
