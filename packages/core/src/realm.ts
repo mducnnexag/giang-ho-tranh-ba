@@ -4,7 +4,7 @@ import { campCount, campTroops, placeCamp } from "./camps";
 import { dropGuildChat, newChat, say, type ChatChannel, type ChatError, type ChatLine, type ChatState } from "./chat";
 import { addMods, addTroops, casualties, counter, countTroops, defeated, makeFighter, NO_MODS, noTroops, share, tick, troopsOf, type Casualties, type Fighter, type Ground, type Mods, type Part, type Tiers, type Troops } from "./combat";
 import { CONFIG, marchSpeed, SECTS, TROOPS, type SectId, type TroopId } from "./config";
-import { advanceDuel, duelMods, duelNextEvent, duelNote, duelPower, duelResult, pickStances, startDuel, type Duel, type DuelError } from "./duel";
+import { advanceDuel, duelMods, duelNote, duelPower, duelResult, pickStances, startDuel, type Duel, type DuelError } from "./duel";
 import { addWounded, advanceEconomy, armyCapacity, armySlots, claimQuest, grant, isBigQuest, loseTroops, newEconomy, nextEconomyEvent, noteQuest, plannedLevel, plunder, resourcesAt, returnTroops, setBuildSpeed, setHealSpeed, setYield, speedUp, takeTroops, type EconomyError, type QuestEvent } from "./economy";
 import { banditReward, type BuildingId } from "./economy-config";
 import { advanceGuilds, askHelp, clearGuildWork, dropHelp, giveHelp, guildSeen, helpAll, invitePlayer, leaderOf, newGuilds, nextGuildEvent, sameGuild, type Guild, type GuildError, type GuildEvent, type GuildState } from "./guild";
@@ -176,6 +176,10 @@ export class News {
 
 type EventKind = "toi" | "bay" | "cham";
 interface Event { t: number; kind: EventKind; trap?: number }
+/** Một việc sắp tới giờ. drop = lỡ có lỗi thì bỏ hẳn việc này thế nào, để không gặp lại nó nữa */
+interface Due { what: string; t: number; run: () => void; drop?: () => void }
+
+declare const console: { error(...what: unknown[]): void };
 
 /**
  * Toàn bộ trạng thái và luật của thế giới. Không biết gì về mạng, ổ đĩa hay đồng hồ: giờ luôn được truyền vào.
@@ -233,6 +237,8 @@ export class Realm {
   private botBusy = false;
   /** Đang tính lại đường đuổi, để hai quân đuổi nhau không gọi qua gọi lại mãi */
   private chasing = false;
+  /** Loại việc từng bị lỗi, và giờ của lần lỗi gần nhất. Không lưu: khởi động lại thì thử lại một lần */
+  private readonly broken = new Map<string, number>();
   /** Những dòng đã đọc từ ổ đĩa. Bản lưu cũ thiếu dòng nào thì phần đó bắt đầu mới */
   private readonly had = new Set<number>();
   /** null = thế giới này không có mùa */
@@ -710,8 +716,11 @@ export class Realm {
   private rechase(id: number, t: number): void {
     if (this.chasing) return;
     this.chasing = true;
-    for (const a of [...this.armies.values()]) if (a.muc === id && a.state === "di" && a.id !== id) this.pursue(a, id, t);
-    this.chasing = false;
+    try {
+      for (const a of [...this.armies.values()]) if (a.muc === id && a.state === "di" && a.id !== id) this.pursue(a, id, t);
+    } finally {
+      this.chasing = false;
+    }
   }
 
   private targetGone(id: number, t: number): void {
@@ -777,12 +786,13 @@ export class Realm {
 
   private nameOf(id: number): Omit<Enemy, "n0" | "n"> {
     switch (kindOf(id)) {
-      case "quan": { const p = this.players.get(this.armies.get(id)!.owner)!; return { id, ten: p.name, phai: p.sect }; }
-      case "nha": { const p = this.players.get(id - BASE_ID)!; return { id, ten: p.name, phai: p.sect }; }
-      case "trai": return { id, ten: "Sơn tặc", phai: null, cap: this.camps.get(id)!.cap };
+      // Mã đạo quân suy ra được chủ, nên quân đã về nhà vẫn biết tên
+      case "quan": { const p = this.players.get(Math.floor(id / MAX_SLOTS)); return { id, ten: p?.name ?? "Quân lạ", phai: p?.sect ?? null }; }
+      case "nha": { const p = this.players.get(id - BASE_ID); return { id, ten: p?.name ?? "Tổng đàn lạ", phai: p?.sect ?? null }; }
+      case "trai": { const c = this.camps.get(id); return { id, ten: "Sơn tặc", phai: null, ...(c && { cap: c.cap }) }; }
       case "diem": {
         const g = this.guilds.guilds[this.sites[id - POST_ID]?.guild ?? 0];
-        return { id, ten: `${siteInfo(id - POST_ID)!.name}${g ? ` của bang ${g.name}` : ""}`, phai: null };
+        return { id, ten: `${siteInfo(id - POST_ID)?.name ?? "Nơi lạ"}${g ? ` của bang ${g.name}` : ""}`, phai: null };
       }
     }
   }
@@ -895,9 +905,10 @@ export class Realm {
   private judged(d: Duel): void {
     if (!duelResult(d)) return this.dropDuel(d);
     for (const { id } of d.ben) {
-      const a = this.armies.get(id)!;
-      a.f!.cong *= 1 + duelMods(d, id).cong;
-      a.so!.luan = duelNote(d, id);
+      const a = this.armies.get(id);
+      if (!a?.f || !a.so) continue; // đã rời trận
+      a.f.cong *= 1 + duelMods(d, id).cong;
+      a.so.luan = duelNote(d, id);
       this.dirty.add(ARMY_ROW + (a.owner % ARMY_ROWS));
     }
     this.duelChanged(d);
@@ -1140,7 +1151,7 @@ export class Realm {
 
   private startSeason(now: number): void {
     const o = this.o.mua, tocDo = o?.tocDo ?? 1;
-    if (!this.arena.hat) this.arena = createArena(now, this.seed || 1); // bản lưu cũ chưa có
+    if (!this.arena.hat) this.arena = createArena(now, this.secret || 1); // bản lưu cũ chưa có
     if (!o) return;
     if (!this.season) {
       // Tua nhanh thì tính từ lúc này, vì nửa đêm hôm nay có khi đã cách cả một mùa
@@ -1202,7 +1213,7 @@ export class Realm {
     if (a.muc === null) return;
     // Kẻ này đang công nơi bang mình giữ, hay đang đánh người cùng bang, thì hạ nó là cứu viện
     const n = a.tiep, site = n && n !== "ve" && "nui" in n ? n.nui : kindOf(a.muc) === "diem" ? a.muc : null;
-    const saved = kindOf(a.muc) === "quan" ? this.armies.get(a.muc)!.phan.map((x) => x.owner) : [a.muc - BASE_ID];
+    const saved = kindOf(a.muc) === "quan" ? (this.armies.get(a.muc)?.phan ?? []).map((x) => x.owner) : [a.muc - BASE_ID];
     for (const b of foes) for (const { owner } of b.phan) {
       const helped = site !== null ? this.holds(owner, site) : !b.phan.some((x) => saved.includes(x.owner)) && saved.some((id) => sameGuild(this.guilds, id, owner));
       if (helped) this.deed({ loai: "cuu_vien", nguoi: owner, nan: a.owner }, t);
@@ -1428,19 +1439,32 @@ export class Realm {
   /** Mốc lịch gần nhất. Từng nhịp của trận Nam - Bắc không tính, vì chỉ lúc khép trận mới có thưởng. */
   private nextMark(): number {
     const a = this.arena;
-    let t = Math.min(this.season ? nextSeasonEvent(this.season) ?? Infinity : Infinity, a.tran ? a.tran.t0 + ARENA.minutes * 60_000 : nextArenaEvent(a) ?? Infinity);
+    let t = Math.min(this.seasonMark(), a.tran ? a.tran.t0 + ARENA.minutes * 60_000 : nextArenaEvent(a) ?? Infinity);
     for (const h of this.halls.values()) t = Math.min(t, h);
     return t;
   }
 
+  private seasonMark(): number {
+    const t = this.season ? nextSeasonEvent(this.season) ?? Infinity : Infinity;
+    return this.isBroken("mua", t) ? Infinity : t;
+  }
+
   private mark(t: number): void {
-    if (this.season && (nextSeasonEvent(this.season) ?? Infinity) <= t) {
-      advanceSeason(this.season, t);
-      return this.seasonNews(t);
+    if (this.season && this.seasonMark() <= t) {
+      this.attempt("mua", t, () => { advanceSeason(this.season!, t); this.seasonNews(t); });
+      return;
     }
-    for (const [id, h] of [...this.halls].sort((x, y) => x[0] - y[0])) if (h <= t) { const p = this.players.get(id)!; this.eco(p, t); this.watchHall(p); }
-    advanceArena(this.arena, t);
-    if (this.arena.tin.length) this.arenaNews(t);
+    for (const [id, h] of [...this.halls].sort((x, y) => x[0] - y[0])) if (h <= t) {
+      this.halls.delete(id);
+      this.attempt("len_cap", t, () => { const p = this.players.get(id)!; this.eco(p, t); this.watchHall(p); });
+    }
+    if (!this.attempt("nam_bac", t, () => { advanceArena(this.arena, t); if (this.arena.tin.length) this.arenaNews(t); })) this.resetArena(t);
+  }
+
+  /** Trận Nam - Bắc bị lỗi: bỏ trận này, mở lại sổ ghi danh cho trận sau. Giữ thành tích. */
+  private resetArena(t: number): void {
+    this.arena = { ...createArena(t, this.secret || 1), so: this.arena.so, thanhTich: this.arena.thanhTich };
+    this.dirty.add(ARENA_ROW);
   }
 
   /** Chạy nốt những nhịp chưa tới hồi kết của trận Nam - Bắc, để người xem thấy. */
@@ -1655,7 +1679,7 @@ export class Realm {
         this.report(p.id, { luc: e.at, loai: "su_kien", o: p.base, thang: null, chu: "Kho bang chia phần thu từ danh sơn.", thuong: { ...e.loot } });
       } else {
         for (const id of this.players.keys()) this.news.dsBang.add(id);
-        for (const m of this.guilds.guilds[e.guild]!.members) this.news.mua.add(m.id);
+        for (const m of this.guilds.guilds[e.guild]?.members ?? []) this.news.mua.add(m.id);
         this.report(p.id, { luc: e.at, loai: "su_kien", o: p.base, thang: null, chu: "Bang chủ vắng mặt 7 ngày. Bạn lên làm bang chủ." });
       }
     }
@@ -1866,7 +1890,7 @@ export class Realm {
   private rallyEvents(list: RallyEvent[]): void {
     for (const e of list) {
       this.guildNews(e.rally.guild);
-      if (e.type === "xuat_phat") this.launch(e.rally, e.at);
+      if (e.type === "xuat_phat") this.attempt("xuat_phat", e.at, () => this.launch(e.rally, e.at));
     }
   }
 
@@ -1957,9 +1981,10 @@ export class Realm {
     this.news.dem = true; // tối nào ít bang quá thì không có tin gì, nhưng giờ mở đêm sau vẫn đổi
     for (const e of list) {
       const tell = (id: number, chu: string, thang: boolean | null = null) => this.report(id, { luc: e.at, loai: "su_kien", o: this.players.get(id)!.base, thang, chu });
-      if (e.type === "cong_bo") for (const g of e.targets) for (const m of this.guilds.guilds[g]!.members) tell(m.id, "Đạo Kinh Đêm lúc 21:00 tối nay nhắm vào bang bạn. Hãy giữ quân ở gần nhà để chặn kẻ trộm sách.");
+      if (e.type === "cong_bo") for (const g of e.targets) for (const m of this.guilds.guilds[g]?.members ?? []) tell(m.id, "Đạo Kinh Đêm lúc 21:00 tối nay nhắm vào bang bạn. Hãy giữ quân ở gần nhà để chặn kẻ trộm sách.");
       if (e.type === "lay_sach") {
-        const a = this.armies.get(e.army)!, o = this.players.get(e.owner)!;
+        const a = this.armies.get(e.army), o = this.players.get(e.owner)!;
+        if (!a) continue;
         this.report(o.id, { luc: e.at, loai: "su_kien", o: this.at(a, e.at), thang: true, chu: `Đã lấy được tàn quyển ở tổng đàn ${this.players.get(e.book)!.name}. Mang về tới nhà mới tính điểm.` });
         tell(e.book, `Quân của ${o.name} vừa lấy mất tàn quyển ở tổng đàn bạn. Đuổi theo hạ được thì sách rơi lại.`, false);
         if (a.f) { a.tiep = "ve"; a.lay = false; this.touch(a); } else this.goHome(a, e.at);
@@ -2052,6 +2077,11 @@ export class Realm {
     p.thay = [...new Set([...p.thay.filter((id) => alive.has(id)), ...found.map((b) => b.id)])];
     if (found.length) this.news.bay.add(p.id);
     this.dirty.add(p.id % PLAYER_ROWS);
+    this.quest(s.owner, { loai: "do_tham" }, t);
+    // Quân đã về nhà hay đã tan trước khi thám tử tới nơi
+    if (!army && s.muc !== null && kindOf(s.muc) === "quan") {
+      return this.report(s.owner, { luc: t, loai: "do_tham", o: at, thang: null, chu: `Mục tiêu đã đi mất.${found.length ? ` Tìm ra ${found.length} cái bẫy quanh đó.` : ""}` });
+    }
     let tham: Report["tham"] = { ten: "", phai: null, quan: null, bay: found.length };
     if (army) {
       const o = this.players.get(army.owner)!, quan = troopsOf("quyen", [0, 0, 0]);
@@ -2069,7 +2099,6 @@ export class Realm {
       tham = { ten: this.nameOf(s.muc).ten, phai: null, quan, bay: found.length };
     }
     this.report(s.owner, { luc: t, loai: "do_tham", o: at, thang: null, tham });
-    this.quest(s.owner, { loai: "do_tham" }, t);
   }
 
   private report(owner: number, r: Omit<Report, "id">): void {
@@ -2098,14 +2127,10 @@ export class Realm {
 
   /** Giờ của sự kiện gần nhất sắp xảy ra, để đặt báo thức. */
   nextEvent(): number | null {
-    let t = Math.min(this.beat ?? Infinity, this.nextMark());
-    for (const e of this.events.values()) t = Math.min(t, e.t);
-    for (const s of this.scouts) t = Math.min(t, s.den);
-    t = Math.min(t, nextScrollEvent(this.scroll), this.nextBot()?.[1] ?? Infinity);
-    for (const d of this.duels) t = Math.min(t, duelNextEvent(d) ?? Infinity);
-    t = Math.min(t, nextGuildEvent(this.guilds) ?? Infinity, nextRallyEvent(this.rallies) ?? Infinity, nextHoldCount(this.sites) ?? Infinity);
+    let t = this.nextMark();
     // Chưa có bang nào thì Đạo Kinh Đêm không có gì để làm, khỏi đánh thức máy chủ
-    if (Object.keys(this.guilds.guilds).length) t = Math.min(t, nextNightEvent(this.night));
+    const night = Object.keys(this.guilds.guilds).length > 0;
+    for (const d of this.agenda()) if (d.t < t && (night || d.what !== "dem")) t = d.t;
     return t === Infinity ? null : t;
   }
 
@@ -2120,43 +2145,50 @@ export class Realm {
   private playBot(id: number, t: number): void {
     this.turns.set(id, nextBotTurn(id, t));
     this.botBusy = true;
-    // Đang phải nghỉ tranh sách thì tối nay ở nhà, ra cũng không nhặt được
-    botPlay(this, id, t, createRng(hash2(id, t / 1000, this.seed) * 2 ** 32), (this.scroll.rest[id] ?? 0) > t ? null : scrollView(this.scroll));
-    this.botBusy = false;
+    try {
+      // Đang phải nghỉ tranh sách thì tối nay ở nhà, ra cũng không nhặt được
+      botPlay(this, id, t, createRng(hash2(id, t / 1000, this.seed) * 2 ** 32), (this.scroll.rest[id] ?? 0) > t ? null : scrollView(this.scroll));
+    } finally {
+      this.botBusy = false;
+    }
   }
 
-  /** Xử lý mọi sự kiện đã tới giờ, đúng thứ tự thời gian. Cùng giờ thì: mốc của mùa giải và chiến trường, bí kíp, quân tới nơi, thám tử, luận võ hết giờ, nhịp đánh, bang hội, hội quân, giờ giữ danh sơn, Đạo Kinh Đêm, rồi mới tới lượt bot. */
+  /** Việc gần nhất của từng loại. Cùng giờ thì việc đứng trước làm trước, cho nên đừng đổi thứ tự. */
+  private agenda(): Due[] {
+    const list: Due[] = [];
+    const add = (what: string, t: number | null | undefined, run: () => void, drop?: () => void) => { if (t !== null && t !== undefined && t !== Infinity && !this.isBroken(what, t)) list.push({ what, t, run, drop }); };
+    const scroll = nextScrollEvent(this.scroll);
+    add("bi_kip", scroll, () => this.scrollDid(scroll, (x) => advanceScroll(x, scroll, (id) => this.ranked(id))), () => { this.scroll = { ...this.freshScroll(scroll), learned: this.scroll.learned, points: this.scroll.points, book: this.scroll.book }; this.scrollChanged(); });
+    let who = -1, soon = Infinity;
+    for (const [id, e] of this.events) if (e.t < soon || (e.t === soon && id < who)) { soon = e.t; who = id; }
+    add("quan", soon, () => this.happen(this.armies.get(who)!, this.events.get(who)!, soon), () => this.stray(who, soon));
+    const s = this.scouts.reduce<Scout | null>((b, x) => (!b || x.den < b.den || (x.den === b.den && x.id < b.id) ? x : b), null);
+    add("tham_tu", s?.den, () => this.scouted(s!, s!.den), () => { this.scouts = this.scouts.filter((x) => x !== s); this.dirty.add(WORLD_ROW); });
+    const late = this.duels.reduce<Duel | null>((b, x) => (x.xong === null && x.han < (b?.han ?? Infinity) ? x : b), null);
+    add("luan_vo", late?.han, () => { advanceDuel(late!, late!.han); this.judged(late!); }, () => this.dropDuel(late!));
+    const beat = this.beat;
+    add("tran", beat, () => this.fight(beat!), () => this.breakUp(beat!));
+    const guild = nextGuildEvent(this.guilds), rally = nextRallyEvent(this.rallies), hold = nextHoldCount(this.sites), night = nextNightEvent(this.night), bot = this.nextBot();
+    add("bang", guild, () => this.guildEvents(advanceGuilds(this.guilds, guild!)));
+    add("hoi_quan", rally, () => this.rallyEvents(advanceRallies(this.rallies, this.guilds, rally!)), () => { this.rallies = newRallies(); this.dirty.add(GUILD_ROW); });
+    add("giu_nui", hold, () => { for (const id in this.sites) if (this.sites[id]!.guild !== null) this.countHold(Number(id), hold!); });
+    add("dem", night, () => this.nightEvents(advanceNight(this.night, this.guilds, night), night), () => { this.night = { ...newNight(night, this.seed), turns: this.night.turns }; this.nightChanged(); });
+    add("bot", bot?.[1], () => this.playBot(bot![0], bot![1]), () => {}); // lượt sau đã hẹn từ trước khi chơi
+    return list;
+  }
+
+  /** Xử lý mọi sự kiện đã tới giờ, đúng thứ tự thời gian. Cùng giờ thì mốc của mùa giải và chiến trường đi trước, rồi theo thứ tự trong agenda(). */
   advance(now: number): void {
     for (;;) {
-      let when = Infinity, who = -1;
-      for (const [id, e] of this.events) if (e.t < when || (e.t === when && id < who)) { when = e.t; who = id; }
-      const s = this.scouts.reduce<Scout | null>((b, x) => (!b || x.den < b.den || (x.den === b.den && x.id < b.id) ? x : b), null);
-      let run = () => this.happen(this.armies.get(who)!, this.events.get(who)!, when);
-      const sooner = (t: number | null | undefined, f: () => void) => { if (t !== null && t !== undefined && t < when) { when = t; run = f; } };
-      if (nextScrollEvent(this.scroll) <= when) {
-        when = nextScrollEvent(this.scroll);
-        run = () => this.scrollDid(when, (x) => advanceScroll(x, when, (id) => !isBot(this.players.get(id)!)));
-      }
-      sooner(s?.den, () => this.scouted(s!, when));
-      const late = this.duels.reduce<Duel | null>((b, x) => (x.xong === null && x.han < (b?.han ?? Infinity) ? x : b), null);
-      sooner(late?.han, () => { advanceDuel(late!, when); this.judged(late!); });
-      sooner(this.beat, () => this.fight(when));
-      sooner(nextGuildEvent(this.guilds), () => this.guildEvents(advanceGuilds(this.guilds, when)));
-      sooner(nextRallyEvent(this.rallies), () => this.rallyEvents(advanceRallies(this.rallies, this.guilds, when)));
-      sooner(nextHoldCount(this.sites), () => { for (const id in this.sites) if (this.sites[id]!.guild !== null) this.countHold(Number(id), when); });
-      sooner(nextNightEvent(this.night), () => this.nightEvents(advanceNight(this.night, this.guilds, when), when));
-      const bot = this.nextBot();
-      sooner(bot?.[1], () => this.playBot(bot![0], when));
-      const mark = this.nextMark();
-      if (mark <= when) {
-        if (mark > now) break;
+      const next = this.agenda().reduce<Due | null>((b, d) => (!b || d.t < b.t ? d : b), null), mark = this.nextMark();
+      if (Math.min(mark, next?.t ?? Infinity) > now) break;
+      if (!next || mark <= next.t) {
         this.luc = Math.max(this.luc, mark);
         this.mark(mark);
         continue;
       }
-      if (when > now) break;
-      this.luc = Math.max(this.luc, when); // không đặt thẳng tới now, để lượt bot giữa chừng thấy đúng tuần lúc đó
-      run();
+      this.luc = Math.max(this.luc, next.t); // không đặt thẳng tới now, để lượt bot giữa chừng thấy đúng tuần lúc đó
+      if (!this.attempt(next.what, next.t, next.run) && next.drop && this.attempt(next.what, next.t, next.drop)) this.broken.delete(next.what);
     }
     this.luc = Math.max(this.luc, now);
     this.botAt = Math.max(this.botAt, now);
@@ -2165,11 +2197,55 @@ export class Realm {
       this.traps = this.traps.filter((b) => b.het > now);
       this.trapsChanged(old);
     }
-    this.playArena(now);
+    if (!this.attempt("nam_bac", now, () => this.playArena(now))) this.resetArena(now);
+  }
+
+  // ---------------------------------------------------------------- Gặp lỗi thì bỏ đúng việc đó
+
+  /**
+   * Làm một việc. Có lỗi thì ghi lại, bỏ việc đó rồi chạy tiếp, để một sự kiện hỏng không làm đứng cả thế giới.
+   * Bỏ hẳn được thì thôi, không thì mọi việc cùng loại có giờ không muộn hơn lần lỗi đều bị bỏ qua, nên không bao giờ lặp mãi.
+   */
+  private attempt(what: string, t: number, f: () => void): boolean {
+    try {
+      f();
+      return true;
+    } catch (e) {
+      console.error(`Bỏ qua một việc bị lỗi: ${what}, lúc ${t}`, e);
+      this.broken.set(what, t);
+      return false;
+    }
+  }
+
+  private isBroken(what: string, t: number): boolean {
+    return t <= (this.broken.get(what) ?? -Infinity);
+  }
+
+  /** Việc của đạo quân này bị lỗi: gỡ khỏi trận và gọi về. Không về được thì đứng yên, chủ quân ra lệnh lại sau. */
+  private stray(id: number, t: number): void {
+    this.events.delete(id);
+    const a = this.armies.get(id);
+    if (!a) return;
+    const at = this.at(a, t), back = a.state === "ve";
+    Object.assign(a, { path: [at], t0: t, state: "dung", muc: null, tiep: null, f: null, so: null, lay: false, cham: 0 } satisfies Partial<Army>);
+    this.touch(a);
+    if (!back) this.attempt("goi_ve", t, () => this.goHome(a, t));
+  }
+
+  /** Một nhịp đánh bị lỗi: dẹp mọi trận, ai còn bao nhiêu quân thì mang về bấy nhiêu. */
+  private breakUp(t: number): void {
+    this.beat = null;
+    this.stands.clear();
+    this.duels = [];
+    this.dirty.add(WORLD_ROW);
+    for (const a of [...this.armies.values()]) if (a.f || a.state === "danh") this.stray(a.id, t);
   }
 
   private happen(a: Army, e: Event, t: number): void {
-    if (e.kind === "bay") return this.sprung(a, this.traps.find((b) => b.id === e.trap)!, t);
+    if (e.kind === "bay") {
+      const trap = this.traps.find((b) => b.id === e.trap);
+      return trap ? this.sprung(a, trap, t) : this.schedule(a);
+    }
     if (e.kind === "cham") {
       a.cham = 0;
       a.path = restOfPath(a, t);

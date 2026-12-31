@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { META_ROW, WAR_HOURS, nextArenaEvent, Realm, type Area } from "@giang-ho/core";
-import { PING, PONG, PROTOCOL_VERSION, applyOrder, arenaMessage, guildmatesOnline, meView, parseClientMessage, seasonMessage, snapshot, updates, welcome, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
+import { PING, PONG, PROTOCOL_VERSION, applyOrder, arenaMessage, guildmatesOnline, meView, parseClientMessage, seasonMessage, snapshot, updates, welcome, type ClientMessage, type ErrorCode, type OrderMessage, type ServerMessage } from "@giang-ho/protocol";
 import { createAdmin, isAdminPath, type AdminHost } from "./admin";
 import { Bucket, FREE_WRITES, findSeat, isLocal, netOf, quietAlarm, savePeriod, seasonOptions, today, type DayCount, type Seat } from "./guard";
 import type { Env } from "./index";
@@ -53,27 +53,36 @@ export class World extends DurableObject<Env> {
   private beatTimer: ReturnType<typeof setTimeout> | undefined;
   private lastCast = 0;
   private alarmAt: number | null = null;
+  /** Không mở được dữ liệu đang lưu. Lúc này chỉ có trang quản trị chạy, và không ghi gì đè lên dữ liệu cũ */
+  private broken = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG));
     void ctx.blockConcurrencyWhile(async () => {
       ctx.storage.sql.exec("CREATE TABLE IF NOT EXISTS kho (id INTEGER PRIMARY KEY, data TEXT NOT NULL)");
-      for (const { id, data } of ctx.storage.sql.exec<{ id: number; data: string }>("SELECT id, data FROM kho")) {
-        if (id === META_ROW) this.meta = JSON.parse(data) as Meta;
-        else this.realm.load(id, data);
-      }
       this.alarmAt = await ctx.storage.getAlarm();
-      this.realm.botAt = this.botFrom(this.meta);
-      const [seed, secret] = crypto.getRandomValues(new Uint32Array(2));
-      this.realm.start(Date.now(), seed!, secret!);
-      this.realm.advance(Date.now());
+      try {
+        for (const { id, data } of ctx.storage.sql.exec<{ id: number; data: string }>("SELECT id, data FROM kho")) {
+          if (id === META_ROW) this.meta = JSON.parse(data) as Meta;
+          else this.realm.load(id, data);
+        }
+        this.realm.botAt = this.botFrom(this.meta);
+        const [seed, secret] = crypto.getRandomValues(new Uint32Array(2));
+        this.realm.start(Date.now(), seed!, secret!);
+        this.realm.advance(Date.now());
+      } catch (e) {
+        console.error("Không mở được dữ liệu đang lưu, chỉ chạy trang quản trị", e);
+        this.broken = true;
+        this.realm = this.blank();
+      }
       this.settle();
     });
   }
 
   override async fetch(request: Request): Promise<Response> {
     if (isAdminPath(new URL(request.url).pathname)) return this.admin(request, this.env.KHOA_QUAN_TRI);
+    if (this.broken) return new Response("Máy chủ đang được sửa", { status: 503 });
     // Chỉ giữ bản băm có muối của mạng, đủ để đếm mà không biết IP thật
     const from = request.headers.get("CF-Connecting-IP") ?? "", ip = (await sha256(this.meta.muoi + netOf(from))).slice(0, 16), now = Date.now();
     const open = this.ctx.getWebSockets().filter((ws) => ws.readyState === WebSocket.OPEN);
@@ -87,6 +96,7 @@ export class World extends DurableObject<Env> {
   }
 
   override async webSocketMessage(ws: WebSocket, data: string | ArrayBuffer): Promise<void> {
+    if (this.broken) return ws.close(1013, "dang sua");
     const now = Date.now();
     let bucket = this.buckets.get(ws);
     if (!bucket) this.buckets.set(ws, (bucket = new Bucket(5, 15, now)));
@@ -122,15 +132,25 @@ export class World extends DurableObject<Env> {
       return this.settle();
     }
     if (s.phien && this.realm.isRepeat(s.id, s.phien, m.n)) return this.send(ws, { t: "xong", n: m.n });
-    const error = applyOrder(this.realm, s.id, m, now);
+    const error = this.order(s.id, m, now);
     if (error) this.fail(ws, m.n, error);
     else {
       if (s.phien) this.realm.markDone(s.id, s.phien, m.n);
       // Người ra lệnh thấy quân mình đi ngay, không chờ nhịp gửi chung cho mọi người
-      for (const u of updates(this.realm, s.id, s.o ?? null, this.online(), s.san)) this.send(ws, u);
+      this.sendUpdates(ws, s.id, s, this.online());
       this.send(ws, { t: "xong", n: m.n });
     }
     this.settle();
+  }
+
+  /** Làm một lệnh. Luật chơi có lỗi thì người đó nhận câu báo lỗi, còn máy chủ vẫn chạy. */
+  private order(id: number, m: OrderMessage, now: number): ErrorCode | null {
+    try {
+      return applyOrder(this.realm, id, m, now);
+    } catch (e) {
+      console.error(`Lệnh ${m.t} của người ${id} bị lỗi`, e);
+      return "loi_may_chu";
+    }
   }
 
   private blank(): Realm {
@@ -148,7 +168,11 @@ export class World extends DurableObject<Env> {
 
   private readonly admin = createAdmin({
     exportRows: () => {
-      this.save();
+      try {
+        this.save();
+      } catch (e) {
+        console.error("Chưa ghi được bản mới nhất, xuất bản đang có trên ổ đĩa", e);
+      }
       return [...this.ctx.storage.sql.exec<{ id: number; data: string }>("SELECT id, data FROM kho ORDER BY id")];
     },
     importRows: (rows) => {
@@ -168,6 +192,7 @@ export class World extends DurableObject<Env> {
       });
       this.realm = next;
       this.meta = meta;
+      this.broken = false;
       clearTimeout(this.saveTimer ?? null);
       clearTimeout(this.beatTimer ?? null);
       this.saveTimer = this.beatTimer = undefined;
@@ -176,7 +201,7 @@ export class World extends DurableObject<Env> {
       this.settle();
     },
     stats: () => ({
-      online: this.online().size, daGhi: this.written().dong, hanMuc: FREE_WRITES, thucTu: this.born,
+      online: this.online().size, daGhi: this.written().dong, hanMuc: FREE_WRITES, thucTu: this.born, hong: this.broken,
       nguoi: [...this.realm.players.values()].map((p) => ({ id: p.id, ten: p.name, khoa: !!this.meta.khoa?.includes(p.id) })),
     }),
     ban: (id, khoa) => {
@@ -250,6 +275,7 @@ export class World extends DurableObject<Env> {
   /** Báo thức reo khi có việc tới giờ: quân tới nơi, thám tử về, trận đánh đang dở, lượt của bot. */
   override async alarm(): Promise<void> {
     this.alarmAt = null;
+    if (this.broken) return;
     this.realm.advance(Date.now());
     this.settle();
     // Sắp tới chưa có việc gì thì ghi luôn rồi ngủ. Hẹn giờ ghi sẽ bắt máy chủ thức thêm 15 giây mỗi lần
@@ -265,6 +291,7 @@ export class World extends DurableObject<Env> {
 
   /** Sau mỗi thay đổi: hẹn báo tin, hẹn ghi ổ đĩa, đặt lại báo thức. */
   private settle(): void {
+    if (this.broken) return;
     if (this.realm.urgent) {
       this.realm.urgent = false;
       this.save();
@@ -323,6 +350,7 @@ export class World extends DurableObject<Env> {
     clearTimeout(this.saveTimer ?? null);
     this.saveTimer = undefined;
     const rows = [...this.realm.dirty];
+    if (this.broken) return;
     if (!rows.length && !this.metaDirty) return;
     this.written().dong += rows.length + 1;
     this.meta.bot = this.realm.botAt;
@@ -345,9 +373,18 @@ export class World extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) {
       const s = ws.deserializeAttachment() as Session | null;
       if (s?.id === undefined) continue;
-      for (const m of updates(this.realm, s.id, s.o ?? null, online, s.san)) this.send(ws, m);
+      this.sendUpdates(ws, s.id, s, online);
     }
     this.realm.news.clear();
+  }
+
+  /** Không dựng được tin cho một người thì người khác vẫn phải nhận tin của họ. */
+  private sendUpdates(ws: WebSocket, id: number, s: Session, online: Set<number>): void {
+    try {
+      for (const m of updates(this.realm, id, s.o ?? null, online, s.san)) this.send(ws, m);
+    } catch (e) {
+      console.error(`Không gửi được tin cho người ${id}`, e);
+    }
   }
 
   /** Những người chơi đang online. Một người mở nhiều cửa sổ chỉ tính một. */

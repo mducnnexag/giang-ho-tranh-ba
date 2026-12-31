@@ -101,13 +101,13 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("sập, nghẽn", () => {
-  it("M1 ba lệnh của hai người chơi làm máy chủ ngủ dậy là chết ngay trong constructor, mãi mãi, kể cả trang quản trị", async () => {
-    let w = await boot();
+  it("M1 thám tử tới nơi thì quân đã về nhà: máy chủ ngủ dậy vẫn chạy, chủ thám tử được báo mục tiêu đã đi mất", async () => {
+    const w = await boot(), complaints = vi.spyOn(console, "error");
     const all = [];
     for (let i = 0; i < 6; i++) all.push(await enroll(w, `Phái ${letters(i)}`, `203.0.113.${i}`));
     const a = all[0]!, b = all.slice(1).sort((x, y) => Math.hypot(y.p.base[0] - a.p.base[0], y.p.base[1] - a.p.base[1]) - Math.hypot(x.p.base[0] - a.p.base[0], x.p.base[1] - a.p.base[1]))[0]!;
     await say(w, b.ws, { t: "hanhQuan", n: 2, doi: 0, dich: near(b.p.base, 7) });
-    expect(w.realm.armies.size).toBe(1);
+    expect(w.realm.armyOf(b.p.id, 0)).toBeTruthy();
     vi.advanceTimersByTime(2 * SEC);
     await say(w, a.ws, { t: "doTham", n: 2, dich: { muc: b.p.id * 8 } });
     const { den } = w.realm.scouts[0]!;
@@ -116,14 +116,58 @@ describe("sập, nghẽn", () => {
       vi.advanceTimersByTime(SEC);
       if (disk.alarm !== null && disk.alarm <= Date.now()) { disk.alarm = null; await w.alarm(); }
     }
-    expect(w.realm.armies.size).toBe(0);
+    expect(w.realm.armyOf(b.p.id, 0)).toBeUndefined();
     expect(errors(a.ws).concat(errors(b.ws))).toEqual([]);
 
     // Máy chủ bị đẩy khỏi bộ nhớ (ngủ, hoặc Cloudflare dời máy), rồi báo thức đánh thức dậy
     for (const wait of [10 * SEC, HOUR, 24 * HOUR]) {
       vi.setSystemTime(den + wait);
-      await expect(boot()).rejects.toThrow(TypeError); // SAI. Đúng: thức dậy bình thường
+      const again = await boot();
+      expect(again.realm.scouts).toEqual([]);
+      expect(again.realm.reports.get(a.p.id)![0]!.chu).toBe("Mục tiêu đã đi mất.");
     }
+    expect(complaints).not.toHaveBeenCalled();
+  });
+
+  it("dữ liệu hỏng tới mức không mở được thì vẫn vào trang quản trị tải về và nạp bản sao lưu được, không ghi đè lên bản cũ", async () => {
+    let w = await boot();
+    const { p, ma } = await enroll(w, "An", "203.0.113.1");
+    const admin = (path: string, body?: object) => w.fetch(new Request(`https://game.test/quan-tri${path}`, { method: body ? "POST" : "GET", body: body && JSON.stringify(body), headers: { "CF-Connecting-IP": "203.0.113.99", Authorization: `Bearer ${KEY}` } }));
+    const saoLuu = await (await admin("/sao-luu")).json();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    disk.rows.set(p.id, '{"nguoi":[{"id":1}]}');
+    const bad = new Map(disk.rows);
+    w = await boot();
+    expect(await plug(w, "203.0.113.1")).toBe(503);
+    vi.advanceTimersByTime(MIN);
+    await w.alarm();
+    expect(disk.rows).toEqual(bad);
+    expect(await (await admin("/so-lieu")).json()).toMatchObject({ hong: true });
+    expect(((await (await admin("/sao-luu")).json()) as { dong: { id: number; data: string }[] }).dong.find((r) => r.id === p.id)!.data).toBe(bad.get(p.id));
+    expect((await admin("/nap", { xacNhan: CONFIRM_TEXT, saoLuu })).status).toBe(200);
+    expect(await (await admin("/so-lieu")).json()).toMatchObject({ hong: false });
+    const ws = (await plug(w, "203.0.113.1")) as Socket;
+    await say(w, ws, { t: "hello", n: 1, phienBan: PROTOCOL_VERSION, ma });
+    expect(ws.got[0]).toMatchObject({ t: "chao", toi: { id: p.id } });
+  });
+
+  it("một lệnh hay một tin bị lỗi chỉ hỏng phần của người đó", async () => {
+    const w = await boot(), a = await enroll(w, "An", "203.0.113.1"), b = await enroll(w, "Bình", "203.0.113.2"), { mach } = a.p;
+    vi.advanceTimersByTime(2 * SEC);
+    const complaints = vi.spyOn(console, "error").mockImplementation(() => {});
+    Object.defineProperty(a.p, "mach", { get() { throw new Error("hỏng"); }, configurable: true, enumerable: true });
+    await say(w, a.ws, { t: "tayTuy", n: 5 });
+    expect(errors(a.ws)).toEqual(["loi_may_chu"]);
+    w.realm.news.toi.add(a.p.id).add(b.p.id);
+    b.ws.got.length = 0;
+    await say(w, b.ws, { t: "xay", n: 5, ct: "tong_dan" });
+    vi.advanceTimersByTime(2 * SEC);
+    expect(b.ws.got.map((g) => g.t)).toEqual(expect.arrayContaining(["xong", "toi"]));
+    expect(w.realm.news.empty).toBe(true);
+    expect(complaints).toHaveBeenCalled();
+    Object.defineProperty(a.p, "mach", { value: mach, configurable: true, enumerable: true, writable: true });
+    await say(w, a.ws, { t: "xay", n: 6, ct: "tong_dan" });
+    expect(a.ws.got).toContainEqual({ t: "xong", n: 6 });
   });
 
   it("M2 400 kết nối trống từ một máy, không cần mã mời, khóa cửa máy chủ vô thời hạn", async () => {

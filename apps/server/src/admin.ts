@@ -12,6 +12,8 @@ export interface AdminStats {
   hanMuc: number;
   /** Máy chủ thức dậy lần gần nhất lúc nào */
   thucTu: number;
+  /** Không mở được dữ liệu đang lưu: game tạm đóng cửa cho tới khi nạp một bản sao lưu dùng được */
+  hong: boolean;
   /** Chỉ những gì cần để tìm và khóa. Không kèm bản băm mã khôi phục */
   nguoi: { id: number; ten: string; khoa: boolean }[];
 }

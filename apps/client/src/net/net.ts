@@ -49,6 +49,7 @@ const TEXT: Record<ErrorCode, string> = {
   chua_vao: "Bạn chưa vào game. Hãy tải lại trang.",
   qua_nhanh: "Bạn ra lệnh nhanh quá. Đợi một giây rồi thử lại.",
   qua_nhieu_tai_khoan: "Mạng này đã tạo hoặc thử quá nhiều lần hôm nay. Hãy quay lại vào ngày mai.",
+  loi_may_chu: "Máy chủ gặp lỗi nên lệnh này chưa làm được. Hãy thử lại sau.",
   bi_khoa: "Môn phái này đang bị người quản trị khóa.",
   ten_khong_hop_le: "Tên cần 2 đến 16 ký tự, chỉ gồm chữ, số và dấu cách.",
   trung_ten: "Tên này đã có người dùng. Hãy chọn tên khác.",

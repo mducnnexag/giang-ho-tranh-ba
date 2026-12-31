@@ -3,7 +3,7 @@
  * Sửa xong lỗi nào thì bài đó đỏ, khi ấy đổi các dòng có chữ "SAI" thành kết quả đúng ghi ngay bên cạnh.
  * Chỉ dùng những hàm mà applyOrder gọi, tức đúng những gì một client tự viết gửi lên được.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   BASE_ID, CAMP_ID, META_ROW, PEAK, REALM_ROWS, Realm, answerInvite, banditReward, cancelUpgrade, cellAt, cleanName, countTroops, createGuild, hash2, leaveGuild, placeCamp,
   positionAt, resourcesAt, seasonTime, SEASON, troopsOf, upgrade, vnAt, vnDay, type Army, type Player, type Point, type SectId,
@@ -45,7 +45,7 @@ const dist = (a: Point, b: Point) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const near = ([x, z]: Point, d: number): Point => [0, 1, 2, 3, 4, 5, 6, 7].map((k): Point => [x + d * Math.cos((k * Math.PI) / 4), z + d * Math.sin((k * Math.PI) / 4)]).find((p) => cellAt(...p) === cellAt(x, z))!;
 
 describe("sập máy chủ", () => {
-  it("A1 do thám một đạo quân, nó về nhà trước khi thám tử tới: advance ném lỗi, máy chủ ngủ dậy là chết hẳn", () => {
+  it("A1 do thám một đạo quân, nó về nhà trước khi thám tử tới: báo mục tiêu đã đi mất, máy chủ ngủ dậy vẫn chạy", () => {
     const an = add("An", 1), binh = Array.from({ length: 6 }, (_, i) => add(`Bình ${"abcdef"[i]}`, 50 + i)).sort((p, q) => dist(q.base, an.base) - dist(p.base, an.base))[0]!;
     expect(r.march(binh.id, 0, near(binh.base, 6), NOON, squad(10))).toBeNull();
     expect(r.scout(an.id, { muc: binh.id * 8 }, NOON + 5 * SEC)).toBeNull();
@@ -56,15 +56,61 @@ describe("sập máy chủ", () => {
     expect(r.armies.size).toBe(0); // về nhà rồi
     const disk = Array.from({ length: REALM_ROWS }, (_, i) => r.row(i)); // nhịp ghi đĩa 15 giây
 
-    expect(() => r.advance(den)).toThrow(TypeError); // SAI. Đúng: không ném, báo "mục tiêu đã đi mất"
-    // World gọi advance ngay trong constructor. Bản trên đĩa còn thám tử đó, nên khởi động lần nào cũng chết,
-    // không vào được cả trang quản trị để nạp bản sao lưu.
+    const lines = vi.spyOn(console, "error");
+    r.advance(den);
+    expect(r.scouts).toEqual([]);
+    expect(r.reports.get(an.id)![0]).toMatchObject({ loai: "do_tham", chu: "Mục tiêu đã đi mất." });
+    // World gọi advance ngay trong constructor. Bản trên đĩa còn thám tử đó, khởi động lúc nào cũng phải qua được
     for (const later of [0, HOUR, 24 * HOUR]) {
       const n = new Realm();
       disk.forEach((d, i) => { if (i !== META_ROW) n.load(i, d); });
       n.start(den + later, 1, 2);
-      expect(() => n.advance(den + later)).toThrow(TypeError); // SAI
+      n.advance(den + later);
+      expect(n.reports.get(an.id)!.some((b) => b.chu === "Mục tiêu đã đi mất.")).toBe(true);
     }
+    expect(lines).not.toHaveBeenCalled();
+    lines.mockRestore();
+  });
+
+  it("một sự kiện bị lỗi thì ghi lại rồi bỏ đúng việc đó, những việc khác vẫn chạy, không lặp mãi", () => {
+    const an = add("An", 1), binh = add("Bình", 2), cuong = add("Cường", 3);
+    type Inside = { happen(a: Army, e: unknown, t: number): void; scouted(s: unknown, t: number): void; fight(t: number): void; guildEvents(e: unknown): void; nightEvents(...e: unknown[]): void };
+    const inside = r as unknown as Inside, lines = vi.spyOn(console, "error").mockImplementation(() => {});
+    const real = inside.happen;
+    guild("Hoa Khai", NOON, cuong); // có bang thì Đạo Kinh Đêm mới chạy
+    // Quân của An tới nơi là lỗi, quân của Bình thì không
+    vi.spyOn(inside, "happen").mockImplementation(function (this: Realm, a, e, t) { if (a.owner === an.id && a.state === "di") throw new Error("hỏng"); real.call(this, a, e, t); });
+    for (const p of [an, binh]) expect(r.march(p.id, 0, near(p.base, 6), NOON, squad(10))).toBeNull();
+    r.advance(NOON + 10 * MIN);
+    expect(lines).toHaveBeenCalledTimes(1);
+    expect(r.armyOf(binh.id, 0)!.state).toBe("dung");
+    expect(r.armyOf(an.id, 0)).toBeUndefined(); // bị gọi về, đã tới nhà
+    expect(an.eco.quan.quyen[0]).toBe(600);
+    // Thám tử lỗi thì mất đúng thám tử đó
+    vi.spyOn(inside, "scouted").mockImplementationOnce(() => { throw new Error("hỏng"); });
+    for (const p of [an, binh]) expect(r.scout(p.id, { muc: BASE_ID + cuong.id }, NOON + 10 * MIN)).toBeNull();
+    r.advance(NOON + 30 * MIN);
+    expect(lines).toHaveBeenCalledTimes(2);
+    expect(r.scouts).toEqual([]);
+    expect([an, binh].filter((p) => r.reports.get(p.id)?.some((b) => b.loai === "do_tham")).length).toBe(1);
+    // Nhịp trận đánh lỗi thì dẹp trận, ai về nhà nấy, không mất quân
+    const camp = [...r.camps.values()].filter((c) => c.tu <= NOON).sort((x, y) => dist([x.x, x.z], binh.base) - dist([y.x, y.z], binh.base))[0]!;
+    vi.spyOn(inside, "fight").mockImplementation(() => { throw new Error("hỏng"); });
+    expect(r.march(binh.id, 0, { muc: camp.id }, NOON + 30 * MIN)).toBeNull();
+    r.advance(NOON + 90 * MIN);
+    expect(r.fighting).toBe(false);
+    expect(binh.eco.quan.quyen[0]).toBe(600);
+    // Đạo Kinh Đêm lỗi thì tối nay nghỉ, mai làm lại
+    vi.spyOn(inside, "nightEvents").mockImplementationOnce(() => { throw new Error("hỏng"); });
+    r.advance(NOON + 30 * HOUR);
+    expect(r.nextEvent()).toBeGreaterThan(NOON + 30 * HOUR);
+    expect(r.night.start).toBeGreaterThan(NOON + 24 * HOUR);
+    // Việc của bang lỗi mà không có cách bỏ: vẫn không lặp mãi
+    vi.spyOn(inside, "guildEvents").mockImplementation(() => { throw new Error("hỏng"); });
+    r.advance(NOON + 20 * 24 * HOUR);
+    expect(r.nextEvent()).toBeGreaterThan(NOON + 20 * 24 * HOUR);
+    expect(lines.mock.calls.length).toBeLessThan(40);
+    vi.restoreAllMocks();
   });
 
   it("A2 mỗi lệnh của người bị đuổi bắt máy chủ tìm đường lại cho mọi kẻ đuổi, tới 19 lần A* mỗi kẻ: 10 tài khoản là nghẽn", () => {
