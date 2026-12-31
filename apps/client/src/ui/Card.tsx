@@ -62,6 +62,12 @@ function verb(g: Game, p: Place, out: boolean, why: string | null): string {
   }
 }
 
+/** Báo trước: đang được bảo hộ mà ra lệnh này thì hết. */
+function PeaceNote({ g, now, place }: { g: Game; now: number; place: Place }) {
+  if (!g.me || Math.max(g.me.bao, g.me.moi) <= now || place.type === "camp" || place.type === "ground") return null;
+  return <p class="bad peace">{place.type === "site" || place.type === "pass" ? "Đưa quân tới đây" : "Đánh người khác"} là hết bảo hộ.</p>;
+}
+
 /** Các nút ra lệnh cho nơi đang chọn: đội nào đi, mất bao lâu. */
 function Orders({ s, a, place }: { s: HudState; a: HudActions; place: Place }) {
   const g = s.game;
@@ -75,6 +81,7 @@ function Orders({ s, a, place }: { s: HudState; a: HudActions; place: Place }) {
   return (
     <div class="orders">
       {note}
+      {(thief || !why) && <PeaceNote g={g} now={s.now} place={place} />}
       {thief && <button type="button" class="solid book" disabled={s.sending} onClick={() => a.steal(s.choices[0]!)}>Lấy tàn quyển<small>Đứng chờ {NIGHT.grabMs / 1000} giây rồi mang về, mất {duration(s.choices[0]!.plan.ms)} để tới nơi</small></button>}
       {(!why || visit) && s.choices.map((c, i) => {
         const men = c.army ? sum(c.army.quan!) : sum(c.muster!.quan);
@@ -96,7 +103,7 @@ function Gather({ s, a, place }: { s: HudState; a: HudActions; place: Place }) {
   if (!g.guild.bang || (place.type !== "camp" && place.type !== "base" && place.type !== "site" && place.type !== "pass")) return null;
   if (place.type === "base" ? g.isMate(place.id) : place.type !== "camp" && g.sites[place.id]?.guild === g.guild.bang.id) return null;
   if (barred(g, place, s.now) && barred(g, place, s.now + 600_000)) return null;
-  return <RallyStart disabled={s.sending || !g.freeSlots(s.now).length} onStart={a.gather} />;
+  return <>{barred(g, place, s.now) && <PeaceNote g={g} now={s.now} place={place} />}<RallyStart disabled={s.sending || !g.freeSlots(s.now).length} onStart={a.gather} /></>;
 }
 
 const ScoutButton = ({ s, a }: { s: HudState; a: HudActions }) => {
@@ -183,7 +190,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     go = !mine;
     body = mine ? (
       <>
-        {safe > s.now && <p>Đang được bảo hộ, còn {duration(safe - s.now)}. Tự đi đánh người khác thì hết bảo hộ.</p>}
+        {safe > s.now && <p>Đang được bảo hộ, còn {duration(safe - s.now)}. Tự đi đánh người khác, hay tới danh sơn và cửa ải, thì hết bảo hộ.</p>}
         <button type="button" class="solid" onClick={() => a.openSect("cong_trinh")}>Vào tổng đàn</button>
         {s.hasCode && <button type="button" class="link" onClick={a.openCode}>Xem mã khôi phục</button>}
       </>
@@ -205,10 +212,11 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
           : <p>Khoảng {range(q.khoang!)} người{q.tuong && `, do ${HEROES[q.tuong].name} dẫn đầu`}.</p>}</div>
         {g.hasBook(q.id) && <p class="good">Đang mang một tàn quyển{mine ? ". Về tới nhà thì ghi điểm" : g.isMate(q.owner) ? "" : ". Hạ được thì sách rơi lại"}.</p>}
         {q.doi && <p>Có phần của {q.doi.map(([id]) => (id === g.me?.id ? "bạn" : g.people.get(id)?.[1] ?? "người khác")).join(", ")}.</p>}
-        {led && <p class="note">Quân của bạn đi theo chủ xướng, đánh xong sẽ tự về.</p>}
+        {led && <p class="note">Quân của bạn đi theo chủ xướng, đánh xong sẽ tự về. Chủ xướng đi nơi khác thì quân của bạn cũng tự về.</p>}
+        {led && q.state !== "danh" && q.state !== "ve" && <div class="orders"><button type="button" class="ghost" disabled={s.sending} onClick={() => a.recall(slot)}>Rút phần quân của bạn</button></div>}
         {guarding && slot === null && !g.isMate(q.owner) && <p class="note">Quân đang giữ {siteInfo(q.muc! - POST_ID)!.name}. Muốn đánh thì đánh vào nơi đó.</p>}
         {mine && !q.thua && q.state !== "ve" && <p class="note">Chạm vào bản đồ, trại hoặc quân địch để ra lệnh tiếp.</p>}
-        {mine && q.state !== "ve" && <button type="button" class="solid" disabled={s.sending} onClick={() => a.recall(q.slot)}>Rút quân về tổng đàn</button>}
+        {mine && q.state !== "ve" && <div class="orders"><button type="button" class="solid" disabled={s.sending} onClick={() => a.recall(q.slot)}>Rút quân về tổng đàn</button></div>}
       </>
     );
   } else {
@@ -216,8 +224,13 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     const book = g.scroll?.sach.place, here = !!book && Math.hypot(book[0] - place.x, book[1] - place.z) < 0.5;
     title = here ? "Bí kíp" : where(place.x, place.z);
     kind = here ? `Ở ${where(place.x, place.z)}. Tới nơi rồi đứng yên thì nhặt được` : `Điểm đến ${Math.round(place.x)}, ${Math.round(place.z)}`;
-    const left = SECTS[g.me.sect].traps - g.traps.filter((b) => b.cuaToi && b.het > s.now).length;
-    body = SECTS[g.me.sect].traps > 0 && <button type="button" class="ghost" disabled={s.sending || left <= 0} onClick={a.trap}>{left > 0 ? `Đặt bẫy ở đây (còn ${left})` : "Đã đặt hết bẫy"}</button>;
+    const nap = g.me.nap.filter((den) => den > s.now), left = SECTS[g.me.sect].traps - g.traps.filter((b) => b.cuaToi && b.het > s.now).length - nap.length;
+    body = SECTS[g.me.sect].traps > 0 && (
+      <>
+        <button type="button" class="ghost" disabled={s.sending || left <= 0} onClick={a.trap}>{left > 0 ? `Đặt bẫy ở đây (còn ${left})` : nap.length ? `Đang lắp lại bẫy, còn ${duration(Math.min(...nap) - s.now)}` : "Đã đặt hết bẫy"}</button>
+        <p class="note under">{left > 0 && nap.length ? `Đang lắp lại ${nap.length} bẫy, còn ${duration(Math.min(...nap) - s.now)}.` : `Đặt xong ${CONFIG.trap.armMs / 1000} giây sau mới có hiệu lực.`}</p>
+      </>
+    );
   }
   return (
     <section class="card" aria-label={title}>

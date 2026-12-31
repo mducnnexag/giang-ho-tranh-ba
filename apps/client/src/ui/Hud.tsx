@@ -141,7 +141,7 @@ function Guild({ s, a }: { s: HudState; a: HudActions }) {
   const g = s.game, me = g.me!, online = new Set(g.guild.online);
   if (!g.night) return null;
   return (
-    <GuildPanel now={s.now} me={me.id} guild={g.guild.bang} list={g.guilds} help={g.guild.nho} rallies={g.guild.hoi} sites={g.sites} sitesOpen={g.season?.pha.co.danhSon ?? true} night={g.night} freeSlots={g.freeSlots(s.now)} on={a.guild}
+    <GuildPanel now={s.now} me={me.id} guild={g.guild.bang} list={g.guilds} help={g.guild.nho} rallies={g.guild.hoi} sites={g.sites} sitesOpen={g.season?.pha.co.danhSon ?? true} night={g.night} freeSlots={g.freeSlots(s.now)} safe={Math.max(me.bao, me.moi)} on={a.guild}
       player={(id) => { const p = g.people.get(id); return p ? { name: p[1], sect: p[2], base: [p[3], p[4]], online: online.has(id) } : null; }}
       jobs={me.eco.xay.map((j) => ({ viec: j.ct, total: j.t1 - j.t0, end: j.t1 }))} jobName={(v) => BUILDINGS[v as BuildingId]?.name ?? v}
       targetName={(muc) => { const t = targetName(g, muc) ?? "mục tiêu"; return t[0]!.toLocaleUpperCase("vi") + t.slice(1); }} />

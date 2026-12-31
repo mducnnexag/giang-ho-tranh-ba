@@ -246,7 +246,7 @@ const actions: HudActions = {
   },
   trap: () => {
     const d = destination(state.picked);
-    if (d) void order({ t: "datBay", dich: d.at }, "Đã đặt bẫy. Chỉ mình bạn thấy.");
+    if (d) void order({ t: "datBay", dich: d.at }, `Đã đặt bẫy, ${CONFIG.trap.armMs / 1000} giây nữa có hiệu lực. Chỉ mình bạn thấy.`);
   },
   openMuster: () => set({ panel: "chon_quan" }),
   openReports: () => set({ panel: state.panel === "bao_cao" ? null : "bao_cao" }),
@@ -272,7 +272,7 @@ const actions: HudActions = {
     open: (tab) => set({ tab }),
     close: () => set({ panel: null }),
     upgrade: (ct) => void manage({ t: "xay", ct }),
-    cancel: (ct) => void manage({ t: "huyXay", ct }, "Đã hủy, tài nguyên hoàn đủ."),
+    cancel: (ct) => void manage({ t: "huyXay", ct }, "Đã hủy. Tài nguyên trả về kho, kho đầy thì không nhận thêm."),
     train: (he, bac, so) => void manage({ t: "luyen", he, bac, so }),
     heal: (so) => void manage({ t: "chua", so }),
     recruit: (id) => void manage({ t: "chieuMo", id }, `${HEROES[id].name} đã theo bạn.`),

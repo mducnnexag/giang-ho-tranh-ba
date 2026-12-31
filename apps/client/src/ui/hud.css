@@ -40,6 +40,7 @@
 }
 @media (max-width: 560px) {
   #hud { --edge: 8px; --gap: 8px; --row: calc(var(--bottom) + var(--dock) + 10px); }
+  .card { max-height: max(calc(100dvh - var(--row) - 232px), 62dvh); } /* không che hàng tên phái và bí kíp */
   .top { max-width: calc(100vw - 170px); }
   .armies .pill { max-width: 146px; }
   .dock { left: 8px; }
