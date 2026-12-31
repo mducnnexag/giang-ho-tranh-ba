@@ -107,7 +107,7 @@ const actions: HudActions = {
     world.rig.goTo("near", b[0], b[1]);
   },
   goArmy: () => {
-    const a = game.mine(net!.now()), at = a && world.armyPosition(a.id);
+    const a = game.myArmies(net!.now())[0], at = a && world.armyPosition(a.id);
     if (!a || !at) return actions.goHome();
     world.pick({ type: "army", id: a.id });
     world.rig.goTo("near", at.x, at.z);

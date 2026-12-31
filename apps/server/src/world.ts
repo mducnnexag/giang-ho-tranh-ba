@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { REALM_ROWS, Realm, type Area, type RealmError } from "@giang-ho/core";
-import { PING, PONG, PROTOCOL_VERSION, difference, meView, parseClientMessage, snapshot, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
+import { REALM_ROWS, Realm, type Area } from "@giang-ho/core";
+import { PING, PONG, PROTOCOL_VERSION, applyOrder, meView, parseClientMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
 import { Bucket, savePeriod, today, type DayCount } from "./guard";
 import type { Env } from "./index";
 
@@ -24,6 +24,8 @@ const MAX_SOCKETS = 400;
 const MAX_WRONG_INVITES = 20;
 /** Gửi thay đổi cho mọi người tối đa mỗi giây một lần */
 const BROADCAST_MS = 1000;
+/** Đang có trận thì chạy bằng hẹn giờ mỗi giây. Báo thức này chỉ để phòng khi bị đẩy khỏi bộ nhớ giữa trận */
+const BATTLE_ALARM_MS = 30_000;
 
 async function sha256(text: string): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -40,9 +42,9 @@ export class World extends DurableObject<Env> {
   private metaDirty = false;
   private readonly born = Date.now();
   private readonly buckets = new WeakMap<WebSocket, Bucket>();
-  private readonly newBases = new Set<number>();
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private castTimer: ReturnType<typeof setTimeout> | undefined;
+  private beatTimer: ReturnType<typeof setTimeout> | undefined;
   private lastCast = 0;
   private alarmAt: number | null = null;
 
@@ -56,6 +58,7 @@ export class World extends DurableObject<Env> {
         else this.realm.load(id, data);
       }
       this.alarmAt = await ctx.storage.getAlarm();
+      this.realm.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
       this.realm.advance(Date.now());
       this.settle();
     });
@@ -90,13 +93,12 @@ export class World extends DurableObject<Env> {
       return this.settle();
     }
     if (s.phien && this.realm.isRepeat(s.id, s.phien, m.n)) return this.send(ws, { t: "xong", n: m.n });
-    const error = m.t === "hanhQuan" ? this.realm.march(s.id, m.doi, m.dich, now) : this.realm.recall(s.id, m.doi, now);
+    const error = applyOrder(this.realm, s.id, m, now);
     if (error) this.fail(ws, m.n, error);
     else {
       if (s.phien) this.realm.markDone(s.id, s.phien, m.n);
       // Người ra lệnh thấy quân mình đi ngay, không chờ nhịp gửi chung cho mọi người
-      const own = difference(this.realm, s.id, s.o ?? null, this.realm.changed, []);
-      if (own) this.send(ws, own);
+      for (const u of updates(this.realm, s.id, s.o ?? null)) this.send(ws, u);
       this.send(ws, { t: "xong", n: m.n });
     }
     this.settle();
@@ -131,7 +133,6 @@ export class World extends DurableObject<Env> {
     if (this.realm.players.size > before) {
       this.meta.dem!.tao[s.ip] = (this.meta.dem!.tao[s.ip] ?? 0) + 1;
       this.metaDirty = true;
-      this.newBases.add(p.id);
       this.save(); // tài khoản mới thì ghi ngay, không chờ nhịp
     }
     this.enter(ws, { ...s, id: p.id }, m.n);
@@ -142,6 +143,7 @@ export class World extends DurableObject<Env> {
   private enter(ws: WebSocket, s: Session, n: number): void {
     ws.serializeAttachment(s);
     this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: this.online(), thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id) });
+    if (s.id !== undefined) this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });
     this.castOnline(ws);
   }
 
@@ -153,16 +155,23 @@ export class World extends DurableObject<Env> {
     this.castOnline(ws);
   }
 
-  /** Báo thức reo khi có đạo quân tới nơi. */
+  /** Báo thức reo khi có việc tới giờ: quân tới nơi, thám tử về, trận đánh đang dở. */
   override async alarm(): Promise<void> {
     this.alarmAt = null;
     this.realm.advance(Date.now());
     this.settle();
   }
 
+  /** Một nhịp trận đánh. Có người đang xem thì chạy đều mỗi giây, không ai xem thì để báo thức tính bù. */
+  private beat(): void {
+    this.beatTimer = undefined;
+    this.realm.advance(Date.now());
+    this.settle();
+  }
+
   /** Sau mỗi thay đổi: hẹn báo tin, hẹn ghi ổ đĩa, đặt lại báo thức. */
   private settle(): void {
-    if ((this.realm.changed.size || this.newBases.size) && !this.castTimer) {
+    if (!this.realm.news.empty && !this.castTimer) {
       const wait = Math.max(0, this.lastCast + BROADCAST_MS - Date.now());
       if (wait) this.castTimer = setTimeout(() => this.cast(), wait);
       else this.cast();
@@ -170,6 +179,10 @@ export class World extends DurableObject<Env> {
     const base = Number(this.env.NHIP_LUU ?? 15), period = savePeriod(base, this.written().dong);
     if ((this.realm.dirty.size || this.metaDirty) && !this.saveTimer) this.saveTimer = setTimeout(() => this.save(), period * 1000);
     let next = this.realm.nextEvent();
+    if (this.realm.fighting) {
+      if (!this.beatTimer && this.ctx.getWebSockets().length) this.beatTimer = setTimeout(() => this.beat(), Math.max(0, next! - Date.now()));
+      next = Date.now() + BATTLE_ALARM_MS;
+    }
     // Đặt báo thức cũng tính là một dòng ghi. Sắp hết hạn mức thì reo thưa, kết quả vẫn đúng vì tính theo giờ
     if (next !== null && period > base) next = Math.max(next, Date.now() + period * 1000);
     // Báo thức đặt sớm hơn thì cứ để nó reo, thức dậy không có gì làm cũng rẻ hơn một lần ghi
@@ -206,16 +219,14 @@ export class World extends DurableObject<Env> {
   private cast(): void {
     clearTimeout(this.castTimer ?? null);
     this.castTimer = undefined;
-    if (!this.realm.changed.size && !this.newBases.size) return;
+    if (this.realm.news.empty) return;
     this.lastCast = Date.now();
     for (const ws of this.ctx.getWebSockets()) {
       const s = ws.deserializeAttachment() as Session | null;
       if (s?.id === undefined) continue;
-      const m = difference(this.realm, s.id, s.o ?? null, this.realm.changed, this.newBases);
-      if (m) this.send(ws, m);
+      for (const m of updates(this.realm, s.id, s.o ?? null)) this.send(ws, m);
     }
-    this.realm.changed.clear();
-    this.newBases.clear();
+    this.realm.news.clear();
   }
 
   /** Số người chơi đang online. Một người mở nhiều cửa sổ chỉ tính một. */
@@ -235,7 +246,7 @@ export class World extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) if (ws !== except) this.send(ws, { t: "online", online });
   }
 
-  private fail(ws: WebSocket, n: number | null, ma: ErrorCode | RealmError): void {
+  private fail(ws: WebSocket, n: number | null, ma: ErrorCode): void {
     this.send(ws, { t: "loi", n, ma });
   }
 

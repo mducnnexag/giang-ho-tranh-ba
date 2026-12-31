@@ -170,7 +170,7 @@ describe("hai người đánh nhau", () => {
 
   it("người thứ ba nhảy vào trận đang đánh, bên bị hội đồng quay sang đánh tiếp người còn lại", () => {
     const { a, b, B } = setup(5);
-    const c = add(r, "Chi", "duong_mon", NOON, 3), C = stand(r, c, near(B.path[0]!, 12, 2), 600, NOON);
+    const c = add(r, "Chi", "duong_mon", NOON, 3), C = stand(r, c, near(B.path[0]!, 6, 2), 600, NOON);
     r.march(a.id, 0, { muc: B.id }, NOON);
     r.advance(NOON + 12_000);
     expect(r.armyOf(b.id, 0)!.f).not.toBeNull();
@@ -319,8 +319,8 @@ it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt, kể c�
     const target = k < 0.35 ? foe : k < 0.5 ? BASE_ID + 1 + Math.floor(rng() * 18) : CAMP_ID + Math.floor(rng() * 116);
     if (k < 0.6) both((r) => { const e = r.march(id, 0, { muc: target }, now); seen.add(e ?? "danh"); return e; });
     else if (k < 0.75) both((r) => r.march(id, 0, spot, now));
-    else if (k < 0.85) both((r) => { const e = r.recall(id, 0, now); seen.add(e ?? "rut"); return e; });
-    else if (k < 0.93) both((r) => { const e = r.setTrap(id, r.players.get(id)!.base, now); seen.add(e ?? "bay"); return e; });
+    else if (k < 0.8) both((r) => { const e = r.recall(id, 0, now); seen.add(e ?? "rut"); return e; });
+    else if (k < 0.93) both((r) => { const e = r.setTrap(id, [r.players.get(id)!.base[0] + Math.cos(until) * 7, r.players.get(id)!.base[1] + Math.sin(until) * 7], now); seen.add(e ?? "bay"); return e; });
     else both((r) => r.scout(id, { muc: target }, now));
     both(dump(now));
     for (const p of awake.players.values()) expect(countTroops(p.eco.quan)).toBeGreaterThanOrEqual(0);

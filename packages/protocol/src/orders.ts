@@ -1,0 +1,19 @@
+import { cancelUpgrade, claimQuest, heal, recruit, swapQuest, train, upgrade, type BuildingId, type HeroId, type Muster, type Realm } from "@giang-ho/core";
+import type { ErrorCode, OrderMessage } from "./index";
+
+/** Thi hành một lệnh. Dùng chung cho máy chủ thật và bản chơi thử, nên hai bên luôn cùng một luật. */
+export function applyOrder(r: Realm, me: number, m: OrderMessage, now: number): ErrorCode | null {
+  switch (m.t) {
+    case "hanhQuan": return r.march(me, m.doi, m.dich, now, m.quan as Muster | undefined);
+    case "rutQuan": return r.recall(me, m.doi, now);
+    case "datBay": return r.setTrap(me, m.dich, now);
+    case "doTham": return r.scout(me, m.dich, now);
+    case "xay": return r.manage(me, now, (e) => upgrade(e, m.ct as BuildingId, now));
+    case "huyXay": return r.manage(me, now, (e) => cancelUpgrade(e, m.ct as BuildingId, now));
+    case "luyen": return r.manage(me, now, (e) => train(e, m.he, m.bac, m.so, now));
+    case "chua": return r.manage(me, now, (e) => heal(e, m.so, now));
+    case "nhanThuong": return r.manage(me, now, (e) => claimQuest(e, now));
+    case "doiViec": return r.manage(me, now, (e) => swapQuest(e, now));
+    case "chieuMo": return r.manage(me, now, (e) => recruit(e, m.id as HeroId, now));
+  }
+}

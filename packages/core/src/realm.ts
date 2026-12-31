@@ -1,7 +1,7 @@
 import { CAMP_SLOTS, campTroops, placeCamp } from "./camps";
 import { NO_MODS, casualties, countTroops, defeated, makeFighter, share, tick, troopsOf, type Fighter, type Ground, type Mods, type Part, type Tiers, type Troops } from "./combat";
 import { CONFIG, SECTS, TROOPS, TROOP_IDS, marchSpeed, type SectId, type TroopId } from "./config";
-import { addWounded, advanceEconomy, armyCapacity, armySlots, grant, loseTroops, newEconomy, noteQuest, plunder, resourcesAt, returnTroops, takeTroops, type QuestEvent } from "./economy";
+import { addWounded, advanceEconomy, armyCapacity, armySlots, grant, loseTroops, newEconomy, noteQuest, plunder, resourcesAt, returnTroops, takeTroops, type EconomyError, type QuestEvent } from "./economy";
 import { banditReward } from "./economy-config";
 import { heroMods, heroSpells, type HeroId, type OwnedHero } from "./heroes";
 import { inWarHours, vnDay } from "./hours";
@@ -83,20 +83,20 @@ export class News {
   readonly trai = new Set<number>();
   /** Người có tài nguyên, quân ở nhà hay bảo hộ vừa đổi */
   readonly toi = new Set<number>();
-  /** Danh sách bẫy đổi, ai thấy bẫy nào thì phải tính lại */
-  bay = false;
+  /** Người có danh sách bẫy nhìn thấy vừa đổi. Người khác KHÔNG được báo, để không lộ là có bẫy vừa đặt */
+  readonly bay = new Set<number>();
   readonly baoCao: [player: number, Report][] = [];
   /** Trận đánh vừa qua một nhịp */
   nhip = false;
   /** Bên vừa tung tuyệt kỹ */
   readonly chieu = new Set<number>();
   get empty(): boolean {
-    return !this.quan.size && !this.nha.size && !this.trai.size && !this.toi.size && !this.bay && !this.baoCao.length && !this.nhip;
+    return !this.quan.size && !this.nha.size && !this.trai.size && !this.toi.size && !this.bay.size && !this.baoCao.length && !this.nhip;
   }
   clear(): void {
-    for (const s of [this.quan, this.nha, this.trai, this.toi, this.chieu]) s.clear();
+    for (const s of [this.quan, this.nha, this.trai, this.toi, this.chieu, this.bay]) s.clear();
     this.baoCao.length = 0;
-    this.bay = this.nhip = false;
+    this.nhip = false;
   }
 }
 
@@ -245,9 +245,17 @@ export class Realm {
   }
 
   /** Kinh tế của một người, đã tính tới giờ này. */
-  private eco(p: Player, now: number): Player["eco"] {
+  eco(p: Player, now: number): Player["eco"] {
     advanceEconomy(p.eco, now);
     return p.eco;
+  }
+
+  /** Lệnh kinh tế: chạy trên kinh tế của người này rồi báo có thay đổi. */
+  manage(owner: number, now: number, f: (e: Player["eco"]) => EconomyError | null): EconomyError | null {
+    this.advance(now);
+    const p = this.players.get(owner)!, error = f(this.eco(p, now));
+    this.touchPlayer(p);
+    return error;
   }
 
   private quest(owner: number, e: QuestEvent, now: number): void {
@@ -765,14 +773,15 @@ export class Realm {
     const close = dist(p.base, at) <= C.fromBase || [...this.armies.values()].some((a) => a.owner === owner && dist(this.at(a, now), at) <= C.fromArmy);
     if (!close) return "bay_qua_xa";
     if (this.bases(owner).some((b) => dist(b, at) < C.fromOthers)) return "bay_qua_gan";
-    this.traps.push({ id: this.serial++, owner, x: at[0], z: at[1], tu: now, het: now + C.lifeMs });
-    this.trapsChanged();
+    const trap: Trap = { id: this.serial++, owner, x: at[0], z: at[1], tu: now, het: now + C.lifeMs };
+    this.traps.push(trap);
+    this.trapsChanged([trap]);
     return null;
   }
 
-  private trapsChanged(): void {
+  private trapsChanged(which: Trap[]): void {
     this.dirty.add(WORLD_ROW);
-    this.news.bay = true;
+    for (const b of which) for (const p of this.players.values()) if (b.owner === p.id || p.thay.includes(b.id)) this.news.bay.add(p.id);
     for (const a of this.armies.values()) this.schedule(a);
   }
 
@@ -800,7 +809,7 @@ export class Realm {
     a.speed = this.speedOf(a, t);
     this.touch(a);
     this.rechase(a.id, t);
-    this.trapsChanged();
+    this.trapsChanged([trap]);
     this.report(a.owner, { luc: t, loai: "bay", o: at, thang: false, chu: `Dính bẫy cơ quan, ${lost} đệ tử bị thương và cả đội đi chậm lại.` });
     this.report(trap.owner, { luc: t, loai: "bay", o: [trap.x, trap.z], thang: true, chu: `Quân của ${victim.name} dính bẫy, ${lost} đệ tử bị thương.` });
   }
@@ -827,7 +836,8 @@ export class Realm {
     const found = this.traps.filter((b) => b.owner !== s.owner && dist([b.x, b.z], at) <= CONFIG.scout.radius);
     const alive = new Set(this.traps.map((b) => b.id));
     p.thay = [...new Set([...p.thay.filter((id) => alive.has(id)), ...found.map((b) => b.id)])];
-    if (found.length) this.news.bay = true;
+    if (found.length) this.news.bay.add(p.id);
+    this.dirty.add(p.id % PLAYER_ROWS);
     let tham: Report["tham"] = { ten: "", phai: null, quan: null, bay: found.length };
     if (army) {
       const o = this.players.get(army.owner)!, quan = troopsOf("quyen", [0, 0, 0]);
@@ -891,10 +901,10 @@ export class Realm {
       else if (spy) this.scouted(spy, when);
       else this.happen(this.armies.get(who)!, this.events.get(who)!, when);
     }
-    if (this.traps.some((b) => b.het <= now)) {
+    const old = this.traps.filter((b) => b.het <= now);
+    if (old.length) {
       this.traps = this.traps.filter((b) => b.het > now);
-      this.dirty.add(WORLD_ROW);
-      this.news.bay = true;
+      this.trapsChanged(old);
     }
   }
 
