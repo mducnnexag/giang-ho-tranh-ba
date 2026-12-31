@@ -50,6 +50,9 @@ function regionTexture(): THREE.DataTexture {
   return t;
 }
 
+/** Số khoảng trống cho quân mở được cùng lúc */
+export const GLADES = 24;
+
 /** Biến dùng chung cho mọi vật liệu trong cảnh. */
 export const env = {
   uTime: { value: 0 },
@@ -60,6 +63,9 @@ export const env = {
   uMist: { value: new THREE.Color(MIST) },
   uNoise: { value: null as THREE.DataTexture | null },
   uRegions: { value: null as THREE.DataTexture | null },
+  /** Những khoảng cây phải thấp xuống để lộ quân: x, z, bán kính, đã mở được bao nhiêu (0 tới 1) */
+  uGlades: { value: Array.from({ length: GLADES }, () => new THREE.Vector4()) },
+  uGladeCount: { value: 0 },
 };
 
 export function initAtmosphere(): void {
@@ -94,16 +100,29 @@ const VERTEX_WORLD = /* glsl */ `
   vWorld = (modelMatrix * wPos).xyz;
 `;
 
+/** Cây trong khoảng trống thu nhỏ về gốc. Càng gần tâm càng thấp, giữa khoảng thì mất hẳn. */
+const VERTEX_GLADE = /* glsl */ `
+  #ifdef USE_INSTANCING
+    float keep = 1.0;
+    for (int i = 0; i < uGladeCount; i++) {
+      vec4 g = uGlades[i];
+      keep = min(keep, 1.0 - g.w * (1.0 - smoothstep(g.z * 0.82, g.z * 1.12, distance(instanceMatrix[3].xz, g.xy))));
+    }
+    transformed *= keep;
+  #endif
+`;
+
 /**
  * Gắn sương vào một vật liệu có sẵn của Three.js.
- * wind = lay theo gió, regions = màu lãnh thổ khi nhìn xa, tint = màu riêng chỉ nhuộm phần sơn trắng.
+ * wind = lay theo gió, regions = màu lãnh thổ khi nhìn xa, tint = màu riêng chỉ nhuộm phần sơn trắng,
+ * glade = thấp xuống ở chỗ có quân cần nhìn thấy.
  */
-export function withAtmosphere<T extends THREE.Material>(mat: T, opts: { wind?: boolean; regions?: boolean; tint?: boolean } = {}): T {
+export function withAtmosphere<T extends THREE.Material>(mat: T, opts: { wind?: boolean; regions?: boolean; tint?: boolean; glade?: boolean } = {}): T {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, env);
     s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\n varying vec3 vWorld;\n uniform float uTime;")
-      .replace("#include <project_vertex>", VERTEX_WORLD);
+      .replace("#include <common>", `#include <common>\n varying vec3 vWorld;\n uniform float uTime;${opts.glade ? `\n uniform vec4 uGlades[${GLADES}];\n uniform int uGladeCount;` : ""}`)
+      .replace("#include <project_vertex>", (opts.glade ? VERTEX_GLADE : "") + VERTEX_WORLD);
     if (opts.tint) {
       s.vertexShader = s.vertexShader.replace("#include <color_vertex>", "vColor = vec4(mix(color, instanceColor.rgb * color, step(2.9, color.r + color.g + color.b)), 1.0);");
     }

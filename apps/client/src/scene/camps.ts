@@ -6,7 +6,7 @@ import type { Ground } from "./ground";
 import { camp, campColor, campLite, campRadius, campScale, campTop, TIERS, tierOf } from "./houses";
 import type { Labels } from "./labels";
 import { Pool, reach } from "./pool";
-import type { Clearing } from "./scatter";
+import { opening, type Clearing } from "./scatter";
 import { merge, paint } from "./shapes";
 
 const WHITE = 0xffffff, DARK = 0x3a2b22, PURPLE = 0x8f7bd8, SPOTTED = 0xe0523c;
@@ -55,7 +55,7 @@ export class Camps {
       this.labels.set(key, { place: { type: "camp", id: c.id }, text: `Trại cấp ${c.cap}`, kind: "camp", pos: new THREE.Vector3(c.x, this.ground.at(c.x, c.z) + campTop(c.cap), c.z), levels: ["near"], rank: 70 });
     }
     this.labels.prune("camp", keep);
-    this.onMoved(live.map((c) => ({ x: c.x, z: c.z, r: campRadius(c.cap) + 0.7 })));
+    this.onMoved(live.map((c) => opening(c.x, c.z, campRadius(c.cap) + 1, 2.4)));
   }
 
   update(game: Game, now: number, rig: CameraRig, frustum: THREE.Frustum): void {

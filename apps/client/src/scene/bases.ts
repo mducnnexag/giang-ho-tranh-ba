@@ -7,11 +7,11 @@ import type { Ground } from "./ground";
 import { hall, hallLite, hallTop, roofColor, TIERS, tierOf, type Tier } from "./houses";
 import type { Labels } from "./labels";
 import { Pool, reach } from "./pool";
-import type { Clearing } from "./scatter";
+import { opening, type Clearing } from "./scatter";
 import { paint } from "./shapes";
 
-/** Khoảng trống quanh tổng đàn, không có cây */
-const CLEAR = 4.2;
+/** Khoảng trống quanh tổng đàn không có cây, và phần lấn thêm về phía camera */
+const CLEAR = 4.3, CLEAR_SOUTH = 2.6;
 /** Xa hơn mức này, hoặc ngoài chừng này nhà gần tâm nhìn nhất, thì vẽ bản nhẹ */
 const FULL = 58, FULL_MAX = 14;
 
@@ -50,7 +50,7 @@ export class Bases {
       this.labels.set(key, { place: { type: "base", id: b.id }, text: game.bases.get(b.id)!.name, kind: `base${b.mine ? " mine" : ""}${b.wanted ? " wanted" : ""}`, pos: new THREE.Vector3(b.x, b.y + hallTop(b.tier), b.z), levels: b.mine || b.wanted ? ["near", "mid", "far"] : ["near", "mid"], rank: b.mine ? 5 : b.wanted ? 10 : 50 });
     }
     this.labels.prune("base", keep);
-    this.onMoved(this.items.map((b) => ({ x: b.x, z: b.z, r: CLEAR })));
+    this.onMoved(this.items.map((b) => opening(b.x, b.z, CLEAR, CLEAR_SOUTH)));
   }
 
   update(game: Game, rig: CameraRig, frustum: THREE.Frustum): void {

@@ -11,6 +11,7 @@ import type { Labels } from "./labels";
 import { blow, Crowd, footShadows, manMaterial, SOLDIERS, type Hero, type Models, type Soldier } from "./models";
 import { Pool, reach } from "./pool";
 import { Routes, type Route } from "./routes";
+import { Glades } from "./scatter";
 import { merge, paint } from "./shapes";
 
 const WHITE = 0xffffff, GOLD = 0xd8b464, POLE = 0x5b3b2a;
@@ -54,6 +55,7 @@ export class Armies {
   private readonly rings: Pool;
   private readonly bars = new Bars();
   private readonly effects = new Effects();
+  private readonly glades = new Glades();
   /** Danh sách trận đã vẽ hiệu ứng, để mỗi nhịp chỉ vẽ một lần */
   private beat: unknown = null;
   private readonly a = new THREE.Vector3();
@@ -169,14 +171,17 @@ export class Armies {
       }
       const mine = a.owner === game.me?.id, size = mine ? 1.2 : 1;
       m.pos.set(p.x, home ? -999 : y + 2.7 * flagScale * size, p.z);
+      const moving = a.path.length > 1 && now < arrivalTime(a), off = (p.x - o.x) ** 2 + (p.z - o.z) ** 2;
+      // Đang đánh, đứng yên hoặc được chọn thì rừng quanh đó thấp xuống. Quân đi ngang qua thì thôi, kẻo rừng nhấp nhô theo
+      if (!home && !far && (a.state === "danh" || !moving || a.id === this.selected)) this.glades.want(a.id, p.x, p.z, off);
       this.sphere.center.set(p.x, y, p.z);
       if (home || !frustum.intersectsSphere(this.sphere)) continue;
       // Ra khỏi cổng thì hiện dần, về tới cổng thì ẩn dần, không giẫm lên nhà
       const b = game.bases.get(a.owner);
       const show = b ? THREE.MathUtils.smoothstep(Math.hypot(b.x - p.x, b.z - p.z), CONFIG.base.radius * 0.6, CONFIG.base.radius * 1.15) : 1;
       if (show < 0.02) continue;
-      const color = SECTS[a.sect].color, moving = a.path.length > 1 && now < arrivalTime(a);
-      const cos = Math.cos(m.turn), sin = Math.sin(m.turn), off = (p.x - o.x) ** 2 + (p.z - o.z) ** 2, men = (off <= sharp ? this.full : this.lite)[a.sect];
+      const color = SECTS[a.sect].color;
+      const cos = Math.cos(m.turn), sin = Math.sin(m.turn), men = (off <= sharp ? this.full : this.lite)[a.sect];
       const put = (along: number, side: number, i: number) => {
         // Đang đánh thì từng người lấy đà, lao lên bổ xuống rồi lùi lại
         const [arm, lunge] = foe ? blow((time * 0.85 + i * 0.377) % 1) : [0, 0], phase = time * 7 + i * 1.9;
@@ -193,6 +198,7 @@ export class Armies {
       if (mine || a.id === this.selected) this.rings.add(p.x, y + 0.15, p.z, 0, near ? 1 : manScale * (far ? 0.75 : 0.8), a.id === this.selected ? 0xffd86b : MINE);
     }
     if (near) this.bandits(game, now, manScale, time, frustum, full ? reach(game.camps.values(), o, DENS) : -1, o);
+    this.glades.update(dt);
     this.rest(game);
     this.fights(game, now, w, h);
     this.effects.update(performance.now(), rig);

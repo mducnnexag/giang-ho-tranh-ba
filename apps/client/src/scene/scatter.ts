@@ -1,7 +1,7 @@
 import { MAP, createRng, hash2 } from "@giang-ho/core";
 import * as THREE from "three";
 import { KIND, kindAt, sample, type TerrainData } from "../map-data";
-import { withAtmosphere } from "./atmosphere";
+import { GLADES, env, withAtmosphere } from "./atmosphere";
 import { biomeOf, filledRegions, type PlantType } from "./biomes";
 import { merge, paint } from "./shapes";
 
@@ -46,6 +46,57 @@ interface Bucket {
 /** Một chỗ không có cây */
 export interface Clearing { x: number; z: number; r: number }
 
+/**
+ * Khoảng trống quanh một vật bán kính r. Camera nhìn từ phía nam (z lớn) và nghiêng 48 độ,
+ * nên cây phía nam cách vật vài ô vẫn che nó: khoảng trống lấn thêm về phía đó.
+ */
+export const opening = (x: number, z: number, r: number, south: number): Clearing => ({ x, z: z + south / 2, r: r + south / 2 });
+
+/** Quân đứng trong rừng: mở khoảng này, và lấn thêm về phía camera chừng này */
+const GLADE = 3.4, GLADE_SOUTH = 2.2;
+/** Mở nhanh, khép chậm hơn một chút. Tính bằng giây */
+const GLADE_OPEN = 0.45, GLADE_CLOSE = 1.1;
+
+/**
+ * Những khoảng rừng tạm mở ra quanh quân. Chỉ đổi vài con số gửi cho shader:
+ * không thêm lệnh vẽ, không đụng tới danh sách cây.
+ */
+export class Glades {
+  private readonly open = new Map<number, { x: number; z: number; k: number; on: boolean }>();
+  private wanted: { id: number; x: number; z: number; d: number }[] = [];
+
+  /** Gọi mỗi khung hình cho mọi đạo quân cần nhìn rõ. d = cách tâm nhìn bao xa, gần thì được ưu tiên. */
+  want(id: number, x: number, z: number, d: number): void {
+    this.wanted.push({ id, x, z, d });
+  }
+
+  update(dt: number): void {
+    for (const g of this.open.values()) g.on = false;
+    if (this.wanted.length > GLADES) this.wanted.sort((a, b) => a.d - b.d).length = GLADES;
+    for (const { id, x, z } of this.wanted) {
+      const g = this.open.get(id) ?? { x, z, k: 0, on: true };
+      // Quân nhích lùi khi áp sát hay đổi chỗ thì khoảng trống trôi theo, không nhảy
+      const f = g.k < 0.05 ? 1 : Math.min(1, dt * 5);
+      g.x += (x - g.x) * f;
+      g.z += (z - g.z) * f;
+      g.on = true;
+      this.open.set(id, g);
+    }
+    this.wanted = [];
+    for (const [id, g] of this.open) {
+      g.k = THREE.MathUtils.clamp(g.k + (g.on ? dt / GLADE_OPEN : -dt / GLADE_CLOSE), 0, 1);
+      if (!g.on && !g.k) this.open.delete(id);
+    }
+    let n = 0;
+    // Khoảng đang mở đứng trước khoảng đang khép
+    for (const on of [true, false]) for (const g of this.open.values()) if (g.on === on && n < GLADES) {
+      const c = opening(g.x, g.z, GLADE, GLADE_SOUTH);
+      env.uGlades.value[n++]!.set(c.x, c.z, c.r, THREE.MathUtils.smoothstep(g.k, 0, 1));
+    }
+    env.uGladeCount.value = n;
+  }
+}
+
 /** Cây và đá trên cả bản đồ. Chỉ các mảnh trong khung nhìn được đưa vào bộ vẽ, mỗi loại một lệnh vẽ. */
 export class Scatter {
   readonly group = new THREE.Group();
@@ -61,8 +112,8 @@ export class Scatter {
   constructor(data: TerrainData) {
     this.buckets = this.all = this.plant(data);
     this.total = TYPES.reduce((s, t) => s + this.buckets[t].reduce((a, b) => a + b.count, 0), 0);
-    const full = withAtmosphere(new THREE.MeshLambertMaterial({ vertexColors: true }), { wind: true });
-    const lite = withAtmosphere(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true }));
+    const full = withAtmosphere(new THREE.MeshLambertMaterial({ vertexColors: true }), { wind: true, glade: true });
+    const lite = withAtmosphere(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true }), { glade: true });
     const geo = shapes();
     this.meshes = Object.fromEntries(
       TYPES.map((t) => {
@@ -81,7 +132,7 @@ export class Scatter {
     ) as typeof this.meshes;
     // Bóng tròn dưới gốc cây, chỉ vẽ khi nhìn gần
     const disc = new THREE.CircleGeometry(0.72, 7).rotateX(-Math.PI / 2).translate(0.16, 0.07, 0.12);
-    this.shadow = new THREE.InstancedMesh(disc, withAtmosphere(new THREE.MeshBasicMaterial({ color: 0x24402f, transparent: true, opacity: 0.26, depthWrite: false })), 6000);
+    this.shadow = new THREE.InstancedMesh(disc, withAtmosphere(new THREE.MeshBasicMaterial({ color: 0x24402f, transparent: true, opacity: 0.26, depthWrite: false }), { glade: true }), 6000);
     this.shadow.frustumCulled = false;
     this.shadow.count = 0;
     this.group.add(this.shadow);
