@@ -75,6 +75,11 @@ export class CameraRig {
     if (wasFar) this.place(this.target, this.maxDist);
   }
 
+  /** Đang bay tới chỗ khác. */
+  get flying(): boolean {
+    return !!this.flight;
+  }
+
   goTo(level: ZoomLevel, x = this.target.x, z = this.target.z): void {
     this.flyTo(x, z, PRESET[level]);
   }

@@ -176,6 +176,25 @@ export class World {
   pick(p: Place | null): void {
     this.onPick(p);
     if (!p) return;
+    this.zoomIn(p);
+    if (p.type !== "region" && !this.rig.flying) this.center(p);
+  }
+
+  /** Mục tiêu sát mép thì cuộn vừa đủ để thẻ và nút có chỗ đứng quanh nó. Cầm dọc thì thẻ ở trên, nút ở dưới. */
+  private center(p: Place): void {
+    const t = this.spot(p), w = this.canvas.clientWidth, h = this.canvas.clientHeight;
+    if (!t) return;
+    const tall = w <= 560, rise = t.y - t.top, low = 160 + t.r * 0.67;
+    const fit = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : THREE.MathUtils.clamp(v, lo, hi));
+    const x = tall ? fit(t.x, 140, w - 170) : fit(t.x, 190, w - 370), y = tall ? fit(t.y, Math.max(330 + rise, h * 0.42), Math.min(h - low, h * 0.62)) : fit(t.y, Math.max(180, 60 + rise), h - low);
+    if (Math.hypot(x - t.x, y - t.y) < 4) return;
+    // Tính trên mặt phẳng ngang chứ không trên mặt đất thật, để núi chắn phía trước không làm lệch
+    const flat = new THREE.Plane(new THREE.Vector3(0, 1, 0)), from = this.rayAt(t.x, t.y).intersectPlane(flat, new THREE.Vector3()), to = this.rayAt(x, y).intersectPlane(flat, new THREE.Vector3()), c = this.rig.target;
+    if (from && to) this.rig.flyTo(c.x + from.x - to.x, c.z + from.z - to.z, this.rig.distance, 0.35);
+  }
+
+  /** Đang nhìn xa quá thì bay lại gần nơi vừa chọn. */
+  private zoomIn(p: Place): void {
     if (p.type === "ground") return;
     if (p.type === "region") {
       const r = MAP.regions.find((k) => k.id === p.id)!;
@@ -303,9 +322,13 @@ export class World {
 
   /** Điểm trên mặt đất nằm dưới một điểm của khung vẽ. Núi che phía trước thì trúng sườn núi. */
   touch(x: number, y: number): THREE.Vector3 | null {
+    return this.ground.hit(this.rayAt(x, y));
+  }
+
+  private rayAt(x: number, y: number): THREE.Ray {
     const ray = new THREE.Raycaster();
     ray.setFromCamera(new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2), this.rig.camera);
-    return this.ground.hit(ray.ray);
+    return ray.ray;
   }
 
   private find(x: number, z: number): Place | null {
