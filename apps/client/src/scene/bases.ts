@@ -24,7 +24,7 @@ export class Bases {
   private readonly pools: Pool[];
   private readonly ring: Pool;
   private seen = -1;
-  private items: { id: number; x: number; y: number; z: number; sect: SectId; tier: Tier; mine: boolean; wanted: boolean }[] = [];
+  private items: { id: number; x: number; y: number; z: number; sect: SectId; tier: Tier; mine: boolean; wanted: boolean; roof: number }[] = [];
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 6);
 
   constructor(private readonly ground: Ground, private readonly labels: Labels, private readonly onMoved: (points: Clearing[]) => void) {
@@ -39,9 +39,9 @@ export class Bases {
 
   private sync(game: Game): void {
     this.seen = game.version;
-    const mark = () => this.items.map((b) => `${b.id},${b.x},${b.z},${b.wanted},${b.tier}`).join();
+    const mark = () => this.items.map((b) => `${b.id},${b.x},${b.z},${b.wanted},${b.tier},${b.roof}`).join();
     const before = mark();
-    this.items = [...game.bases.values()].map((b) => ({ id: b.id, x: b.x, y: this.ground.at(b.x, b.z), z: b.z, sect: b.sect, tier: tierOf(b.cap), mine: b.id === game.me?.id, wanted: !!game.wanted(b.id) }));
+    this.items = [...game.bases.values()].map((b) => ({ id: b.id, x: b.x, y: this.ground.at(b.x, b.z), z: b.z, sect: b.sect, tier: tierOf(b.cap), mine: b.id === game.me?.id, wanted: !!game.wanted(b.id), roof: roofColor(b.sect, b.mac) }));
     if (mark() === before) return;
     const keep = new Set<string>();
     for (const b of this.items) {
@@ -63,7 +63,7 @@ export class Bases {
     for (const b of this.items) {
       this.sphere.center.set(b.x, b.y, b.z);
       if (!frustum.intersectsSphere(this.sphere)) continue;
-      ((b.x - c.x) ** 2 + (b.z - c.z) ** 2 <= sharp ? this.near : this.far)[b.sect][b.tier]!.add(b.x, b.y, b.z, 0, scale, roofColor(b.sect));
+      ((b.x - c.x) ** 2 + (b.z - c.z) ** 2 <= sharp ? this.near : this.far)[b.sect][b.tier]!.add(b.x, b.y, b.z, 0, scale, b.roof);
       if (b.mine) this.ring.add(b.x, b.y + 0.32, b.z, 0, scale, 0xffe9a8);
     }
     for (const p of this.pools) p.end();

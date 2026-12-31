@@ -1,4 +1,4 @@
-import { SECTS, type SectId } from "@giang-ho/core";
+import { COSTUMES, SECTS, type CostumeId, type SectId } from "@giang-ho/core";
 import * as THREE from "three";
 import { box, merge, paint, roof } from "./shapes";
 
@@ -241,8 +241,10 @@ export const hallLite = (sect: SectId, t: Tier): THREE.BufferGeometry => shade(m
 /** Chỗ đặt tên và thanh máu, cao hơn nóc nhà một chút */
 export const hallTop = (t: Tier): number => [3.2, 4.2, 5.4][t]!;
 
-/** Ngói cùng màu phái nhưng trầm hơn màu cờ */
-export const roofColor = (sect: SectId): number => new THREE.Color(SECTS[sect].color).multiplyScalar(0.72).getHex();
+/** Màu áo quân: màu phái, hoặc màu trang phục mùa nếu chủ quân đang mặc */
+export const robeColor = (sect: SectId, mac?: CostumeId): number => (mac ? COSTUMES[mac].robe : SECTS[sect].color);
+/** Ngói cùng màu áo nhưng trầm hơn */
+export const roofColor = (sect: SectId, mac?: CostumeId): number => new THREE.Color(robeColor(sect, mac)).multiplyScalar(0.72).getHex();
 /** Cờ trại cấp thấp màu đất, cấp cao đỏ sẫm */
 export const campColor = (cap: number): number => new THREE.Color(0xd2a24c).lerp(new THREE.Color(0x9c1f1a), (cap - 1) / 9).getHex();
 

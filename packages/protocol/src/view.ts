@@ -1,4 +1,4 @@
-import { BASE_ID, MAX_SLOTS, arenaView, armyInArea, countTroops, duelView, kindOf, pointInArea, seasonView, troopsOf, type Area, type ArenaViewData, type Army, type ArmyState, type Camp, type DuelView, type Economy, type HeroId, type MartialState, type MeridianState, type Point, type Realm, type Report, type Scout, type SeasonView, type SectId, type Tiers, type TroopId } from "@giang-ho/core";
+import { BASE_ID, MAX_SLOTS, arenaView, armyInArea, countTroops, duelView, kindOf, pointInArea, seasonView, troopsOf, type Area, type ArenaViewData, type Army, type ArmyState, type Camp, type CostumeId, type DuelView, type Economy, type HeroId, type MartialState, type MeridianState, type Point, type Realm, type Report, type Scout, type SeasonView, type SectId, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ErrorCode } from "./index";
 
 /** Chọn ra đúng những gì một người được thấy. Dùng chung cho máy chủ thật và bản chơi thử. */
@@ -28,6 +28,8 @@ export interface BaseView {
   cap: number;
   /** Không ai đánh được tới giờ này. 0 = không */
   bao: number;
+  /** Trang phục mùa đang mặc. Không mặc thì không gửi */
+  mac?: CostumeId;
 }
 
 export interface ArmyView {
@@ -46,6 +48,8 @@ export interface ArmyView {
   thua: boolean;
   /** Chủ tướng, để vẽ */
   tuong: HeroId | null;
+  /** Trang phục mùa của chủ quân. Không mặc thì không gửi */
+  mac?: CostumeId;
   /** Quân người khác: chỉ biết khoảng */
   khoang?: [number, number];
   /** Quân của mình: con số chính xác theo bậc, và người đồng hành */
@@ -88,9 +92,14 @@ export const meView = (r: Realm, id: number): Me => {
   return { id, name, sect, base, eco, bao, moi, tham: r.scouts.filter((s) => s.owner === id), vo, mach };
 };
 
+const costume = (r: Realm, id: number): { mac?: CostumeId } => {
+  const mac = r.season?.hoSo[id]?.mac;
+  return mac ? { mac } : {};
+};
+
 export const baseView = (r: Realm, id: number): BaseView => {
   const p = r.players.get(id)!;
-  return { id, name: p.name, sect: p.sect, x: p.base[0], z: p.base[1], cap: p.eco.cap.tong_dan, bao: Math.max(p.bao, p.moi) };
+  return { id, name: p.name, sect: p.sect, x: p.base[0], z: p.base[1], cap: p.eco.cap.tong_dan, bao: Math.max(p.bao, p.moi), ...costume(r, id) };
 };
 
 const STEPS = [0, 100, 250, 500, 1000, 2500, 5000, 10_000, 25_000, 50_000];
@@ -102,7 +111,7 @@ export const roughly = (n: number): [number, number] => {
 
 function armyView(r: Realm, a: Army, me: number): ArmyView {
   const lead = a.phan[0]!, p = r.players.get(a.owner)!, mine = a.phan.some((x) => x.owner === me);
-  const base = { id: a.id, owner: a.owner, slot: a.slot, name: p.name, sect: p.sect, state: a.state, path: a.path, t0: a.t0, speed: a.speed, he: lead.he, muc: a.muc, thua: a.thua, tuong: lead.tuong[0] };
+  const base = { id: a.id, owner: a.owner, slot: a.slot, name: p.name, sect: p.sect, state: a.state, path: a.path, t0: a.t0, speed: a.speed, he: lead.he, muc: a.muc, thua: a.thua, tuong: lead.tuong[0], ...costume(r, a.owner) };
   if (mine) return { ...base, quan: a.phan.reduce<Tiers>((s, x) => [s[0] + x.quan[0], s[1] + x.quan[1], s[2] + x.quan[2]], [0, 0, 0]), dong: lead.tuong[1] };
   return { ...base, khoang: roughly(a.phan.reduce((s, x) => s + countTroops(troopsOf(x.he, x.quan)), 0)) };
 }

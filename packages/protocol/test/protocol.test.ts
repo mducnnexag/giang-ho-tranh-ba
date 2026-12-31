@@ -1,4 +1,4 @@
-import { ARENA, MAP, Realm, SEASON, armyInArea, nextArenaTime, type Player, type Point } from "@giang-ho/core";
+import { ARENA, MAP, Realm, SEASON, armyInArea, findPath, nextArenaTime, troopsOf, type Area, type Player, type Point } from "@giang-ho/core";
 import { describe, expect, it } from "vitest";
 import { MAX_MESSAGE_CHARS, PROTOCOL_VERSION, applyOrder, arenaMessage, normalizeCode, parseClientMessage, roughly, seasonMessage, snapshot, updates, type OrderMessage, type ServerMessage } from "../src";
 
@@ -198,6 +198,28 @@ describe("mùa giải và chiến trường: chỉ gửi khi đổi, chỉ gửi
     expect(r.season!.nguoi[1]!.phe).toBe("chinh");
     expect(send(r, 1, { t: "deoDanhHieu", deo: "minh_chu" }, 30)).toBe("khong_co");
     expect(send(r, 1, { t: "chonLuat", luat: "than_hanh" }, 40)).toBe("khong_phai_minh_chu");
+  });
+
+  it("mặc trang phục thì mái nhà và áo quân đổi màu trong mắt mọi người đang nhìn", () => {
+    const { r, p } = world(), at = p[0]!.base, near: Area = [0, 0, MAP.size / 32, MAP.size / 32];
+    p[0]!.eco.quan = troopsOf("quyen", [100, 0, 0]);
+    expect(r.march(1, 0, findPath(at, [at[0] + 12, at[1]])!.at(-1)!, 5)).toBeNull();
+    const look = (m: ServerMessage | undefined) => (m?.t === "khuVuc" || m?.t === "thayDoi" ? [m.nha?.find((b) => b.id === 1), m.quan?.find((a) => a.owner === 1)] : []);
+    // Không mặc gì thì không gửi thêm gì
+    for (const v of look(snapshot(r, 2, near))) { expect(v).toBeDefined(); expect(v).not.toHaveProperty("mac"); }
+    r.season!.hoSo[1] = { danhHieu: [], trangPhuc: ["hac_y"], mac: null, deo: null };
+    r.news.clear();
+    expect(send(r, 1, { t: "deoDanhHieu", mac: "hac_y" }, 10)).toBeNull();
+    for (const id of [1, 2]) for (const v of look(updates(r, id, near)[0])) expect(v).toMatchObject({ mac: "hac_y" });
+    // Người không nhìn thấy thì không biết
+    expect(JSON.stringify(updates(r, 3, null))).not.toContain("hac_y");
+    r.news.clear();
+    expect(send(r, 1, { t: "deoDanhHieu", mac: null }, 20)).toBeNull();
+    for (const v of look(updates(r, 2, near)[0])) { expect(v).toBeDefined(); expect(v).not.toHaveProperty("mac"); }
+    // Đổi danh hiệu thôi thì bản đồ không phải gửi lại
+    r.news.clear();
+    expect(send(r, 1, { t: "deoDanhHieu", deo: null }, 30)).toBeNull();
+    expect(kinds(updates(r, 2, near))).toEqual([]);
   });
 
   it("điểm của ai chỉ báo cho người đó, truy nã thì báo cho mọi người", () => {

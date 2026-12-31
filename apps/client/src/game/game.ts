@@ -83,7 +83,9 @@ export class Game {
 
   private setMe(me: Me | null): void {
     this.me = me;
-    if (me) this.bases.set(me.id, { id: me.id, name: me.name, sect: me.sect, x: me.base[0], z: me.base[1], cap: me.eco.cap.tong_dan, bao: Math.max(me.bao, me.moi) });
+    // Tin về mình không kèm trang phục, giữ cái đã biết từ bản đồ
+    const mac = me && this.bases.get(me.id)?.mac;
+    if (me) this.bases.set(me.id, { id: me.id, name: me.name, sect: me.sect, x: me.base[0], z: me.base[1], cap: me.eco.cap.tong_dan, bao: Math.max(me.bao, me.moi), ...(mac && { mac }) });
   }
 
   private setBattles(list: BattleView[]): void {

@@ -6,7 +6,7 @@ import { Bars } from "./bars";
 import type { CameraRig } from "./camera";
 import { Effects } from "./effects";
 import type { Ground } from "./ground";
-import { campRadius, campTop, hallTop, tierOf } from "./houses";
+import { campRadius, campTop, hallTop, robeColor, tierOf } from "./houses";
 import type { Labels } from "./labels";
 import { blow, Crowd, footShadows, manMaterial, SOLDIERS, type Hero, type Models, type Soldier } from "./models";
 import { Pool, reach } from "./pool";
@@ -180,7 +180,8 @@ export class Armies {
       const b = game.bases.get(a.owner);
       const show = b ? THREE.MathUtils.smoothstep(Math.hypot(b.x - p.x, b.z - p.z), CONFIG.base.radius * 0.6, CONFIG.base.radius * 1.15) : 1;
       if (show < 0.02) continue;
-      const color = SECTS[a.sect].color;
+      // Trang phục mùa đổi màu áo. Cờ vẫn giữ màu phái để nhận ra bên nào
+      const color = SECTS[a.sect].color, robe = robeColor(a.sect, a.mac);
       const cos = Math.cos(m.turn), sin = Math.sin(m.turn), men = (off <= sharp ? this.full : this.lite)[a.sect];
       const put = (along: number, side: number, i: number) => {
         // Đang đánh thì từng người lấy đà, lao lên bổ xuống rồi lùi lại
@@ -188,7 +189,7 @@ export class Armies {
         along += lunge * 0.5 * manScale;
         const x = p.x + cos * along - sin * side, z = p.z + sin * along + cos * side;
         const floor = this.ground.at(x, z), hop = moving ? Math.abs(Math.cos(phase)) * 0.06 * manScale : Math.max(0, Math.sin(time * 1.6 + i)) * 0.02;
-        men.add(x, floor + hop, z, -m.turn, manScale * show, color, phase, moving ? 1 : 0, arm);
+        men.add(x, floor + hop, z, -m.turn, manScale * show, robe, phase, moving ? 1 : 0, arm);
         this.shadows.add(x, floor, z, 0, manScale * show, WHITE);
       };
       if (a.tuong && (off <= led || (mine && led > 0)) && heroes < HEROES_MAX + 2 && this.lead(a.id, a.tuong, p.x + cos * LEAD, p.z + sin * LEAD, m.turn, manScale * show, foe ? "danh" : moving ? "chay" : "dung", time, dt)) heroes++;

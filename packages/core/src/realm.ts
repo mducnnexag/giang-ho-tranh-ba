@@ -1065,7 +1065,13 @@ export class Realm {
   }
 
   wear(id: number, o: { mac?: CostumeId | null; deo?: TitleId | null }, now: number): SeasonError | null {
-    return this.inSeason(id, now, (s) => wear(s, id, o));
+    const e = this.inSeason(id, now, (s) => wear(s, id, o));
+    // Màu mái nhà và màu áo quân đổi theo, nên ai đang nhìn thấy cũng phải biết
+    if (!e && o.mac !== undefined) {
+      this.news.nha.add(id);
+      for (const a of this.armies.values()) if (a.owner === id) this.news.quan.add(a.id);
+    }
+    return e;
   }
 
   private nameBy(id: number | null): string {
