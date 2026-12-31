@@ -115,6 +115,13 @@ export const duelResult = (d: Duel): DuelResult | null => (d.xong === null || !d
 /** Phần thưởng của người này cho trận đang đánh. */
 export const duelMods = (d: Duel, id: number): Mods => ({ ...NO_MODS, cong: duelResult(d)?.thang === id ? DUEL.attack : 0 });
 
+/** Kết quả nhìn từ một bên, để ghi vào báo cáo trận. */
+export interface DuelNote { thang: boolean | null; ta: Stances; dich: Stances }
+export function duelNote(d: Duel, id: number): DuelNote | null {
+  const r = duelResult(d), [a, b] = d.ben[0].id === id ? d.ben : [d.ben[1], d.ben[0]];
+  return r && { thang: r.thang === null ? null : r.thang === id, ta: a.the!, dich: b.the! };
+}
+
 export interface DuelSideView {
   id: number;
   /** Đã chốt chưa. Chọn gì thì giấu tới khi xong */
