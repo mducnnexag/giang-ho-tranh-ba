@@ -83,6 +83,27 @@ describe("bang hội trong mùa giải", () => {
     expect(points(foe)).toBe(won);
   });
 
+  it("hai bang nhường nhau một ngọn núi thì mỗi bang chỉ được điểm chiếm một lần mỗi tối", () => {
+    const { r, p: [a, , c] } = world(), one = guild(r, EVENING, a), two = guild(r, EVENING, c), points = (g: number) => r.season!.bang[g]?.diem ?? 0, win = SEASON_GUILD_DEEDS.chiem_danh_son.points;
+    clear(r, NUI, EVENING);
+    const swap = (day: number) => {
+      let t = vnAt(day, 20, 5);
+      for (let i = 0; i < 4; i++, t += 20 * MIN) {
+        const [to, from] = i % 2 ? [c, a] : [a, c];
+        if (r.armyOf(from.id, 0)) { r.recall(from.id, 0, t); rush(r, r.armyOf(from.id, 0)!, t); r.advance(t); }
+        r.sites[204]!.shield = 0;
+        goNow(r, to, { muc: NUI }, t);
+        r.advance(t + 1000);
+        expect(r.sites[204]!.guild).toBe(r.guildId(to.id));
+      }
+    };
+    swap(DAY);
+    expect([points(one), points(two)]).toEqual([win, win]);
+    // Tối hôm sau mỗi bang lại được một lần. Bang giữ qua đêm thì có thêm 2 giờ trước nửa đêm và 20 giờ sau đó
+    swap(DAY + 1);
+    expect([points(one), points(two)]).toEqual([2 * win, 2 * win + 22 * SEASON_GUILD_DEEDS.giu_danh_son.points]);
+  });
+
   it("danh sơn trung tâm đổi chủ hay bỏ trống thì mùa giải biết ngay", () => {
     const { r, p: [a, b] } = world(), id = guild(r, EVENING, a, b);
     clear(r, DINH, EVENING);

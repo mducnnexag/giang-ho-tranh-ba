@@ -5,6 +5,7 @@ import type { Armies } from "./armies";
 import { env, withAtmosphere } from "./atmosphere";
 import type { CameraRig } from "./camera";
 import type { Ground } from "./ground";
+import { hallTop, tierOf } from "./houses";
 import type { Labels } from "./labels";
 import { Pool } from "./pool";
 import { merge, paint } from "./shapes";
@@ -21,21 +22,21 @@ function banner(): THREE.BufferGeometry {
   const v = [0.08, 3.3, 0, 0.08, 1.2, 0, 1.05, 1.2, 0, 0.08, 3.3, 0, 1.05, 1.2, 0, 1.05, 3.3, 0, 0.08, 1.2, 0, 0.56, 0.85, 0, 1.05, 1.2, 0];
   cloth.setAttribute("position", new THREE.Float32BufferAttribute(v, 3));
   return merge([
-    paint(new THREE.CylinderGeometry(0.06, 0.08, 3.7, 6, 1, true).translate(0, 1.85, 0), POLE),
-    paint(new THREE.CylinderGeometry(0.045, 0.045, 1.25, 5).rotateZ(Math.PI / 2).translate(0.55, 3.33, 0), POLE),
+    paint(new THREE.CylinderGeometry(0.06, 0.08, 3.7, 5, 1, true).translate(0, 1.85, 0), POLE),
+    paint(new THREE.CylinderGeometry(0.045, 0.045, 1.25, 4, 1, true).rotateZ(Math.PI / 2).translate(0.55, 3.33, 0), POLE),
     paint(new THREE.OctahedronGeometry(0.15).translate(0, 3.8, 0), GOLD),
     paint(cloth, WHITE),
   ]);
 }
 
-/** Quyển kinh cuộn tròn, buộc dải đỏ. */
+/** Quyển kinh cuộn tròn, buộc dải đỏ. Có thể có vài chục quyển cùng lúc nên giữ dưới 100 tam giác. */
 function scroll(): THREE.BufferGeometry {
-  const parts = [paint(new THREE.CylinderGeometry(0.2, 0.2, 0.95, 10).rotateZ(Math.PI / 2), PAPER), paint(new THREE.CylinderGeometry(0.215, 0.215, 0.18, 10).rotateZ(Math.PI / 2), RED)];
-  for (const s of [-1, 1]) parts.push(paint(new THREE.CylinderGeometry(0.09, 0.09, 0.22, 8).rotateZ(Math.PI / 2).translate(s * 0.58, 0, 0), POLE), paint(new THREE.SphereGeometry(0.12, 8, 6).translate(s * 0.72, 0, 0), GOLD));
+  const parts = [paint(new THREE.CylinderGeometry(0.2, 0.2, 0.95, 8).rotateZ(Math.PI / 2), PAPER), paint(new THREE.CylinderGeometry(0.22, 0.22, 0.18, 8, 1, true).rotateZ(Math.PI / 2), RED)];
+  for (const s of [-1, 1]) parts.push(paint(new THREE.CylinderGeometry(0.09, 0.09, 0.22, 6, 1, true).rotateZ(Math.PI / 2).translate(s * 0.58, 0, 0), POLE), paint(new THREE.OctahedronGeometry(0.14).translate(s * 0.72, 0, 0), GOLD));
   return merge(parts);
 }
 
-const flat = (inner: number, outer: number) => paint(new THREE.RingGeometry(inner, outer, 40).rotateX(-Math.PI / 2), WHITE);
+const flat = (inner: number, outer: number) => paint(new THREE.RingGeometry(inner, outer, 32).rotateX(-Math.PI / 2), WHITE);
 
 /** Phướn và vòng màu của bang ở danh sơn, cửa ải; quyển kinh của Đạo Kinh Đêm ở nhà, dưới đất và trên đầu quân đang mang. */
 export class GuildMarks {
@@ -86,7 +87,7 @@ export class GuildMarks {
     if (n?.phase === "dien") {
       const book = (x: number, y: number, z: number, k = 1) => this.scrolls.add(x, y + Math.sin(time * 2.2 + x) * 0.12 * scale, z, Math.sin(time * 1.1 + z) * 0.35, scale * k, WHITE);
       for (const b of n.books) {
-        if (b.at === "gia") { const h = game.bases.get(b.id); if (h) book(h.x, this.ground.at(h.x, h.z) + 4.4 * Math.max(1, scale * 0.8), h.z); }
+        if (b.at === "gia") { const h = game.bases.get(b.id); if (h) book(h.x, this.ground.at(h.x, h.z) + (hallTop(tierOf(h.cap)) + 0.2) * Math.max(1, scale * 0.8), h.z); }
         if (b.fallen) {
           const y = this.ground.at(b.fallen.x, b.fallen.z);
           book(b.fallen.x, y + 0.8 * scale, b.fallen.z, 1.2);

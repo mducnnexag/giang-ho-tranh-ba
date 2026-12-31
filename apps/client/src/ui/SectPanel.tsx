@@ -8,6 +8,7 @@ import {
 import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { SectMark } from "./Join";
+import { Portrait } from "./Portrait";
 import { ResIcon } from "./ResourceBar";
 import { ECONOMY_ERRORS, RESOURCE_NAMES, economyAt, effectAt, modsText, num, questTalk, questTitle, span, spellText, useClock } from "./economy-text";
 import "./panels.css";
@@ -327,8 +328,10 @@ function HeroCard({ e, sending, a, id, toBuild }: TabProps & { id: HeroId }) {
   const traits: [string, string, string][] = [[h.skill.name, h.skill.about, spellText(spellAt(at))], ...passivesAt(at).map((m, i): [string, string, string] => [h.passives[i]!.name, h.passives[i]!.about, modsText(m)])];
   return (
     <li class="box hero">
+      <div class="with-portrait"><Portrait id={id} /><div>
       <h3>{h.sect ? <SectMark sect={h.sect} /> : <span class="mark free" aria-hidden="true">K</span>}{h.name}<span>{own ? `cấp ${own.cap}` : h.sect ? SECTS[h.sect].name : "Khách tự do"}</span></h3>
       <p class="use">{h.style}</p>
+      </div></div>
       {own && own.cap < HERO_MAX_LEVEL && <><Bar value={own.kinhNghiem} max={expToNext(own.cap)} label="Kinh nghiệm" /><p class="note">Còn {num(expToNext(own.cap) - own.kinhNghiem)} kinh nghiệm nữa lên cấp {own.cap + 1}. Dẫn quân dẹp trại để lên cấp.</p></>}
       <dl>{traits.map(([name, about, gain], i) => <div key={name}><dt>{name}<small>{i ? "bị động" : "tuyệt kỹ"}</small></dt><dd>{about} <b>{gain[0]!.toUpperCase() + gain.slice(1)}.</b></dd></div>)}</dl>
       {!own && (bad === "tuu_quan_day"

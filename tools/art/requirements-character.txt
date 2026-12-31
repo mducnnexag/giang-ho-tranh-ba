@@ -1,0 +1,4 @@
+# Cho tools/art/character (dựng nhân vật). Bản đồ chỉ cần requirements.txt.
+# bpy là Blender chạy trong Python, nặng gần 1 GB khi cài. Đã chạy với Python 3.13.
+-r requirements.txt
+bpy==5.3.1

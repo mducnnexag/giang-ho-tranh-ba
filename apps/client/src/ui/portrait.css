@@ -1,0 +1,8 @@
+.portrait { --phai: #7d8a74; flex: none; display: block; width: 68px; height: 68px; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--phai) 30%, #f7f4e4); border: 2px solid var(--phai); }
+.portrait.small { width: 48px; height: 48px; }
+.portrait.none { background: none; border: 2px dashed var(--line); }
+.portrait img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+.with-portrait { display: flex; align-items: center; gap: 12px; }
+.with-portrait > :last-child { flex: 1; min-width: 0; }
+/* Ô chọn hiệp khách có ảnh bên cạnh thì cần rộng hơn, để đọc được cả tên lẫn cấp */
+.muster .fields { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); }
