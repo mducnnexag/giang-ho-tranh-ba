@@ -22,7 +22,7 @@ export default defineConfig({
   },
   // Máy chủ riêng cho kiểm thử, dữ liệu trắng, không đụng tới thế giới bạn đang chơi thử
   webServer: {
-    command: serverCommand(PORT, "e2e", { NHIP_LUU: "2", GIOI_HAN_IP: "9999", BAO_HO_GIO: "0" }),
+    command: serverCommand(PORT, "e2e", { NHIP_LUU: "2", GIOI_HAN_IP: "9999", BAO_HO_GIO: "0", BOT: "0" }),
     url: `http://localhost:${PORT}`,
     timeout: 60_000,
     env: { WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" },

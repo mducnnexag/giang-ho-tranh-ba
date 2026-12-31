@@ -48,7 +48,7 @@ beforeEach(() => { r = new Realm(); r.start(NOON, 42); });
 describe("bí kíp trong thế giới", () => {
   it("bản lưu cũ chưa có dòng bí kíp thì dựng mới, dòng của máy chủ vẫn ở chỗ cũ", () => {
     expect(SERVER_ROW).toBe(30);
-    expect(r.row(SERVER_ROW)).toBe("null");
+    expect(r.row(SERVER_ROW)).toBe("{}");
     const old = reload(r, NOON, REALM_ROWS - 1);
     expect(old.scroll).toEqual(r.scroll);
     expect(old.dirty.has(REALM_ROWS - 1)).toBe(true);

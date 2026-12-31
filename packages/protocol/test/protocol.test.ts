@@ -1,6 +1,6 @@
-import { MAP, Realm, armyInArea, type Player, type Point } from "@giang-ho/core";
+import { MAP, Realm, SCROLL, armyInArea, type Player, type Point } from "@giang-ho/core";
 import { describe, expect, it } from "vitest";
-import { MAX_MESSAGE_CHARS, PROTOCOL_VERSION, applyOrder, normalizeCode, parseClientMessage, roughly, snapshot, updates } from "../src";
+import { MAX_MESSAGE_CHARS, PROTOCOL_VERSION, applyOrder, normalizeCode, parseClientMessage, roughly, scrollMessage, snapshot, updates } from "../src";
 
 const MA = "0123456789ABCDEFGHJKMNPQRS";
 
@@ -116,5 +116,36 @@ describe("chỉ gửi thứ người chơi được thấy", () => {
     const m = snapshot(r, a.id, null);
     expect(m.t === "khuVuc" && m.tran.map((x) => x[0]).sort((x, y) => x - y)).toEqual([a.id * 8, b.id * 8]);
     expect(m.t === "khuVuc" && m.tran.every((x) => x[2] < 1 && x[3] > 0)).toBe(true);
+  });
+
+  it("bí kíp: ai cũng biết sách ở đâu, thấy đạo quân đang mang dù không nhìn vùng đó, và biết tên người mang", () => {
+    const { r, a, b } = world(), t = r.scroll.when, id = b.id * 8, tinhLai = () => (r as unknown as { schedule(x: unknown): void }).schedule(army);
+    r.march(b.id, 0, r.scroll.place, t - 10 * 60_000);
+    const army = r.armies.get(id)!;
+    army.path = [r.scroll.place]; army.t0 = t - 1000; army.state = "dung";
+    tinhLai();
+    r.news.clear();
+    r.advance(t);
+    // Vừa hiện ra: cả thế giới được báo, còn đạo quân của Bình thì An chưa thấy
+    expect(updates(r, a.id, null)).toMatchObject([{ t: "biKip", sach: { phase: "dat", place: r.scroll.place, grab: { owner: b.id } }, ten: { [b.id]: "Bình" }, toi: -a.id, nha: null, moi: [{ type: "hien" }] }]);
+    expect(snapshot(r, a.id, null)).toMatchObject({ quan: [] });
+    r.news.clear();
+    r.advance(t + SCROLL.grabMs);
+    expect(updates(r, a.id, null)).toMatchObject([
+      { t: "thayDoi", quan: [{ id, name: "Bình", khoang: [500, 1000] }] },
+      { t: "biKip", sach: { phase: "mang", army: id, owner: b.id, place: null }, ten: { [b.id]: "Bình" }, moi: [{ type: "nhat" }] },
+    ]);
+    expect(snapshot(r, a.id, null)).toMatchObject({ quan: [{ id }] });
+    // Về tới nhà: đạo quân biến mất khỏi máy người khác, thay bằng chỗ tổng đàn đang giữ
+    r.news.clear();
+    r.recall(b.id, 0, t + SCROLL.grabMs);
+    army.path = [b.base, b.base]; army.t0 = t + SCROLL.grabMs;
+    tinhLai();
+    r.advance(t + SCROLL.grabMs);
+    const home = updates(r, a.id, null);
+    expect(home).toMatchObject([{ t: "thayDoi", xoa: [id] }, { t: "biKip", sach: { phase: "giu", owner: b.id, side: -b.id }, phe: { [-b.id]: "Bình" }, nha: b.base, moi: [{ type: "ve_nha" }] }]);
+    expect(JSON.stringify(home)).not.toContain("bí-mật");
+    r.news.clear();
+    expect(scrollMessage(r, a.id)).toMatchObject({ moi: [], nha: b.base });
   });
 });

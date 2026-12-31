@@ -157,7 +157,6 @@ export class Realm {
   // ---------------------------------------------------------------- Lưu trữ
 
   load(row: number, json: string): void {
-    if (json === "null") return;
     if (row < ARMY_ROW) for (const p of (JSON.parse(json) as PlayerRow).nguoi) this.index(p);
     else if (row < REPORT_ROW) {
       const r = JSON.parse(json) as ArmyRow;
@@ -191,7 +190,7 @@ export class Realm {
     if (row < CAMP_ROW) return JSON.stringify({ bao: [...this.reports].filter(([id]) => REPORT_ROW + (id % REPORT_ROWS) === row) } satisfies ReportRow);
     if (row === CAMP_ROW) return JSON.stringify({ trai: [...this.camps.values()] });
     if (row === SCROLL_ROW) return JSON.stringify(this.scroll);
-    if (row !== WORLD_ROW) return "null"; // dòng chừa cho máy chủ và cho phần khác
+    if (row !== WORLD_ROW) return "{}"; // dòng chừa cho máy chủ và cho phần khác
     return JSON.stringify({ hat: this.seed, stt: this.serial, tran: this.beat, dung: [...this.stands.values()].sort((a, b) => a.id - b.id), bay: this.traps, tham: this.scouts } satisfies WorldRow);
   }
 
@@ -808,6 +807,11 @@ export class Realm {
   /** Phe được cộng điểm giữ sách. Có bang thì là mã bang, không thì mỗi người một phe mang số âm để không trùng mã bang nào. */
   scrollSide(owner: number): number {
     return -owner;
+  }
+
+  /** Tên hiện trên bảng điểm giữ sách. */
+  scrollSideName(side: number): string {
+    return this.players.get(-side)?.name ?? "";
   }
 
   private unit(a: Army): ScrollUnit {

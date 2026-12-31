@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { Bucket, savePeriod, today } from "../src/guard";
+import { Bucket, QUIET_MS, quietAlarm, savePeriod, today } from "../src/guard";
 
 it("cho dồn lệnh một chút rồi giữ đúng 5 lệnh mỗi giây", () => {
   const b = new Bucket(5, 10, 0);
@@ -19,4 +19,10 @@ it("bộ đếm IP tự xóa khi sang ngày mới", () => {
 
 it("gần hết hạn mức ghi thì ghi thưa lại", () => {
   expect([0, 70_001, 90_001].map((w) => savePeriod(15, w))).toEqual([15, 30, 60]);
+});
+
+it("vắng người thì cứ 5 phút mới thức một lần, việc còn xa thì chờ đúng giờ", () => {
+  expect(quietAlarm(1000, 900)).toBe(QUIET_MS);
+  expect(quietAlarm(QUIET_MS + 5, QUIET_MS)).toBe(2 * QUIET_MS);
+  expect(quietAlarm(9 * QUIET_MS + 7, QUIET_MS)).toBe(9 * QUIET_MS + 7);
 });

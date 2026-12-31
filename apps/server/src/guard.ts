@@ -39,3 +39,8 @@ export function savePeriod(base: number, writtenToday: number): number {
   if (writtenToday > FREE_WRITES * 0.7) return Math.max(base, 30);
   return base;
 }
+
+/** Không ai online thì gom mọi việc lại, cứ chừng này mới thức một lần. Kết quả vẫn đúng vì Realm tính bù theo giờ. */
+export const QUIET_MS = 5 * 60_000;
+/** Giờ báo thức lúc vắng người: không sớm hơn mốc 5 phút chẵn kế tiếp. */
+export const quietAlarm = (next: number, now: number): number => Math.max(next, (Math.floor(now / QUIET_MS) + 1) * QUIET_MS);

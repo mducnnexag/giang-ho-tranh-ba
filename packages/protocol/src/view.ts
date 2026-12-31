@@ -1,4 +1,4 @@
-import { BASE_ID, armyInArea, countTroops, kindOf, pointInArea, troopsOf, type Area, type Army, type ArmyState, type Camp, type Economy, type HeroId, type Point, type Realm, type Report, type Scout, type SectId, type Tiers, type TroopId } from "@giang-ho/core";
+import { BASE_ID, armyInArea, carriesScroll, countTroops, kindOf, pointInArea, scrollView, troopsOf, type Area, type Army, type ArmyState, type Camp, type Economy, type HeroId, type Point, type Realm, type Report, type Scout, type ScrollEvent, type ScrollView, type SectId, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ErrorCode } from "./index";
 
 /** Chọn ra đúng những gì một người được thấy. Dùng chung cho máy chủ thật và bản chơi thử. */
@@ -57,8 +57,8 @@ export type BattleView = [id: number, muc: number | null, con: number, noi: numb
 
 /** Tin máy chủ gửi xuống. */
 export type ServerMessage =
-  /** thucTu = máy chủ thức dậy lúc nào, để biết nó có ngủ giữa chừng không */
-  | { t: "chao"; n: number; gioMayChu: number; phienBan: number; online: number; thucTu: number; toi: Me | null }
+  /** thucTu = máy chủ thức dậy lúc nào, để biết nó có ngủ giữa chừng không. gioChien chỉ có khi máy chủ mở khung tranh đoạt khác 20:00-22:00 */
+  | { t: "chao"; n: number; gioMayChu: number; phienBan: number; online: number; thucTu: number; toi: Me | null; gioChien?: [from: number, to: number] }
   | { t: "online"; online: number }
   /** Toàn bộ những gì có trong vùng đang nhìn, thay cho dữ liệu cũ. Đồ của mình thì luôn có */
   | { t: "khuVuc"; nha: BaseView[]; quan: ArmyView[]; trai: Camp[]; bay: TrapView[]; tran: BattleView[] }
@@ -66,6 +66,11 @@ export type ServerMessage =
   /** Kinh tế, bảo hộ của mình vừa đổi. Client tự chạy economy.ts để đếm giờ từ đây */
   | { t: "toi"; toi: Me }
   | { t: "baoCao"; bao: Report[] }
+  /**
+   * Tình hình bí kíp, gửi cho mọi người mỗi khi đổi. Người giữ thường ở ngoài vùng nhìn nên gửi kèm tên, và chỗ tổng đàn đang giữ.
+   * phe = tên các phe trên bảng điểm, toi = phe của người nhận, moi = những chuyện vừa xảy ra
+   */
+  | { t: "biKip"; sach: ScrollView; ten: Record<number, string>; phe: Record<number, string>; toi: number; nha: Point | null; moi: ScrollEvent[] }
   /** Lời nhắn của người quản trị cho cả thế giới */
   | { t: "bao"; noiDung: string }
   | { t: "xong"; n: number }
@@ -99,9 +104,9 @@ function armyView(r: Realm, a: Army, me: number): ArmyView {
 const isMine = (r: Realm, me: number, id: number | null): boolean =>
   id !== null && (id === BASE_ID + me || (kindOf(id) === "quan" && r.armies.get(id)?.owner === me));
 
-/** Thấy quân trong vùng nhìn, quân mình ở bất cứ đâu, và quân đang kéo tới đánh mình. */
+/** Thấy quân trong vùng nhìn, quân mình ở bất cứ đâu, quân đang kéo tới đánh mình, và đạo quân mang bí kíp. */
 const seesArmy = (r: Realm, a: Army, me: number, area: Area | null): boolean =>
-  a.phan.some((p) => p.owner === me) || isMine(r, me, a.muc) || (!!area && armyInArea(a, area));
+  a.phan.some((p) => p.owner === me) || isMine(r, me, a.muc) || carriesScroll(r.scroll, a.id) || (!!area && armyInArea(a, area));
 
 const trapViews = (r: Realm, me: number): TrapView[] => r.visibleTraps(me).map(({ id, x, z, het, owner }) => ({ id, x, z, het, cuaToi: owner === me }));
 
@@ -121,6 +126,17 @@ export function snapshot(r: Realm, me: number, area: Area | null): ServerMessage
     trai: area ? [...r.camps.values()].filter((c) => pointInArea([c.x, c.z], area)) : [],
     bay: trapViews(r, me),
     tran: battleViews(r, me, area),
+  };
+}
+
+export function scrollMessage(r: Realm, me: number, moi: ScrollEvent[] = []): ServerMessage {
+  const sach = scrollView(r.scroll), who = [sach.owner, sach.grab?.owner, ...moi.flatMap((e) => ("owner" in e ? [e.owner] : "from" in e ? [e.from, "unit" in e ? e.unit?.owner : null] : "unit" in e ? [e.unit.owner] : []))];
+  const sides = [...Object.keys(sach.points).map(Number), ...(sach.side === null ? [] : [sach.side]), ...sach.learned.map((l) => l.side)];
+  return {
+    t: "biKip", sach, moi, toi: r.scrollSide(me),
+    ten: Object.fromEntries(who.flatMap((id) => { const p = r.players.get(id ?? -1); return p ? [[p.id, p.name]] : []; })),
+    phe: Object.fromEntries(sides.map((s) => [s, r.scrollSideName(s)])),
+    nha: sach.phase === "giu" ? r.players.get(sach.owner!)!.base : null,
   };
 }
 
@@ -146,5 +162,6 @@ export function updates(r: Realm, me: number, area: Area | null): ServerMessage[
   if (news.toi.has(me)) out.push({ t: "toi", toi: meView(r, me) });
   const bao = news.baoCao.filter(([id]) => id === me).map(([, b]) => b);
   if (bao.length) out.push({ t: "baoCao", bao });
+  if (news.sach) out.push(scrollMessage(r, me, news.suSach));
   return out;
 }
