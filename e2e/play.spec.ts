@@ -5,7 +5,9 @@ import { INVITE } from "./server";
 
 const me = (page: Page) => page.evaluate(() => (window as any).game.me.id as number);
 const army = (page: Page, owner: number) => page.evaluate((o) => (window as any).game.armies.get(o * 8) ?? null, owner);
-const pill = (page: Page) => page.locator(".pill.army small");
+/** Nút của đạo quân. Mùa giải và Nam - Bắc cũng dùng kiểu nút này nên phải lọc theo tên. */
+const armyPill = (page: Page) => page.locator(".pill.army").filter({ hasText: /^Đạo/ });
+const pill = (page: Page) => armyPill(page).locator("small");
 
 /** Chạm vào đất rồi bấm nút điều quân, y như người chơi. */
 async function marchTo(page: Page, x: number, z: number): Promise<void> {
@@ -49,7 +51,7 @@ test("hai người thấy quân của nhau đi, đổi hướng và rút về", 
   expect(gap(from!, at)).toBeGreaterThan(gap(from!, [before.x, before.z]) - 0.5);
   await samePlace(a, b, id);
 
-  await a.locator(".pill.army").click();
+  await armyPill(a).click();
   await a.getByRole("button", { name: "Rút quân về tổng đàn" }).click();
   await expect.poll(async () => (await army(b, id / 8))?.state).toBe("ve");
   await expect(pill(a)).toHaveText("Đang ở tổng đàn", { timeout: 15_000 });

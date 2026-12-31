@@ -57,7 +57,7 @@ export function ScrollPanel(p: ScrollPanelProps) {
   const [open, setOpen] = useState(false), t = useClock(p.now), { scroll: s, side, at } = p, book = SCROLL_BOOKS[s.book]!;
   const [title, detail, tip] = story(p, t);
   const all = [...new Set([...Object.keys(s.points).map(Number), ...(s.side === null ? [] : [s.side])])].map((id) => ({ id, n: scrollPoints(s, id, t) })).filter((x) => x.n > 0 || x.id === s.side).sort((a, b) => b.n - a.n || a.id - b.id);
-  const rows = all.slice(0, 3), mine = all.find((x) => x.id === side), known = s.learned.filter((l) => l.side === side);
+  const rows = all.slice(0, 3), mine = all.find((x) => x.id === side), known = SCROLL_BOOKS.filter((_, i) => s.learned.some((l) => l.side === side && l.book === i));
   if (mine && !rows.includes(mine)) rows.push(mine);
   return (
     <section class={`scroll-status ${s.owner === p.me ? "mine" : s.phase === "mang" ? "hot-now" : ""}`} aria-label="Bí kíp">
@@ -68,7 +68,7 @@ export function ScrollPanel(p: ScrollPanelProps) {
         <div class="scroll-more">
           <p>{tip}</p>
           {at && <button type="button" class="solid" onClick={() => { setOpen(false); p.onGo(at); }}>Xem trên bản đồ</button>}
-          <p class="note">Ai đủ {num(s.goal)} điểm trước thì học được {book.name}: {book.text.toLowerCase()}, tới hết mùa.</p>
+          <p class="note">Ai đủ {num(s.goal)} điểm trước thì học được {book.name}: {book.text.toLowerCase()}, tới hết mùa.{known.includes(book) && " Bạn đã học quyển này rồi, giữ sách chỉ để người khác không học được."}</p>
           {rows.length > 0 && (
             <ol>
               {rows.map((r) => (
@@ -79,7 +79,7 @@ export function ScrollPanel(p: ScrollPanelProps) {
               ))}
             </ol>
           )}
-          {known.length > 0 && <p class="note">Đã học: {known.map((l) => SCROLL_BOOKS[l.book]!.name).join(", ")}.</p>}
+          {known.length > 0 && <p class="note">Đã học: {known.map((b) => b.name).join(", ")}.</p>}
         </div>
       )}
     </section>

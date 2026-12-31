@@ -1,8 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
-import { Realm, SERVER_ROW, WAR_HOURS, type Area } from "@giang-ho/core";
-import { PING, PONG, PROTOCOL_VERSION, applyOrder, meView, parseClientMessage, scrollMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
+import { META_ROW, Realm, WAR_HOURS, nextArenaEvent, type Area } from "@giang-ho/core";
+import { PING, PONG, PROTOCOL_VERSION, applyOrder, arenaMessage, duelViews, meView, parseClientMessage, scrollMessage, seasonMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
 import { createAdmin, isAdminPath, type AdminHost } from "./admin";
-import { Bucket, FREE_WRITES, quietAlarm, savePeriod, today, type DayCount } from "./guard";
+import { Bucket, FREE_WRITES, quietAlarm, savePeriod, seasonOptions, today, type DayCount } from "./guard";
 import type { Env } from "./index";
 
 /** Những gì nhớ theo từng kết nối. Nằm trong WebSocket nên máy chủ ngủ dậy vẫn còn. */
@@ -11,10 +11,10 @@ interface Session {
   id?: number;
   phien?: string;
   o?: Area;
+  /** Đang mở màn chiến trường Nam - Bắc */
+  san?: boolean;
 }
 
-/** Dòng lưu trữ riêng của máy chủ. Realm chừa sẵn dòng này */
-const META_ROW = SERVER_ROW;
 interface Meta {
   muoi: string;
   dem?: DayCount;
@@ -66,7 +66,8 @@ export class World extends DurableObject<Env> {
       }
       this.alarmAt = await ctx.storage.getAlarm();
       this.realm.botAt = this.botFrom(this.meta);
-      this.realm.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
+      const [seed, secret] = crypto.getRandomValues(new Uint32Array(2));
+      this.realm.start(Date.now(), seed!, secret!);
       this.realm.advance(Date.now());
       this.settle();
     });
@@ -101,20 +102,32 @@ export class World extends DurableObject<Env> {
       this.send(ws, snapshot(this.realm, s.id, s.o));
       return this.settle();
     }
+    if (m.t === "xemMua") {
+      this.realm.advance(now);
+      for (const u of seasonMessage(this.realm, s.id, now)) this.send(ws, u);
+      return this.settle();
+    }
+    if (m.t === "xemSan") {
+      s.san = m.mo;
+      ws.serializeAttachment(s);
+      this.realm.advance(now);
+      if (m.mo) this.send(ws, arenaMessage(this.realm, s.id));
+      return this.settle();
+    }
     if (s.phien && this.realm.isRepeat(s.id, s.phien, m.n)) return this.send(ws, { t: "xong", n: m.n });
     const error = applyOrder(this.realm, s.id, m, now);
     if (error) this.fail(ws, m.n, error);
     else {
       if (s.phien) this.realm.markDone(s.id, s.phien, m.n);
       // Người ra lệnh thấy quân mình đi ngay, không chờ nhịp gửi chung cho mọi người
-      for (const u of updates(this.realm, s.id, s.o ?? null)) this.send(ws, u);
+      for (const u of updates(this.realm, s.id, s.o ?? null, s.san)) this.send(ws, u);
       this.send(ws, { t: "xong", n: m.n });
     }
     this.settle();
   }
 
   private blank(): Realm {
-    const r = new Realm();
+    const r = new Realm(seasonOptions(this.env.BI_KIP_NGAY === "1" ? "0" : this.env.MUA_TOC_DO));
     if (this.env.BAO_HO_GIO) r.newbieMs = Number(this.env.BAO_HO_GIO) * 3_600_000;
     r.botsOn = this.env.BOT !== "0";
     if (this.env.BI_KIP_NGAY === "1") { r.scrollNow = true; Object.assign(WAR_HOURS, { from: 0, to: 24 }); }
@@ -137,7 +150,8 @@ export class World extends DurableObject<Env> {
       for (const r of rows) if (r.id !== META_ROW) next.load(r.id, r.data);
       const saved = rows.find((r) => r.id === META_ROW), ghi = this.written();
       next.botAt = saved ? this.botFrom(JSON.parse(saved.data) as Meta) : 0;
-      next.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
+      const [seed, secret] = crypto.getRandomValues(new Uint32Array(2));
+      next.start(Date.now(), seed!, secret!);
       next.advance(Date.now());
       // Hạn mức ghi tính theo hôm nay chứ không theo ngày sao lưu
       const meta: Meta = { ...this.meta, ...(saved && (JSON.parse(saved.data) as Meta)), ghi: { ...ghi, dong: ghi.dong + rows.length * 2 } };
@@ -211,8 +225,11 @@ export class World extends DurableObject<Env> {
     // Lúc vắng người thế giới chạy chậm hơn đồng hồ, có người vào thì tính bù ngay
     this.realm.advance(Date.now());
     this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: this.online(), thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id), ...(this.env.BI_KIP_NGAY === "1" && { gioChien: [WAR_HOURS.from, WAR_HOURS.to] }) });
-    if (s.id !== undefined) this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });
-    if (s.id !== undefined) this.send(ws, scrollMessage(this.realm, s.id));
+    if (s.id !== undefined) {
+      this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });
+      this.send(ws, { t: "luanVo", luan: duelViews(this.realm, s.id) });
+      for (const m of [...seasonMessage(this.realm, s.id, Date.now()), arenaMessage(this.realm, s.id), scrollMessage(this.realm, s.id)]) this.send(ws, m);
+    }
     this.castOnline(ws);
     this.settle();
   }
@@ -255,7 +272,9 @@ export class World extends DurableObject<Env> {
     const base = this.period, period = savePeriod(base, this.written().dong);
     if ((this.realm.dirty.size || this.metaDirty) && !this.saveTimer) this.saveTimer = setTimeout(() => this.save(), period * 1000);
     let next = this.realm.nextEvent();
-    if (this.realm.fighting) {
+    const arena = this.arenaWatched() ? nextArenaEvent(this.realm.arena) : null;
+    if (arena !== null) next = Math.min(next ?? Infinity, arena);
+    if (this.realm.fighting || arena !== null) {
       if (!this.beatTimer && this.ctx.getWebSockets().length) this.beatTimer = setTimeout(() => this.beat(), Math.max(0, next! - Date.now()));
       next = Date.now() + BATTLE_ALARM_MS;
     }
@@ -273,6 +292,15 @@ export class World extends DurableObject<Env> {
   /** Bao nhiêu giây ghi ổ đĩa một lần */
   private get period(): number {
     return Number(this.env.NHIP_LUU ?? 15);
+  }
+
+  /** Đang có trận Nam - Bắc mà có người trong trận hoặc người xem đang nối. Không ai xem thì để báo thức tính bù. */
+  private arenaWatched(): boolean {
+    const m = this.realm.arena.tran;
+    return !!m && this.ctx.getWebSockets().some((ws) => {
+      const s = ws.deserializeAttachment() as Session | null;
+      return s?.id !== undefined && (s.san || m.quan.some((u) => u.nguoi === s.id));
+    });
   }
 
   private written(): { ngay: number; dong: number } {
@@ -307,7 +335,7 @@ export class World extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) {
       const s = ws.deserializeAttachment() as Session | null;
       if (s?.id === undefined) continue;
-      for (const m of updates(this.realm, s.id, s.o ?? null)) this.send(ws, m);
+      for (const m of updates(this.realm, s.id, s.o ?? null, s.san)) this.send(ws, m);
     }
     this.realm.news.clear();
   }

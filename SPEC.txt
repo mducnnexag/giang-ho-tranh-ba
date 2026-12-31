@@ -349,8 +349,12 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
    - Giữ đủ 2 giờ thì người đó nghỉ tới tối hôm sau.
    - Có 4 quyển, học xong quyển này thì tối sau ra quyển kế: Thiên Tâm Kiếm Phổ (công +4%), Bàn
      Thạch Tâm Pháp (thủ +4%), Truy Vân Bộ (hành quân +6%), Trường Xuân Quyết (máu +4%). Học xong
-     thì điểm của mọi phe về 0. Phần cộng thêm có từ lần xuất quân sau.
+     thì điểm của mọi phe về 0. Phần cộng thêm có từ lần xuất quân sau. Học lại quyển đã biết thì
+     không cộng dồn, nên giữ sách tối nào cũng được thì cũng chỉ mạnh thêm tới một mức.
    - Sách đổi chủ thì máy chủ ghi ngay, không chờ nhịp 15 giây.
+   - Theo mùa giải: tuần 1 chưa có sách, tối đầu tuần 2 mới ra. Mang được sách về nhà thì có điểm mùa
+     giải. Hết mùa thì những quyển đã học và điểm giữ sách đều mất. Mùa Song Thư thì giữ nửa thời
+     gian là học xong.
 
   Mười môn phái máy (packages/core/src/bots.ts):
    - Ra lệnh qua đúng những hàm người thật dùng, không được ưu đãi. Khóa "bot:1" tới "bot:10" không
@@ -363,8 +367,9 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
    - Từ 19:40 bot ở nhà. Mỗi tối khoảng 3 bot ra tranh bí kíp và đuổi theo người mang sách.
    - Số ngẫu nhiên của một lượt chỉ tùy thế giới, mã bot và giờ, nên ngủ rồi tính bù ra đúng lượt đó.
 
-  Biến của máy chủ: BOT=0 tắt môn phái máy. BI_KIP_NGAY=1 cho sách hiện sau 5 giây và mở khung
-  tranh đoạt cả ngày, chỉ để chơi thử. Bản chơi thử trong trình duyệt cũng mở cả ngày.
+  Biến của máy chủ: BOT=0 tắt môn phái máy. BI_KIP_NGAY=1 cho sách hiện sau 5 giây, mở khung tranh
+  đoạt cả ngày và bắt đầu luôn từ tuần 3 của mùa, chỉ để chơi thử. Bản chơi thử trong trình duyệt
+  cũng mở cả ngày.
 
 3.11 BANG HỘI (GĐ 7)
 
@@ -486,7 +491,8 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
 
   Lúc không ai online (GĐ 6, có mười môn phái máy, đo trên wrangler dev): cứ 5 phút máy chủ thức
   một lần, tính bù chưa tới 0,1 giây, ghi ổ đĩa ngay rồi ngủ. Một ngày như vậy thức 288 lần. Tính dư
-  cả 10 giây chờ trước khi ngủ thì hết 360 GB-giây (3%), và ghi khoảng 1.300 dòng (1,3%).
+  cả 10 giây chờ trước khi ngủ thì hết 360 GB-giây (3%). Số dòng ghi chạy thử 21 ngày bằng cùng luật
+  là 1.250-1.700 dòng một ngày (dưới 2%).
 
   HỆ QUẢ BẮT BUỘC:
    - Chỉ 1 Durable Object cho cả thế giới, tài khoản và chat. Thêm một cái chạy 24/7 nữa

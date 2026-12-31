@@ -2,6 +2,7 @@ NGUỒN TÀI NGUYÊN
 
 Tự tạo bằng code trong dự án này:
   Bản đồ, địa hình, cây, đá, cửa ải, cầu, bảo tháp, mặt nước, biểu tượng.
+  Mọi tiếng động và nhạc nền: trình duyệt tự tổng hợp lúc chơi, không có tệp âm thanh nào.
 
 Phông chữ (SIL Open Font License 1.1, dùng miễn phí kể cả thương mại):
   Be Vietnam Pro    qua gói @fontsource/be-vietnam-pro

@@ -27,7 +27,7 @@ async function almostThere(port: number, army: number, at: Point): Promise<void>
 /** Máy chủ riêng, mở sách ngay và có mười môn phái máy, nên không đụng tới các bài kiểm thử khác. */
 test("bí kíp: hiện ra, đứng yên thì nhặt được, và cả thế giới thấy người mang", async ({ page }) => {
   test.setTimeout(170_000);
-  const s = new TestServer(8840, "bi-kip", { NHIP_LUU: "1", BAO_HO_GIO: "0", GIOI_HAN_IP: "99", BI_KIP_NGAY: "1", KHOA_QUAN_TRI: KEY });
+  const s = new TestServer(8900, "bi-kip", { NHIP_LUU: "1", BAO_HO_GIO: "0", GIOI_HAN_IP: "99", BI_KIP_NGAY: "1", KHOA_QUAN_TRI: KEY });
   await s.start();
   try {
     const { bot: first, hi, ma } = await Bot.player(s.port, "con_lon"), army = hi.toi!.id * 8;

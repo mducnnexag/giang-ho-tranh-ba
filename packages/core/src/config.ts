@@ -49,7 +49,7 @@ export const CONFIG = {
     maxReduction: 0.3,
     /** Tuyệt kỹ của sơn tặc và lính gác */
     banditSkill: 5,
-    /** Tẩu hỏa nhập ma: khả năng xảy ra mỗi lần tung tuyệt kỹ, và phần quân tự mất */
+    /** Tẩu hỏa nhập ma: khả năng xảy ra mỗi lần tung tuyệt kỹ, và phần quân tự mất, tính theo số quân lúc vào trận */
     backfire: { chance: 0.15, loss: 0.03 },
     /** Hai quân cách nhau chừng này là đánh được */
     reach: 2,

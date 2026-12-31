@@ -8,7 +8,7 @@ import {
 import { BUILDING_IDS, banditReward, type BuildingId, type Tier } from "./economy-config";
 import { HERO_IDS, heroMods, heroSpells, type HeroId, type OwnedHero } from "./heroes";
 import { DAY_MS, WAR_HOURS, inWarHours, vnAt, vnDay, vnTime } from "./hours";
-import { cellAt } from "./map";
+import { MAP, cellAt } from "./map";
 import { positionAt } from "./march";
 import { autoMuster, forecast, type Muster } from "./muster";
 import type { Point } from "./path";
@@ -180,8 +180,8 @@ function nearestCamp(realm: Realm, from: Point): Camp | null {
 /** Trại đáng đi nhất: thắng chắc, thưởng nhiều so với thời gian đi. */
 function bestCamp(realm: Realm, p: Player, us: Part, now: number): Camp | null {
   const people = [...realm.players.values()].filter((q) => !isBot(q)), busy = new Set([...realm.armies.values()].map((a) => a.muc));
-  const cap = Math.min(10, p.eco.cap.tong_dan + 2), q = p.eco.viec.dang, wins = new Map<string, boolean>();
-  const list = [...realm.camps.values()].filter((c) => c.tu <= now && c.cap <= cap && !busy.has(c.id)).map((c) => ({ c, d: dist(p.base, [c.x, c.z]) }))
+  const cap = Math.min(10, p.eco.cap.tong_dan + 2), q = p.eco.viec.dang, wins = new Map<string, boolean>(), inner = realm.open(now).vungTrong;
+  const list = [...realm.camps.values()].filter((c) => c.tu <= now && c.cap <= cap && !busy.has(c.id) && (inner || MAP.regions.find((g) => g.id === cellAt(c.x, c.z))?.ring === "outer")).map((c) => ({ c, d: dist(p.base, [c.x, c.z]) }))
     .filter(({ c, d }) => d <= BOT.camp.range && !people.some((h) => dist(h.base, [c.x, c.z]) < BOT.camp.leave))
     .map(({ c, d }) => ({ c, worth: (banditReward(c.cap).luong * (q.loai === "dep_trai" && c.cap >= q.cap ? 2 : 1)) / (d + 30) }))
     .sort((a, b) => b.worth - a.worth);
@@ -206,7 +206,7 @@ function botheredToday(realm: Realm, person: number, now: number): boolean {
 
 export function isBotPrey(realm: Realm, a: Army, us: Part, now: number): boolean {
   const o = realm.players.get(a.owner);
-  if (!o || isBot(o) || o.moi > now || now - o.created < BOT.hunt.minDays * DAY_MS || o.eco.cap.tong_dan < BOT.hunt.minHall) return false;
+  if (!o || isBot(o) || o.moi > now || now - Math.max(o.created, realm.season?.batDau ?? 0) < BOT.hunt.minDays * DAY_MS || o.eco.cap.tong_dan < BOT.hunt.minHall) return false;
   if (a.phan.length > 1 || a.f || a.thua || a.mien > now) return false;
   const them = a.phan[0]!, f = forecast(us, { sect: them.sect, quan: troopsOf(them.he, them.quan), mods: them.mods }, 1);
   return f.thang && f.con >= BOT.hunt.keep && !botheredToday(realm, a.owner, now);
@@ -238,7 +238,7 @@ export function botPlay(realm: Realm, id: number, now: number, rng: () => number
   realm.advance(now);
   const p = realm.players.get(id);
   if (!p) return;
-  const e = realm.eco(p, now), hall = botHallLimit(p, now);
+  const e = realm.eco(p, now), hall = botHallLimit({ id, created: Math.max(p.created, realm.season?.batDau ?? 0) }, now); // mùa mới thì ai cũng xây lại từ đầu
   const mine = () => [...realm.armies.values()].filter((a) => a.owner === id);
   const away = () => mine().reduce((s, a) => s + a.phan.reduce((k, part) => k + part.quan[0] + part.quan[1] + part.quan[2], 0), 0);
   // Thử trên bản sao trước: không có việc gì thì khỏi ghi ổ đĩa

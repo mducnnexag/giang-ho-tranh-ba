@@ -177,6 +177,7 @@ describe("giữ sách", () => {
     expect(s).toMatchObject({ phase: "cho", book: 1, points: {}, learned: [{ book: 0, side: 1 }] });
     expect(vnDay(s.when)).toBe(vnDay(NOON) + 1);
     expect(scrollMods(s, 1).cong).toBe(SCROLL_BOOKS[0]!.mods.cong);
+    expect(scrollMods({ learned: [...s.learned, ...s.learned] }, 1)).toEqual(scrollMods(s, 1)); // học lại quyển cũ thì không cộng dồn
     expect(scrollMods(s, 2).cong).toBe(0);
   });
   it("chơi theo bang: người trong bang góp chung, cần 480 điểm tức ít nhất 4 người giữ đủ", () => {

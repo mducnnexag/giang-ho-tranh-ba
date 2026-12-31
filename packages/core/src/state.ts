@@ -1,7 +1,10 @@
 import type { Fighter, Mods, Tiers, Troops } from "./combat";
 import type { SectId, TroopId } from "./config";
+import type { DuelNote } from "./duel";
 import type { Economy } from "./economy";
 import type { HeroId } from "./heroes";
+import type { Fragments, MartialState } from "./martial";
+import type { MeridianState } from "./meridians";
 import type { Point } from "./path";
 
 /**
@@ -30,6 +33,9 @@ export interface Player {
   trai: [ngay: number, dem: number];
   /** Bẫy của người khác đã do thám ra */
   thay: number[];
+  /** Võ học và kinh mạch */
+  vo: MartialState;
+  mach: MeridianState;
 }
 
 /** di = đang đi (tới một điểm, hoặc đuổi theo mục tiêu), dung = đóng quân, danh = đang đánh, ve = đang về tổng đàn. */
@@ -46,6 +52,8 @@ export interface ArmyPart {
   /** Chủ tướng và người đồng hành */
   tuong: [HeroId | null, HeroId | null];
   mods: Mods;
+  /** Chủ tướng ghép võ học trái tính, dễ tẩu hỏa nhập ma */
+  tauHoa?: boolean;
 }
 
 export interface Enemy {
@@ -64,6 +72,10 @@ export interface Ledger {
   doi: Enemy[];
   thuong?: Loot;
   mat?: Loot;
+  /** Luận võ trong trận này: chưa có gì, null = đã mời, còn lại là kết quả. Mỗi trận tối đa một lần */
+  luan?: DuelNote | null;
+  /** Mảnh võ học từng người nhặt được */
+  manh?: [player: number, Fragments][];
 }
 
 export interface Loot { luong: number; go: number; sat: number; danhVong?: number; kinhNghiem?: number }
@@ -148,6 +160,8 @@ export interface Report {
   doi?: Enemy[];
   thuong?: Loot;
   mat?: Loot;
+  luan?: DuelNote;
+  manh?: Fragments;
   /** Kết quả do thám */
   tham?: { ten: string; phai: SectId | null; cap?: number; quan: Troops | null; bay: number; taiNguyen?: Loot };
   chu?: string;

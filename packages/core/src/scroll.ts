@@ -139,9 +139,9 @@ const running = (s: Pick<ScrollState, "phase" | "since">, now: number): number =
 export const scrollPoints = (s: Pick<ScrollState, "phase" | "since" | "side" | "points">, side: number, now: number): number =>
   Math.floor(((s.points[side] ?? 0) + (s.side === side ? running(s, now) : 0)) / SCROLL.pointMs);
 
-/** Phần cộng thêm từ những quyển phe này đã học. */
+/** Phần cộng thêm từ những quyển phe này đã học. Mỗi quyển chỉ tính một lần, để người tối nào cũng giữ được sách không mạnh lên mãi. */
 export const scrollMods = (s: Pick<ScrollState, "learned">, side: number): Mods =>
-  s.learned.filter((l) => l.side === side).reduce((m, l) => addMods(m, { ...NO_MODS, ...SCROLL_BOOKS[l.book]!.mods }), { ...NO_MODS });
+  SCROLL_BOOKS.filter((_, i) => s.learned.some((l) => l.side === side && l.book === i)).reduce((m, b) => addMods(m, { ...NO_MODS, ...b.mods }), { ...NO_MODS });
 
 /** Phần gửi cho mọi người. Người giữ sách bị lộ với cả thế giới, nên Realm phải gửi kèm đạo quân `army` cho ai cũng thấy. */
 export interface ScrollView {

@@ -1,4 +1,4 @@
-import { CONFIG, HEROES, MAP, NO_MODS, SECTS, TIER_NAMES, TROOPS, TROOP_IDS, banditReward, campTroops, countTroops, forecast, heroMods, heroSpells, inWarHours, nextWarStart, scrollExposed, troopsOf, type Part, type Tiers, type TroopId } from "@giang-ho/core";
+import { CONFIG, HEROES, MAP, MARTIAL, NO_MODS, SECTS, TIER_NAMES, TROOPS, TROOP_IDS, banditReward, campTroops, countTroops, forecast, inWarHours, nextWarStart, scrollExposed, troopsOf, type Part, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ComponentChildren } from "preact";
 import type { Game } from "../game/game";
 import type { Place } from "../scene/labels";
@@ -9,11 +9,20 @@ const RING = { outer: "Vùng ngoài", inner: "Vùng trong", center: "Trung tâm"
 
 /** Vì sao chưa đánh được thứ này. null = đánh được */
 function barred(g: Game, p: Place, now: number): string | null {
-  const shield = p.type === "base" ? g.bases.get(p.id)?.bao ?? 0 : 0;
+  const at = p.type === "ground" ? p : p.type === "camp" ? g.camps.get(p.id) : p.type === "site" ? MAP.sites.find((k) => k.id === p.id) : undefined;
+  if (at && g.closed(at.x, at.z)) return "Vùng này đang đóng cửa ải. Xem lịch mở ở bảng Mùa giải.";
   if (p.type === "base" && g.scroll && scrollExposed(g.scroll.sach, p.id, now)) return null;
+  if (p.type === "base" && g.season && !g.season.pha.co.danhTongDan) return "Tuần này chưa được công tổng đàn người khác.";
+  const shield = p.type === "base" ? g.bases.get(p.id)?.bao ?? 0 : 0;
   if (p.type === "base" && shield > now) return `Đang được bảo hộ, còn ${duration(shield - now)}.`;
   if (p.type === "base" && !inWarHours(now)) return `Chỉ công được tổng đàn từ 20:00 đến 22:00. Còn ${duration(nextWarStart(now) - now)}.`;
   return null;
+}
+
+/** Người này đang bị truy nã. */
+function Bounty({ g, id, now }: { g: Game; id: number; now: number }) {
+  const b = g.wanted(id);
+  return b ? <p class="bounty">{b.toi ? `Bạn đang bị truy nã. Ai hạ được bạn thì nhận ${num(b.thuong)} Danh Vọng, còn ${duration(b.den - now)}.` : `Đang bị truy nã. Hạ được thì nhận ${num(b.thuong)} Danh Vọng.`}</p> : null;
 }
 
 /** Quân của một lựa chọn, dạng để đánh thử. */
@@ -21,8 +30,7 @@ function partOf(g: Game, c: Choice): { part: Part; he: TroopId } | null {
   const e = g.me?.eco, a = c.army;
   if (!e || !g.me) return null;
   const he = a?.he ?? c.muster!.he, quan: Tiers = a?.quan ?? c.muster!.quan, ids = a ? ([a.tuong, a.dong ?? null] as const) : c.muster!.tuong;
-  const pair = ids.map((id) => e.hiepKhach.find((h) => h.id === id) ?? null) as [Parameters<typeof heroMods>[0], Parameters<typeof heroMods>[1]];
-  return { part: { sect: g.me.sect, quan: troopsOf(he, quan), mods: heroMods(...pair), chieu: heroSpells(...pair) }, he };
+  return { part: { sect: g.me.sect, quan: troopsOf(he, quan), ...g.power(ids) }, he };
 }
 
 function verb(p: Place, out: boolean): string {
@@ -69,7 +77,7 @@ function CampBody({ s, id }: { s: HudState; id: number }) {
   return (
     <>
       <p>{num(countTroops(quan))} tên, đánh bằng {TROOPS[he].name}. {mine && counterText(mine.he, he)}</p>
-      <p>Thưởng: {num(r.luong)} Lương, {num(r.go)} Gỗ, {num(r.sat)} Sắt, {num(r.danhVong)} Danh Vọng.</p>
+      <p>Thưởng: {num(r.luong)} Lương, {num(r.go)} Gỗ, {num(r.sat)} Sắt, {num(r.danhVong)} Danh Vọng.{c.cap >= MARTIAL.campLevel && " Có thể nhặt được mảnh võ học."}</p>
       {f && <p class={f.thang ? "good" : "bad"}>{f.thang ? (f.con > 0.75 ? "Dự đoán: thắng dễ" : f.con > 0.4 ? "Dự đoán: thắng" : "Dự đoán: thắng sát nút") : "Dự đoán: thua. Hãy luyện thêm quân"}{f.thang && `, khoảng ${Math.round((1 - f.con) * 100)}% quân bị thương`}.</p>}
     </>
   );
@@ -77,7 +85,7 @@ function CampBody({ s, id }: { s: HudState; id: number }) {
 
 export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place }) {
   const g = s.game, link = (id: number) => <button type="button" class="link" onClick={() => a.pick({ type: "region", id })}>{region(id).name}</button>;
-  let title: string, kind: string, body: ComponentChildren, go = true;
+  let title: string, kind: string, body: ComponentChildren, go = true, who: number | null = null;
   if (place.type === "region") {
     const r = region(place.id), passes = MAP.passes.filter((p) => p.links.includes(r.id)), sites = MAP.sites.filter((k) => k.region === r.id);
     title = r.name;
@@ -111,6 +119,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     if (!b) return null;
     const mine = b.id === g.me?.id, safe = g.me ? Math.max(g.me.bao, g.me.moi) : 0;
     title = b.name;
+    who = b.id;
     kind = `${mine ? "Tổng đàn của bạn" : "Tổng đàn"} cấp ${b.cap}, phái ${SECTS[b.sect].name}`;
     go = !mine;
     body = mine ? (
@@ -124,6 +133,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     const q = g.armies.get(place.id);
     if (!q || g.isHome(q, s.now)) return null;
     const mine = q.owner === g.me?.id;
+    who = q.owner;
     title = mine ? (g.myArmies(s.now).length > 1 ? `Đạo ${q.slot + 1} của bạn` : "Quân của bạn") : `Quân ${q.name}`;
     kind = `Phái ${SECTS[q.sect].name}, ${TROOPS[q.he].name}`;
     go = !mine && !q.thua;
@@ -148,6 +158,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     <section class="card" aria-label={title}>
       <header><h2>{title}</h2><button type="button" class="close" aria-label="Đóng" onClick={() => a.pick(null)}>×</button></header>
       <p class="kind">{kind}</p>
+      {who !== null && <Bounty g={g} id={who} now={s.now} />}
       {body}
       {go && <Orders s={s} a={a} place={place} />}
     </section>

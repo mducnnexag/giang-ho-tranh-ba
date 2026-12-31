@@ -55,7 +55,12 @@ export interface Economy {
   thuong: Troops;
   hiepKhach: OwnedHero[];
   viec: QuestState;
+  /** Luật mùa đang đổi những gì. Bỏ trống = như thường */
+  luat?: SeasonEconomy;
+  /** Y Quán chữa nhanh gấp mấy lần, nhờ kinh mạch */
+  tocChua: number;
 }
+export interface SeasonEconomy { sanLuong: number; giaHiepKhach: number; tocLuyen: number; kinhNghiem: number }
 
 export type EconomyError =
   | "khong_hop_le" | "thieu_tai_nguyen"
@@ -91,7 +96,10 @@ const eachKind = (f: (he: TroopId, bac: Tier) => void) => { for (const he of TRO
 export const outputAt = (cap: number): number => Math.round(ECONOMY.produce.perHour * grow(ECONOMY.produce.growth, cap - 1));
 
 /** Sản lượng mỗi giờ. */
-export const production = (e: Economy): Resources => ({ luong: outputAt(e.cap.nong_trang), go: outputAt(e.cap.lam_truong), sat: outputAt(e.cap.mo_sat) });
+export const production = (e: Economy): Resources => {
+  const at = (ct: BuildingId) => Math.round(outputAt(e.cap[ct]) * (e.luat?.sanLuong ?? 1));
+  return { luong: at("nong_trang"), go: at("lam_truong"), sat: at("mo_sat") };
+};
 
 /** Kho chứa được bao nhiêu. */
 export function storage(e: Economy): Resources {
@@ -172,7 +180,7 @@ export function trainCost(bac: Tier, soLuong: number): Resources {
   return { luong: c.luong * soLuong, go: c.go * soLuong, sat: c.sat * soLuong };
 }
 export const trainTime = (e: Economy, bac: Tier, soLuong: number): number =>
-  Math.round(TIERS[bac].seconds * soLuong * 1000 * (1 - ECONOMY.train.fasterPerLevel * (e.cap.luyen_vo - 1)));
+  Math.round((TIERS[bac].seconds * soLuong * 1000 * (1 - ECONOMY.train.fasterPerLevel * (e.cap.luyen_vo - 1))) / (e.luat?.tocLuyen ?? 1));
 
 export interface HealPlan { quan: Troops; gia: Resources; ms: number }
 /** Chữa chừng này người thì là những ai, tốn bao nhiêu, mất bao lâu. Bậc cao được chữa trước. */
@@ -189,13 +197,16 @@ export function healPlan(e: Economy, soLuong: number): HealPlan {
     }
   }
   for (const id of RESOURCE_IDS) gia[id] = Math.ceil(gia[id] * ECONOMY.heal.cost);
-  return { quan, gia, ms: Math.round(seconds * 1000 * ECONOMY.heal.time * (1 - ECONOMY.heal.fasterPerLevel * (e.cap.y_quan - 1))) };
+  return { quan, gia, ms: Math.round((seconds * 1000 * ECONOMY.heal.time * (1 - ECONOMY.heal.fasterPerLevel * (e.cap.y_quan - 1))) / e.tocChua) };
 }
 
 /** Tửu Quán giữ được bao nhiêu hiệp khách. */
 export const heroSeats = (e: Economy): number => ECONOMY.hero.seats[e.cap.tuu_quan - 1]!;
 /** Danh Vọng để mời người tiếp theo. null = đã mời hết. */
-export const heroPrice = (e: Economy): number | null => ECONOMY.hero.prices[e.hiepKhach.length] ?? null;
+export const heroPrice = (e: Economy): number | null => {
+  const p = ECONOMY.hero.prices[e.hiepKhach.length];
+  return p === undefined ? null : Math.round(p * (e.luat?.giaHiepKhach ?? 1));
+};
 
 // ---------------------------------------------------------------- Kỳ Nhân
 
@@ -275,6 +286,7 @@ export function newEconomy(phai: SectId, now: number, seed: number): Economy {
     xay: [], cho: [], tocXay: 1, luyen: null, chua: null,
     quan, thuong: noTroops(), hiepKhach: [],
     viec: { dang: { ...TUTORIAL[0]!.viec }, tienDo: 0, so: 0, xong: 0, luot: ECONOMY.start.quests, ngay: dayOf(now) },
+    tocChua: 1,
   };
 }
 
@@ -394,6 +406,11 @@ export function setBuildSpeed(e: Economy, tocXay: number, now: number): void {
   if (Number.isFinite(tocXay) && tocXay > 0) e.tocXay = tocXay;
 }
 
+/** Đổi tốc độ chữa thương. Đợt đang chữa giữ nguyên giờ xong. */
+export function setHealSpeed(e: Economy, tocChua: number): void {
+  if (Number.isFinite(tocChua) && tocChua > 0) e.tocChua = tocChua;
+}
+
 export function checkTrain(e: Economy, he: TroopId, bac: Tier, soLuong: number, now: number): EconomyError | null {
   if (!TROOP_IDS.includes(he) || !Object.hasOwn(TIERS, bac) || !isCount(soLuong)) return "khong_hop_le";
   if (!isTierOpen(e, bac)) return "bac_chua_mo";
@@ -483,7 +500,7 @@ export function grant(e: Economy, reward: Reward, now: number): void {
   const room = storage(e);
   for (const id of RESOURCE_IDS) e.kho[id] = Math.max(e.kho[id], Math.min(room[id], e.kho[id] + whole(reward[id] ?? 0)));
   e.danhVong += whole(reward.danhVong ?? 0);
-  const exp = Math.floor(whole(reward.kinhNghiem ?? 0) * (1 + ECONOMY.hero.studyPerLevel * (e.cap.tang_kinh - 1)));
+  const exp = Math.floor(whole(reward.kinhNghiem ?? 0) * (1 + ECONOMY.hero.studyPerLevel * (e.cap.tang_kinh - 1)) * (e.luat?.kinhNghiem ?? 1));
   if (exp) for (const h of e.hiepKhach) if (!reward.hiepKhach || reward.hiepKhach.includes(h.id)) addExp(h, exp);
 }
 

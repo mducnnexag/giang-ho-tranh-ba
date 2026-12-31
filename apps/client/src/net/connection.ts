@@ -33,6 +33,7 @@ export class Connection implements Net {
   private sentArea = "";
   private lookTimer: ReturnType<typeof setTimeout> | undefined;
   private lookedAt = 0;
+  private arena = false;
 
   constructor(private readonly url: string, private ma: string | null, private readonly on: NetEvents) {
     addEventListener("online", () => this.state.status === "lost" && this.connect());
@@ -67,6 +68,15 @@ export class Connection implements Net {
       this.lookTimer = undefined;
       this.sendLook();
     }, Math.max(0, this.lookedAt + LOOK_EVERY - Date.now()));
+  }
+
+  askSeason(): void {
+    if (this.playing && this.greeted) this.send({ t: "xemMua", n: ++this.seq });
+  }
+
+  watchArena(on: boolean): void {
+    this.arena = on;
+    if (this.playing && this.greeted) this.send({ t: "xemSan", n: ++this.seq, mo: on });
   }
 
   private sendLook(): void {
@@ -183,6 +193,7 @@ export class Connection implements Net {
     this.sentArea = "";
     this.sendLook();
     if (!fresh) return;
+    if (this.arena) this.watchArena(true);
     for (const w of this.waiting.values()) {
       if (w.m.t === "lapPhai") this.ma = w.m.ma;
       this.send(w.m);

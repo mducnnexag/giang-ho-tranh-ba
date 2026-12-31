@@ -1,3 +1,5 @@
+import type { RealmOptions } from "@giang-ho/core";
+
 /** Các rào chắn chống phá: nhịp lệnh, số tài khoản mỗi IP, số lần đoán mã mời. */
 
 /** Xô thẻ: trung bình rate lệnh mỗi giây, cho dồn tối đa burst lệnh. */
@@ -44,3 +46,9 @@ export function savePeriod(base: number, writtenToday: number): number {
 export const QUIET_MS = 5 * 60_000;
 /** Giờ báo thức lúc vắng người: không sớm hơn mốc 5 phút chẵn kế tiếp. */
 export const quietAlarm = (next: number, now: number): number => Math.max(next, (Math.floor(now / QUIET_MS) + 1) * QUIET_MS);
+
+/** MUA_TOC_DO: bỏ trống là mùa thật 4 tuần, 0 là mở hết ngay (bắt đầu từ tuần 3), 672 là nén 4 tuần còn 1 giờ. */
+export function seasonOptions(text: string | undefined): RealmOptions {
+  const n = Number(text?.trim() || 1);
+  return { mua: n === 0 ? { tuan: 3 } : { tocDo: n >= 1 && n <= 5000 ? n : 1 } };
+}

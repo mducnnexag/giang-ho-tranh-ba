@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  BASE_ID, CAMP_ID, CONFIG, DAY_MS, MAP, REALM_ROWS, Realm, SCROLL, SCROLL_BOOKS, SERVER_ROW, TROOPS, advanceEconomy, botWantsScroll, cellAt, countTroops, createRng, findPath, isBot, isWalkable, pathLength, pickBase, scrollPoints, troopsOf, vnAt,
+  BASE_ID, CAMP_ID, CONFIG, DAY_MS, MAP, REALM_ROWS, Realm, SCROLL, SCROLL_BOOKS, META_ROW, TROOPS, SEASON, SEASON_DEEDS, advanceEconomy, botWantsScroll, cellAt, countTroops, createRng, findPath, isBot, isWalkable, pathLength, pickBase, scrollPoints, seasonMidnight, troopsOf, vnAt, vnDay,
   type Army, type Player, type Point, type SectId,
 } from "../src";
 
@@ -47,8 +47,8 @@ beforeEach(() => { r = new Realm(); r.start(NOON, 42); });
 
 describe("bí kíp trong thế giới", () => {
   it("bản lưu cũ chưa có dòng bí kíp thì dựng mới, dòng của máy chủ vẫn ở chỗ cũ", () => {
-    expect(SERVER_ROW).toBe(30);
-    expect(r.row(SERVER_ROW)).toBe("{}");
+    expect(META_ROW).toBe(30);
+    expect(r.row(META_ROW)).toBe("{}");
     const old = reload(r, NOON, REALM_ROWS - 1);
     expect(old.scroll).toEqual(r.scroll);
     expect(old.dirty.has(REALM_ROWS - 1)).toBe(true);
@@ -259,4 +259,75 @@ it("bot, bí kíp và người thật cùng chơi: ngủ rồi tính bù ra kế
   for (const k of ["hien", "nhat", "mat", "ve_nha"]) expect([...seen]).toContain(k);
   for (const p of awake.players.values()) expect(countTroops(p.eco.quan)).toBeGreaterThanOrEqual(0);
   expect([...awake.camps.values()].every((c) => isWalkable(c.x, c.z) && cellAt(c.x, c.z) !== null)).toBe(true);
+});
+
+describe("bí kíp và mùa giải", () => {
+  const MUA = { mua: {} }, start = seasonMidnight(NOON);
+  const season = (tuan: number) => { const w = new Realm({ mua: { tuan } }); w.start(NOON, 42); return w; };
+
+  it("tuần đầu chưa có sách, tối đầu tiên của tuần 2 mới ra, tắt bật máy chủ cũng không dời thêm", () => {
+    r = new Realm(MUA);
+    r.start(NOON, 42);
+    expect(vnDay(r.scroll.when)).toBe(DAY + 7);
+    const again = new Realm(MUA);
+    for (let i = 0; i < REALM_ROWS; i++) again.load(i, r.row(i));
+    again.start(NOON + HOUR, 1);
+    expect([again.scroll, again.dirty.size]).toEqual([r.scroll, 0]);
+    run(r, r.scroll.when);
+    expect(r.scroll.phase).toBe("dat");
+  });
+
+  it("tối cuối mùa xong thì nghỉ, sang mùa mới là sách mới và mất hết những quyển đã học", () => {
+    r = new Realm(MUA);
+    r.start(NOON, 42);
+    const an = add(r, "An"), end = start + 28 * DAY_MS;
+    run(r, NOON + 20 * DAY_MS);
+    r.season!.luatSau = "than_hanh";
+    r.scroll.learned = [{ book: 0, side: r.scrollSide(an.id), owner: an.id, at: NOON }];
+    run(r, vnAt(DAY + 27, 22));
+    expect([r.scroll.phase, r.scroll.when > end + SEASON.rest]).toEqual(["cho", true]);
+    run(r, end + SEASON.rest);
+    expect(r.season!.so).toBe(2);
+    expect(r.scroll).toMatchObject({ phase: "cho", round: 1, learned: [], points: {} });
+    expect(r.scroll.when).toBeGreaterThanOrEqual(end + SEASON.rest + 7 * DAY_MS);
+  });
+
+  it("mang được sách về nhà thì được điểm mùa giải", () => {
+    r = season(3);
+    const an = add(r, "An"), { t } = pickUp(r, an);
+    r.recall(an.id, 0, t);
+    run(r, r.nextEvent()! + 10 * MIN);
+    expect(r.scroll).toMatchObject({ phase: "giu", owner: an.id });
+    expect(r.season!.nguoi[an.id]!.diem).toBe(SEASON_DEEDS.bi_kip.points);
+  });
+
+  it("mùa Song Thư thì giữ nửa thời gian là học xong", () => {
+    r = season(4);
+    r.season!.luatSau = "song_thu";
+    run(r, start + 7 * DAY_MS + SEASON.rest);
+    expect([r.rules.soBiKip, r.scroll.goal]).toEqual([2, SCROLL.goal.solo / 2]);
+  });
+
+  it("trọn một mùa với mười môn phái máy: thức từng việc hay ngủ từng quãng đều ra cùng kết quả", { timeout: 40_000 }, () => {
+    const make = () => { const w = new Realm({ mua: { tocDo: 14 } }); w.botsOn = true; w.start(NOON, 9); return w; };
+    const awake = make();
+    let sleepy = make();
+    const rng = createRng(3), rows = (w: Realm) => Array.from({ length: REALM_ROWS }, (_, i) => JSON.parse(w.row(i)) as unknown);
+    let seen = 0;
+    for (let now = NOON; now < NOON + 3 * DAY_MS;) {
+      now += Math.floor(rng() * 5 * HOUR);
+      run(awake, now);
+      seen += awake.news.suSach.filter((e) => e.type === "hien").length;
+      awake.news.clear();
+      const copy = new Realm({ mua: { tocDo: 14 } });
+      copy.botsOn = true; copy.botAt = sleepy.botAt;
+      for (let i = 0; i < REALM_ROWS; i++) copy.load(i, sleepy.row(i));
+      copy.start(now, 0);
+      copy.advance(now);
+      sleepy = copy;
+      for (const w of [awake, sleepy]) for (const p of w.players.values()) w.eco(p, now);
+      expect(rows(sleepy)).toEqual(rows(awake));
+    }
+    expect([awake.season!.so, seen > 0]).toEqual([2, true]);
+  });
 });

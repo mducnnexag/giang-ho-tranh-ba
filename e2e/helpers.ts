@@ -29,6 +29,8 @@ export async function view(page: Page, x: number, z: number, dist: number): Prom
     w.rig.place(w.rig.target.clone().set(x, 0, z), Math.min(d!, w.rig.maxDist));
   }, [x, z, Math.min(dist, 1e6)]);
   await page.waitForTimeout(350);
+  // Máy chậm có thể chưa vẽ khung nào sau 350 ms, mà mọi phép đo vị trí đều dựa vào khung vừa vẽ
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 }
 
 /** Điểm trên mặt đất nằm dưới một điểm màn hình. */

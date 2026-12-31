@@ -128,7 +128,7 @@ button:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; }
 .ghost { flex: 1; min-height: 44px; border: 1.5px solid var(--jade); border-radius: 8px; background: none; color: var(--jade); font-weight: 600; padding: 0 12px; white-space: nowrap; }
 .join .note:empty { display: none; }
-.toast { position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); max-width: min(420px, calc(100vw - 24px)); background: var(--ink); color: #fdf8e8; border-radius: 8px; padding: 9px 16px; font-weight: 600; text-align: center; }
+.toast { z-index: 5; position: absolute; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); max-width: min(420px, calc(100vw - 24px)); background: var(--ink); color: #fdf8e8; border-radius: 8px; padding: 9px 16px; font-weight: 600; text-align: center; }
 .toast.bad { background: var(--seal); color: #fff; }
 
 #loading { position: fixed; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-weight: 600; background: #d5dccb; }
@@ -156,3 +156,18 @@ button:focus-visible { outline: 3px solid var(--seal); outline-offset: 2px; }
   .join > .link { min-height: 36px; }
 }
 @media (prefers-reduced-motion: reduce) { .label { transition: none; } }
+
+/* Mùa giải */
+.season-pills { display: flex; justify-content: flex-end; gap: 8px; }
+/* Điện thoại nằm ngang không đủ cao cho một cột nút: xếp thành hai cột */
+@media (max-height: 420px) {
+  .side:not(.open) { display: grid; grid-template-columns: auto auto; justify-content: end; align-items: start; }
+  .side:not(.open) .pill { width: 100%; }
+  .side.open .season-pills { display: none; }
+  .season-pills { display: contents; }
+}
+.label.wanted::before { content: "Truy nã"; display: inline-block; margin: 0 6px 0 -4px; padding: 0 6px; border-radius: 2px; background: var(--seal); color: #fff6e6; font-size: 12px; line-height: 18px; }
+.label.hostile.wanted::before { background: #fff6e6; color: var(--seal); }
+.card .bounty { margin: 6px 0 !important; padding: 6px 10px; border-left: 4px solid var(--seal); background: #fbe9d6; font-weight: 600; font-size: 14px; }
+/* Cầm dọc thì thẻ việc của Kỳ Nhân đứng trên tên vùng, không nằm dưới nó */
+@media (max-width: 560px) { .quest-slot { bottom: max(102px, calc(env(safe-area-inset-bottom) + 102px)); } }
