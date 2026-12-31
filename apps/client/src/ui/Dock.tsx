@@ -1,4 +1,6 @@
 import { useState } from "preact/hooks";
+import type { ZoomLevel } from "../scene/camera";
+import { Bang } from "./Bang";
 import type { HudActions, HudState } from "./Hud";
 import { Icon } from "./Icon";
 import { SoundSettings } from "./SoundSettings";
@@ -44,7 +46,7 @@ function Perf({ s, a }: { s: HudState; a: HudActions }) {
   const st = s.stats, b = s.bench, ok = b && b.fps >= 30;
   return (
     <div class="perf">
-      <h3>Hiệu năng</h3>
+      <h3 class="vua-chu">Hiệu năng</h3>
       {st && (
         <dl>
           <dt>Khung hình</dt><dd>{Math.round(st.fps)}/giây</dd>
@@ -63,19 +65,26 @@ function Perf({ s, a }: { s: HudState; a: HudActions }) {
   );
 }
 
+const LEVELS: [ZoomLevel, string][] = [["near", "Gần"], ["mid", "Vừa"], ["far", "Xa"]];
+
 export function Settings({ s, a }: { s: HudState; a: HudActions }) {
   return (
-    <section class="settings the tp" aria-label="Cài đặt">
-      <header><h2>Cài đặt</h2><button type="button" class="dong-the" aria-label="Đóng" onClick={a.closePanel}><span class="dau-x" /></button></header>
-      <SoundSettings />
-      <Perf s={s} a={a} />
-      {s.hasCode && (
+    <Bang ten="Cài đặt" lop="settings nho" onClose={a.closePanel}>
+      <div class="cuon">
+        <SoundSettings />
         <div>
-          <h3>Tài khoản</h3>
-          <button type="button" class="nut" onClick={a.openCode}>Xem mã khôi phục</button>
-          <p class="nhat">Mất mã này là mất môn phái, không ai lấy lại giúp được.</p>
+          <h3 class="vua-chu">Mức phóng bản đồ</h3>
+          <div class="ba-muc">{LEVELS.map(([l, name]) => <button type="button" key={l} class={`nut${s.view?.level === l ? " kim" : ""}`} aria-pressed={s.view?.level === l} onClick={() => a.zoomTo(l)}>{name}</button>)}</div>
         </div>
-      )}
-    </section>
+        <Perf s={s} a={a} />
+        {s.hasCode && (
+          <div>
+            <h3 class="vua-chu">Tài khoản</h3>
+            <button type="button" class="nut" onClick={a.openCode}>Xem mã khôi phục</button>
+            <p class="nhat">Mất mã này là mất môn phái, không ai lấy lại giúp được.</p>
+          </div>
+        )}
+      </div>
+    </Bang>
   );
 }

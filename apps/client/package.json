@@ -10,8 +10,6 @@
   },
   "dependencies": {
     "@fontsource/alegreya-sans": "6.0.2",
-    "@fontsource/be-vietnam-pro": "6.0.2",
-    "@fontsource/charm": "6.0.2",
     "@fontsource/philosopher": "6.0.2",
     "@giang-ho/core": "0.1.0",
     "@giang-ho/protocol": "0.1.0",
