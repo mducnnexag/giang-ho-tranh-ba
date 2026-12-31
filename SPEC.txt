@@ -724,39 +724,46 @@ GĐ 2 - ONLINE SỚM (L)   [CODE XONG]
          ngủ rồi thức vẫn đúng vị trí.
   Làm online từ sớm vì ghép online vào một game chơi đơn đã xong thường phải viết lại.
 
-GĐ 3 - ĐÁNH NHAU (L)
+GĐ 3 - ĐÁNH NHAU (L)   [CODE XONG]
   Làm:   Công thức trận, 3 hệ, 3 phái với kỹ năng riêng, sơn tặc cấp 1-10, thương binh, báo cáo.
   Xong khi: kết quả máy chủ khớp bảng ở mục 3.5; người thứ ba nhảy vào trận đang đánh được;
          bẫy Đường Môn không lộ trong dữ liệu gửi cho đối thủ.
 
-GĐ 4 - PHÁT TRIỂN (V)
+GĐ 4 - PHÁT TRIỂN (V)   [CODE XONG]
   Làm:   8 công trình, tài nguyên, luyện quân, hiệp khách cơ bản, Kỳ Nhân giao việc.
   Xong khi: người mới tự chơi 15 phút đầu không cần ai chỉ; mô phỏng lại tốc độ có tính cả chi
          phí luyện quân.
 
-GĐ 5 - MODEL THẬT (L)
+GĐ 5 - MODEL THẬT (L)   [CODE XONG]
   Làm:   Quy trình mục 7 cho 3 loại đệ tử, 8 hiệp khách, tổng đàn 3 phái, trại sơn tặc.
          Làm trọn 1 nhân vật Thiếu Lâm trước, bạn duyệt rồi mới làm tiếp.
   Xong khi: mọi khối tạm được thay, qua bước chấm B5, vẫn đạt giới hạn hiệu năng.
 
-GĐ 6 - BÍ KÍP VÀ BOT (V)          <<< BẢN CHƠI ĐƯỢC ĐẦU TIÊN, MỜI BẠN BÈ >>>
+GĐ 6 - BÍ KÍP VÀ BOT (V)   [CODE XONG]   <<< BẢN CHƠI ĐƯỢC ĐẦU TIÊN, MỜI BẠN BÈ >>>
   Làm:   Tranh đoạt bí kíp, 10 bot môn phái biết xây, dẹp trại, đi cướp sách. Bảo hộ người mới.
   Xong khi: 5-10 người chơi thật trong 1 tuần; có ít nhất một trận cướp sách qua lại; đo hạn mức
          thật so với bảng ở mục 5.1.
 
   --- Dừng lại đánh giá: có vui không? Sửa phần lõi trước khi thêm tính năng. ---
 
-GĐ 7 - BANG HỘI (L)
+GĐ 7 - BANG HỘI (L)   [CODE XONG]
   Làm:   Bang, chat bang, giúp nhau, hội quân, cửa ải, 7 danh sơn, Đạo Kinh Đêm.
   Xong khi: hai bang tranh được một danh sơn trong một buổi tối.
 
-GĐ 8 - VÕ HỌC (V)
+GĐ 8 - VÕ HỌC (V)   [CODE XONG]
   Làm:   Ghép võ học, kinh mạch, luận võ. 24 món võ học.
   Xong khi: mô phỏng mọi cách ghép, không cách nào mạnh hơn mức trung bình quá 15%.
 
-GĐ 9 - MÙA GIẢI (L)
+GĐ 9 - MÙA GIẢI (L)   [CODE XONG]
   Làm:   Lịch 4 tuần, Chính - Tà, truy nã, chiến trường Nam - Bắc, reset, danh hiệu.
   Xong khi: chạy trọn một mùa tua nhanh (4 tuần nén còn 1 giờ) không lỗi.
+
+  CÒN CHỜ NGƯỜI THẬT (AI không tự làm được):
+    - Đưa lên mạng bằng tài khoản Cloudflare của bạn, rồi so hạn mức thật với mục 5.1 (GĐ 0, 6).
+    - Đo khung hình trên điện thoại thật: Cài đặt > Đo máy này, cần từ 30 khung/giây (GĐ 1, 5).
+    - 5-10 người chơi thật trong 1 tuần, và trả lời câu "có vui không?" (GĐ 6).
+    - Nghe thử nhạc và tiếng động. Chưa có ai nghe bằng tai.
+    - Duyệt phong cách nhân vật lần cuối (GĐ 5).
 
 GĐ 10 - MỞ RỘNG (lặp lại mỗi mùa)
   Thêm 1-2 phái, 2 hiệp khách, một luật mùa mới. Theo góp ý của người chơi.

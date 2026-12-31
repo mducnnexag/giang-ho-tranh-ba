@@ -3,7 +3,8 @@
 Game chiến thuật online trên web: khung chơi kiểu Rise of Kingdoms, linh hồn võ lâm.
 Thiết kế đầy đủ nằm trong [SPEC.txt](SPEC.txt).
 
-**Đang ở:** xong Giai đoạn 0 (khung dự án), 1 (bản đồ) và 2 (tài khoản, tổng đàn, hành quân online). Tiếp theo là Giai đoạn 3 (đánh nhau).
+**Đang ở:** code của Giai đoạn 0 tới 9 đã xong và chạy được trên máy. Còn chờ: đưa lên mạng, đo trên điện thoại thật,
+và một tuần chơi với người thật. Danh sách đầy đủ ở cuối mục 8 của SPEC.
 
 ## Chạy trên máy
 

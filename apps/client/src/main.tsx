@@ -262,9 +262,11 @@ const actions: HudActions = {
   doQuest: () => {
     const now = net!.now(), e = game.economy(now)!;
     if (isQuestDone(e)) return questCredits(e, now) > 0 ? actions.sect.claim() : actions.openSect("ky_nhan");
-    toast(questTalk(e));
     const to = questPlace(e);
-    if ("map" in to) return actions.sect.toMap(to.map);
+    if ("map" in to) {
+      toast(questTalk(e));
+      return actions.sect.toMap(to.map);
+    }
     actions.openSect(to.tab);
     set({ look: to.look ?? null });
   },
