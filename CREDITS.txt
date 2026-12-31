@@ -6,10 +6,14 @@ Tự tạo bằng code trong dự án này:
   Đường Lạc Vũ, Đường Tiểu Mạch, Bạch Lộ, Hàn Phong, A Tửu, Tô Diệp). Bản vẽ gốc vẽ bằng OpenCV;
   model, xương, động tác, binh khí và chân dung dựng bằng Blender. Toàn bộ nằm trong tools/art/character.
   Tổng đàn ba phái, trại sơn tặc, cờ, bẫy, hiệu ứng trận đánh: dựng bằng khối trong apps/client/src/scene.
+  Khung, nút, thẻ giấy và icon của HUD (kiểu Thanh Phong): vẽ bằng OpenCV và dựng bằng Blender. Mã dựng icon
+  nằm trong tools/art/ui.
   Không dùng model, ảnh hay động tác nào lấy từ bên ngoài.
   Mọi tiếng động và nhạc nền: trình duyệt tự tổng hợp lúc chơi, không có tệp âm thanh nào.
 
 Phông chữ (SIL Open Font License 1.1, dùng miễn phí kể cả thương mại):
+  Philosopher       qua gói @fontsource/philosopher
+  Alegreya Sans     qua gói @fontsource/alegreya-sans
   Be Vietnam Pro    qua gói @fontsource/be-vietnam-pro
   Charm             qua gói @fontsource/charm
 
