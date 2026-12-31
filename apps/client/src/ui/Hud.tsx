@@ -1,12 +1,14 @@
-import { arrivalTime, type Muster, type Point } from "@giang-ho/core";
-import type { ArmyView, ErrorCode } from "@giang-ho/protocol";
+import { HEROES, arrivalTime, type Muster, type Point, type Stances } from "@giang-ho/core";
+import type { ArmyView, ErrorCode, LuanView } from "@giang-ho/protocol";
 import type { Game, Plan } from "../game/game";
 import type { NetState } from "../net/net";
 import type { ZoomLevel } from "../scene/camera";
 import type { Place } from "../scene/labels";
 import type { BenchResult, FrameStats, ViewState } from "../scene/world";
 import { Alarm, Card } from "./Card";
+import { DuelDialog } from "./DuelDialog";
 import { Join, SaveCode, SectMark, type JoinProps } from "./Join";
+import { MartialPanel, type MartialPanelProps } from "./MartialPanel";
 import { MusterDialog } from "./Muster";
 import { Reports } from "./Reports";
 import { ResourceBar } from "./ResourceBar";
@@ -22,7 +24,7 @@ export interface Choice {
   muster: Muster | null;
   plan: Plan;
 }
-export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | null;
+export type Panel = "bao_cao" | "chon_quan" | "mon_phai" | "vo_hoc" | null;
 
 export interface HudState {
   net: NetState;
@@ -47,6 +49,8 @@ export interface HudState {
   showCode: { code: string; first: boolean } | null;
   invite: string;
   hasCode: boolean;
+  /** Lần luận võ đang hiện trên màn hình */
+  luan: LuanView | null;
 }
 
 export interface HudActions {
@@ -69,6 +73,10 @@ export interface HudActions {
   openReports: () => void;
   openSect: (tab: SectTab) => void;
   sect: SectActions;
+  martial: Pick<MartialPanelProps, "onLearn" | "onEquip" | "onUnequip" | "onAddPoints" | "onResetPoints" | "onClose">;
+  pickStances: (the: Stances) => void;
+  closeDuel: () => void;
+  serverNow: () => number;
   closePanel: () => void;
   openCode: () => void;
   closeCode: () => void;
@@ -124,6 +132,12 @@ function ArmyPills({ s, a }: { s: HudState; a: HudActions }) {
   );
 }
 
+function Martial({ s, a }: { s: HudState; a: HudActions }) {
+  const { eco, vo, mach } = s.game.me!, out = s.game.busyHeroes();
+  const heroes = eco.hiepKhach.map(({ id }) => ({ id, ten: HEROES[id].name, phai: HEROES[id].sect, vang: out.has(id) }));
+  return <MartialPanel heroes={heroes} vo={vo} mach={mach} capTongDan={eco.cap.tong_dan} capTangKinh={eco.cap.tang_kinh} now={s.now} busy={s.sending} {...a.martial} />;
+}
+
 export function Hud({ s, a }: { s: HudState; a: HudActions }) {
   const me = s.game.me;
   const joining = !me && s.view !== null;
@@ -148,6 +162,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
       )}
       {me && !busy && !s.panel && !s.picked && !s.showStats && <div class="quest-slot"><QuestPill economy={me.eco} now={s.now} onOpen={() => a.openSect("ky_nhan")} /></div>}
       {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} sending={s.sending} a={a.sect} />}
+      {me && !busy && s.panel === "vo_hoc" && <Martial s={s} a={a} />}
       {!busy && <Alarm s={s} a={a} />}
       {!busy && s.picked && !s.panel && <Card s={s} a={a} place={s.picked} />}
       {!busy && s.panel === "bao_cao" && <Reports list={s.game.reports} readUpTo={s.game.readUpTo} now={s.now} onClose={a.closePanel} onGo={a.goPoint} />}
@@ -166,6 +181,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
         <Join demo={s.net.status === "demo"} ready={s.net.status === "online" || s.net.status === "demo"} invite={s.invite} onJoin={a.join} onLogin={a.login} />
       )}
       {me && s.showCode && <SaveCode code={s.showCode.code} first={s.showCode.first} onDone={a.closeCode} />}
+      {me && !busy && s.luan && <DuelDialog key={`${s.luan.view.ben[0].id}-${s.luan.view.han}`} view={s.luan.view} tenDich={s.luan.ten} now={a.serverNow} busy={s.sending} onPick={a.pickStances} onClose={a.closeDuel} />}
       {s.toast && <p class={`toast${s.toast.bad ? " bad" : ""}`} role="alert">{s.toast.text}</p>}
     </>
   );

@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { REALM_ROWS, Realm, type Area } from "@giang-ho/core";
-import { PING, PONG, PROTOCOL_VERSION, applyOrder, meView, parseClientMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
+import { PING, PONG, PROTOCOL_VERSION, applyOrder, duelViews, meView, parseClientMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
 import { createAdmin, isAdminPath, type AdminHost } from "./admin";
 import { Bucket, FREE_WRITES, savePeriod, today, type DayCount } from "./guard";
 import type { Env } from "./index";
@@ -61,7 +61,8 @@ export class World extends DurableObject<Env> {
         else this.realm.load(id, data);
       }
       this.alarmAt = await ctx.storage.getAlarm();
-      this.realm.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
+      const [seed, secret] = crypto.getRandomValues(new Uint32Array(2));
+      this.realm.start(Date.now(), seed!, secret!);
       this.realm.advance(Date.now());
       this.settle();
     });
@@ -123,7 +124,8 @@ export class World extends DurableObject<Env> {
       // Đọc thử hết vào một thế giới mới, có dòng hỏng thì dừng ở đây và chưa đụng gì tới dữ liệu cũ
       const next = this.blank();
       for (const r of rows) if (r.id !== META_ROW) next.load(r.id, r.data);
-      next.start(Date.now(), crypto.getRandomValues(new Uint32Array(1))[0]!);
+      const [seed, secret] = crypto.getRandomValues(new Uint32Array(2));
+      next.start(Date.now(), seed!, secret!);
       next.advance(Date.now());
       const saved = rows.find((r) => r.id === META_ROW), ghi = this.written();
       // Hạn mức ghi tính theo hôm nay chứ không theo ngày sao lưu
@@ -196,7 +198,10 @@ export class World extends DurableObject<Env> {
     if (s.id !== undefined && this.meta.khoa?.includes(s.id)) return this.fail(ws, n, "bi_khoa");
     ws.serializeAttachment(s);
     this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: this.online(), thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id) });
-    if (s.id !== undefined) this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });
+    if (s.id !== undefined) {
+      this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });
+      this.send(ws, { t: "luanVo", luan: duelViews(this.realm, s.id) });
+    }
     this.castOnline(ws);
   }
 

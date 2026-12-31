@@ -188,7 +188,7 @@ export function tick(fighters: ReadonlyMap<number, Fighter>, pairs: readonly { f
       if (c.giay && Object.keys(c.minh).length) add(a, c.minh);
       if (c.giay && Object.keys(c.dich).length) add(b, c.dich);
     }
-    if (a.tauHoa && roll(from) < CONFIG.combat.backfire.chance) lose(a, a.n * CONFIG.combat.backfire.loss, pairs[i]!.ground);
+    if (a.tauHoa && roll(from) < CONFIG.combat.backfire.chance) lose(a, a.n0 * CONFIG.combat.backfire.loss, pairs[i]!.ground);
   });
   return blows;
 }
