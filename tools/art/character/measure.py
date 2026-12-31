@@ -9,6 +9,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from nhan_vat import KINDS, roles
 from palette import MIN_TALL, OPTIONAL, ROLES
 
 HERE = Path(__file__).parent
@@ -50,16 +51,16 @@ def silhouette(bgr, name="ảnh"):
     return out
 
 
-def palette_of(bgr, mask):
+def palette_of(bgr, mask, want):
     """K-means gom màu chính rồi gọi tên theo màu mẫu gần nhất. Mỗi tên lấy cụm đông nhất."""
     inner = cv2.erode(mask, np.ones((5, 5), np.uint8)) > 0
     px = bgr[inner][::5]
     pts = lab(px[None])[0]
     cv2.setRNGSeed(3)
-    k = 14
+    k = len(want) + 6
     _, lb, mid = cv2.kmeans(pts, k, None, (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 60, 0.2), 4, cv2.KMEANS_PP_CENTERS)
-    names = list(ROLES)
-    ref = lab(np.array([[ROLES[n][::-1] for n in names]]))[0]
+    names = list(want)
+    ref = lab(np.array([[want[n][::-1] for n in names]]))[0]
     best = {}
     for i in range(k):
         d = np.linalg.norm(ref - mid[i], axis=1)
@@ -119,8 +120,15 @@ def split_head(mask, chin):
     return big, small
 
 
-def measure(front, side):
-    """Đo hai ảnh BGR, trả về hồ sơ dạng dict."""
+def dome(mask, top, tall):
+    """Đỉnh khối đầu, không kể búi tóc nhô lên trên. Đơn vị đo tính theo độ cao này."""
+    big, _ = split_head(mask, int(top + .42 * tall))
+    return int(np.where(big.any(1))[0][0])
+
+
+def measure(front, side, kind):
+    """Đo hai ảnh BGR, trả về hồ sơ dạng dict. kind: tên trong nhan_vat.py, cho biết người này có tóc, râu, tràng hạt không."""
+    who = KINDS[kind]
     if front.shape != side.shape:
         raise ArtError("Hai ảnh phải cùng kích thước")
     mf, ms = silhouette(front, "Ảnh chính diện"), silhouette(side, "Ảnh nghiêng")
@@ -128,12 +136,19 @@ def measure(front, side):
     tall = int(yf[-1] - yf[0] + 1)
     if abs(tall - (ys[-1] - ys[0] + 1)) > tall * 0.02:
         raise ArtError(f"Hai ảnh không cùng chiều cao: {tall} và {ys[-1] - ys[0] + 1} điểm ảnh")
-    top, foot = int(yf[0]), int(yf[-1]) + 1
-    colors = palette_of(front, mf)
+    foot, full = int(yf[-1]) + 1, tall
+    top = dome(mf, int(yf[0]), tall)
+    tall = foot - top
+    colors = palette_of(front, mf, roles(kind))
     rf, rs = role_map(front, mf, colors), role_map(side, ms, colors)
     h = lambda row: round(float(foot - row) / tall, 4)          # hàng -> độ cao
     row = lambda z: int(np.clip(foot - z * tall, 0, len(mf) - 1))
     q = lambda v: round(float(v) / tall, 4)
+
+    whole = mf
+    if who["xoa"]:                               # tóc dài lấp khe giữa tay và thân: bỏ ra trước khi đo thân
+        lock = cv2.dilate((rf["toc"] & (np.arange(len(mf))[:, None] > row(.56))).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+        mf = cv2.morphologyEx(np.where(lock & ~rf["ao"] & ~rf["ca_sa"] & ~rf["da"], 0, mf).astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
 
     # Trục đứng: giữa khối đầu ở ảnh chính diện, giữa cổ ở ảnh nghiêng
     span = lambda m, y: (lambda r: (r[0][0], r[-1][1]))(runs(m[y]))
@@ -141,7 +156,10 @@ def measure(front, side):
     cx = float(np.median(upper))
     core = lambda m, y, c: next(((a, b) for a, b in runs(m[y]) if a <= c < b), None)
     neck = min(range(row(.60), row(.44)), key=lambda y: (lambda r: r[1] - r[0] if r else 1e9)(core(mf, y, cx)))
-    n_s = min(range(row(.60), row(.44)), key=lambda y: np.ptp(span(ms, y)))
+    if who["xoa"] or who["rau"]:                 # tóc dài, râu che cổ ở ảnh nghiêng: lấy theo ảnh chính diện
+        n_s = neck
+    else:
+        n_s = min(range(row(.60), row(.44)), key=lambda y: np.ptp(span(ms, y)))
     sx = float(np.mean(span(ms, n_s)))
     # Trục ảnh nghiêng đi qua giữa hai cổ chân
     ankle = span(ms, row(.09))
@@ -156,7 +174,7 @@ def measure(front, side):
         a, b = span(hf, row(z)) if hf[row(z)].any() else (cx, cx)
         c, d = span(hs, row(z)) if row(z) < n_s and hs[row(z)].any() else (sx, sx)
         head.append([round(float(z), 4), q((b - a) / 2), q(d - sx), q(sx - c)])
-    ear_list, _ = blobs(ears, 400)
+    ear_list = [e for e in blobs(ears & rf["da"][:len(ears)], 400)[0] if e["y"] > row(.90)] if who["tai"] else []
     # Ngang tầm tai thì mép đầu bị che: nối bằng đường cong khớp với các hàng còn lại
     lo, hi = (min(h(e["y"] + s * e["h"]) for e in ear_list) if s > 0 else max(h(e["y"] + s * e["h"]) for e in ear_list) for s in (1, -1)) if ear_list else (0, 0)
     hd = np.array(head)
@@ -166,7 +184,7 @@ def measure(front, side):
         for i in np.where(hid)[0]:
             head[i][1] = round(float(np.sqrt(max(np.polyval(fit, hd[i, 0] - .75), 0))), 4)
     ear = max((e for e in ear_list if e["x"] > cx), key=lambda e: e["w"] * e["h"], default=None)
-    if ear is None:
+    if ear is None and who["tai"]:
         raise ArtError("Không thấy tai ở ảnh chính diện")
     skin_inner = cv2.erode(hf, np.ones((21, 21), np.uint8)) > 0
     marks, mark_ids = blobs(rf["muc"][:neck] & skin_inner, 60)
@@ -174,13 +192,17 @@ def measure(front, side):
     if len(eyes) != 2:
         raise ArtError(f"Cần thấy 2 mắt ở ảnh chính diện, đang thấy {len(eyes)}")
     ey = np.mean([e["y"] for e in eyes])
-    brows = [b for b in marks if b["w"] > b["h"] and b["y"] < ey and b["w"] > eyes[0]["w"]]
-    mouth = [b for b in marks if b["w"] > b["h"] and b["y"] > ey and abs(b["x"] - cx) < tall * .03]
-    dots = [b for b in blobs(~rf["da"][:neck] & skin_inner & (np.arange(neck)[:, None] < row(.86)), 30)[0] if b["w"] < tall * .02]
-    cheeks = blobs(rf["ma"][:neck] & skin_inner, 200)[0]
+    brow_ids = mark_ids
+    if who["may"] != "muc":                      # mày bạc: tìm theo màu riêng, phía trên mắt
+        pale, brow_ids = blobs(rf[who["may"]][:neck] & skin_inner, 200)
+    brows = [b for b in (marks if who["may"] == "muc" else pale) if b["w"] > b["h"] and b["y"] < ey and eyes[0]["w"] < b["w"] < tall * .08]
+    brows = sorted(brows, key=lambda b: min(np.hypot(b["x"] - e["x"], (b["y"] - e["y"]) * 1.5) for e in eyes))[:2]
+    mouth = [] if who["mat_na"] else [b for b in marks if b["w"] > b["h"] and b["y"] > ey and abs(b["x"] - cx) < tall * .03]
+    dots = [] if not who["cham_gioi"] else [b for b in blobs(~rf["da"][:neck] & skin_inner & (np.arange(neck)[:, None] < row(.86)), 30)[0] if b["w"] < tall * .02]
+    cheeks = [b for b in blobs(rf["ma"][:neck] & skin_inner, 200)[0] if abs(b["x"] - cx) > tall * .08]
     def brow(b):
         """[tâm ngang, tâm cao, nửa dài, nửa dày, độ xếch]. Độ xếch dương = đuôi mày cao hơn đầu mày."""
-        yy, xx = np.where(mark_ids == b["id"])
+        yy, xx = np.where(brow_ids == b["id"])
         k = np.polyfit(xx, yy, 1)[0] * (-1 if b["x"] > cx else 1)
         return [q(b["x"] - cx), h(yy.mean()), q(b["w"]), q(len(xx) / (4 * b["w"])), round(float(k), 3)]
     spot = lambda b: [q(b["x"] - cx), h(b["y"]), q(b["w"]), q(b["h"])]
@@ -192,7 +214,7 @@ def measure(front, side):
         raise ArtError("Không thấy đai lưng ở giữa thân")
     hem = next(y for y in range(belt[1], len(mf)) if not mf[y, col].any())
     trim = longest(rf["ca_sa"][belt[1] + 40:hem, col].mean(1) > .5)
-    armpit = next((y for y in range(neck, belt[0]) if len(runs(mf[y])) >= 3), None)
+    armpit = next((y for y in range(max(neck, row(.45)), belt[0]) if all(len(runs(mf[y + i])) >= 3 for i in (0, 6, 12))), None)
     if armpit is None:
         raise ArtError("Hai tay phải dang xéo và tách khỏi thân ở ảnh chính diện")
     torso = []
@@ -266,7 +288,7 @@ def measure(front, side):
 
     # Tràng hạt: các chấm tròn đặc cỡ gần bằng nhau trên ngực
     best = []
-    for role in ("hat", "vang"):
+    for role in ("hat", "vang") if who["beads"] else ():
         # Gọt bớt 2 điểm ảnh để các hạt sát nhau không dính liền
         b, _ = blobs(cv2.erode(rf[role][neck - 30:belt[0] + 10].astype(np.uint8), np.ones((5, 5), np.uint8)), 100)
         b = [dict(c, w=c["w"] + 4, h=c["h"] + 4) for c in b]
@@ -277,13 +299,15 @@ def measure(front, side):
         if len(b) > len(best):
             best = [dict(c, y=c["y"] + neck - 30, role=role) for c in b]
     beads = sorted(best, key=lambda b: b["x"])
-    sash = bool(rf["vang"][neck:belt[0]].sum() > 400 and rf["ca_sa"][armpit:belt[0]].sum(1).max() > tall * .1)
+    sash = who["ca_sa"] and bool(rf["vang"][neck:belt[0]].sum() > 400 and rf["ca_sa"][armpit:belt[0]].sum(1).max() > tall * .1)
+
+    hair = measure_hair(who, rf, rs, whole, ms, hs, neck, h, row, cx, sx, tall, np.array(head))
 
     return {
-        "cao_px": tall,
+        "cao_px": tall, "dinh": round(full / tall, 4),
         "mau": {n: "#%02x%02x%02x" % tuple(c) for n, c in colors.items()},
         "dau": head,                                    # [cao, nửa rộng, ra trước, ra sau]
-        "tai": spot(ear),
+        "tai": spot(ear) if ear else None,
         "mui": [spot(b) for b in blobs(nose, 60)[0] if b["x"] > sx][:1],
         "mat": sorted(spot(b) for b in eyes),
         "may": sorted(brow(b) for b in brows),
@@ -299,8 +323,97 @@ def measure(front, side):
         "chan": legs,                                   # [cao, tâm ngang, nửa rộng, ra trước, ra sau]
         "co_giay": h(shoe),
         "hat": [spot(b) for b in beads], "hat_mau": beads[0]["role"] if beads else None,
-        "ca_sa": sash,
+        "ca_sa": sash, **hair,
     }
+
+
+ANGLES = np.arange(0, 181, 15)       # góc quanh đầu: 0 = trước mặt, 90 = ngang tai, 180 = sau gáy
+
+
+def measure_hair(who, rf, rs, mf, ms, hs, neck, h, row, cx, sx, tall, head):
+    """Tóc, mũ trùm, khăn che mặt, băng đầu và râu."""
+    q = lambda v: round(float(v) / tall, 4)
+    out = {"mep_toc": None, "mep_khan": None, "bui": [], "xoa": None, "bang": None, "rau": None}
+    order = np.argsort(head[:, 0])
+
+    def around(role, z, a):
+        """Màu tại độ cao z, góc a quanh đầu: nửa trước soi ở ảnh chính diện, phần còn lại ở ảnh nghiêng."""
+        half, f, b = (np.interp(z, head[order, 0], head[order, i]) for i in (1, 2, 3))
+        c, s = np.cos(np.radians(a)), np.sin(np.radians(a))
+        if a <= 45:
+            return rf[role][row(z), int(cx + half * tall * s * .97)]
+        return rs[role][row(z), int(sx + (f if c > 0 else b) * tall * c * (.97 if a < 150 else .90))]
+
+    zs = np.linspace(.940, .575, 74)
+    if who["toc"]:
+        edge, veil = [], []
+        for a in ANGLES:
+            on = np.array([bool(around("toc", z, a)) for z in zs])
+            if who["bang"]:                      # băng đầu nằm đè trên tóc thì vẫn là tóc
+                on |= np.array([bool(around("bang", z, a)) for z in zs])
+            bare = np.convolve(~on, np.ones(4), "full")[3:] >= 4      # 4 hàng liền không phải tóc mới tính là hết tóc
+            i = int(np.argmax(bare)) if bare.any() else len(zs) - 1
+            edge.append(round(float(zs[i]), 4))
+            low = np.where(~on)[0]
+            veil.append(round(float(zs[min(low[-1] + 1, len(zs) - 1)]), 4) if len(low) else 1.0)
+        edge[11:] = [min(e, edge[10]) for e in edge[11:]]      # búi thấp che gáy thì tóc vẫn chạy tới gáy
+        out["mep_toc"] = edge
+        if who["mat_na"]:
+            out["mep_khan"] = veil
+    if who["bang"]:
+        ys, xs = np.where(rf["bang"][:neck])
+        mid = np.abs(xs - cx) < tall * .03
+        yb, xb = np.where(rs["bang"][:neck])
+        back = xb < sx - tall * .10
+        out["bang"] = {"truoc": h(np.median(ys[mid])), "sau": h(np.median(yb[back])), "day": q(np.ptp(np.percentile(ys[mid], [5, 95])) / 2)}
+    if who["bui"]:
+        # Búi tóc là phần tóc nhô ra ngoài khối đầu
+        lumps = [blobs(cv2.morphologyEx((m[:len(big)] & (cv2.dilate(big, np.ones((7, 7), np.uint8)) == 0) & r["toc"][:len(big)]).astype(np.uint8), cv2.MORPH_OPEN, np.ones((9, 9), np.uint8)), 900)[0]
+                 for m, big, r in ((mf, split_head(mf, neck)[0], rf), (ms, hs, rs))]
+        for b in lumps[1]:
+            same = [f for f in lumps[0] if abs(f["y"] - b["y"]) < b["h"] + f["h"]]
+            if who["xoa"] and b["y"] > row(.80):
+                continue                         # tóc thả sau lưng đo riêng bên dưới
+            for f in same or [None]:
+                # Bị đầu che ở ảnh chính diện thì lấy bề ngang bằng bề cao
+                out["bui"].append({"x": q(f["x"] - cx) if f else 0.0, "y": q(b["x"] - sx), "z": h(b["y"]), "rx": q(f["w"] if f else b["h"]), "ry": q(b["w"]), "rz": q(max(b["h"], f["h"]) if f else b["h"])})
+        if not lumps[1]:                         # nhìn nghiêng không thấy thì coi như búi tròn, nằm giữa đầu
+            out["bui"] = [{"x": q(f["x"] - cx), "y": 0.0, "z": h(f["y"]), "rx": q(f["w"]), "ry": q(f["w"]), "rz": q(f["h"])} for f in lumps[0]]
+        if not out["bui"]:
+            raise ArtError("Không thấy búi tóc nhô ra khỏi đầu")
+    if who["xoa"]:
+        low = rs["toc"].copy()
+        low[:, int(sx):] = False
+        rows = []
+        end = np.where((low[row(.50):].sum(1) > 8))[0][-1] + row(.50)
+        for z in np.linspace(.62, h(end) + .004, 9):
+            xs = np.where(low[row(z)])[0]
+            fx = np.where(rf["toc"][row(z)] & (np.abs(np.arange(rf["toc"].shape[1]) - cx) < tall * .24))[0]
+            wide = q((fx[-1] - fx[0]) / 2) if len(fx) > 8 and z > .45 else None   # dưới vai thì bị thân che
+            rows.append([round(float(z), 4), wide, q(xs[-1] - sx), q(xs[0] - sx)])
+        last = max(r[1] or 0 for r in rows)
+        for i, r in enumerate(rows):
+            if r[1] is None:
+                r[1] = round(last * (1 - .55 * (i / (len(rows) - 1)) ** 2), 4)
+        out["xoa"] = rows                        # [cao, nửa rộng, mép trong, mép ngoài]
+    if who["rau"]:
+        # Chỉ lấy mảng râu lớn nhất dưới mũi, để giày hay mắt trùng màu không lẫn vào
+        def beard(m, mid):
+            m = m.copy()
+            m[: row(.68)] = m[row(.40):] = False
+            m[:, : int(mid - tall * .24)] = m[:, int(mid + tall * .24):] = False
+            _, lb, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((7, 7), np.uint8)), cv2.MORPH_CLOSE, np.ones((13, 13), np.uint8)))
+            return lb == 1 + int(st[1:, cv2.CC_STAT_AREA].argmax())
+        low, prof_m = beard(rf["rau"], cx), beard(rs["rau"], sx)
+        xs = np.where(low.sum(0) > 6)[0]
+        cols = []
+        for x in np.linspace(xs[0] + 6, xs[-1] - 6, 11):
+            ys = np.where(low[:, int(x)])[0]
+            cols.append([q(x - cx), h(ys[0]), h(ys[-1])])
+        far = np.where(prof_m.any(1))[0]
+        prof = [[h(y), q(np.where(prof_m[y])[0][-1] - sx)] for y in np.linspace(far[0] + 3, far[-1] - 3, 8).astype(int)]
+        out["rau"] = {"cot": cols, "nhin_ngang": prof}
+    return out
 
 
 def read(path):
@@ -311,7 +424,11 @@ def read(path):
 
 
 def run(kind):
-    d = measure(read(HERE / f"concept/{kind}-chinh-dien.png"), read(HERE / f"concept/{kind}-nghieng.png"))
+    try:
+        d = measure(read(HERE / f"concept/{kind}-chinh-dien.png"), read(HERE / f"concept/{kind}-nghieng.png"), kind)
+    except ArtError as e:
+        raise ArtError(f"{kind}: {e}") from None
+    d = {"ai": kind, **d}
     out = HERE / "ho-so"
     out.mkdir(exist_ok=True)
     text = json.dumps(d, ensure_ascii=False, indent=1)
@@ -323,6 +440,6 @@ def run(kind):
 
 
 if __name__ == "__main__":
-    for k in ("de-tu", "thach-tam"):
+    for k in KINDS:
         run(k)
         print("Đã đo", k)

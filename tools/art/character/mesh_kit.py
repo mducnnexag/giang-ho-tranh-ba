@@ -27,8 +27,9 @@ class Kit:
     def __init__(self):
         self.v, self.w, self.limb = [], [], []
         self.f, self.c, self.soft, self.extra = [], [], [], []
+        self.spare, self.swing = False, (0, 0)        # đang dựng phụ kiện, độ vung mặc định của đỉnh mới
 
-    def verts(self, pts, weight, limb=(0, 0)):
+    def verts(self, pts, weight, limb=None):
         """Thêm đỉnh. weight, limb là giá trị chung hoặc hàm theo tọa độ."""
         i0 = len(self.v)
         for p in pts:
@@ -38,11 +39,11 @@ class Kit:
             w = {weight: 1.0} if isinstance(w, str) else {k: float(q) for k, q in w.items() if q > .004}
             tot = sum(w.values())
             self.w.append({k: q / tot for k, q in w.items()})
-            self.limb.append(limb(p) if callable(limb) else limb)
+            self.limb.append(limb(p) if callable(limb) else self.swing if limb is None else limb)
         return list(range(i0, len(self.v)))
 
     def face(self, idx, color, soft=True, extra=False):
-        self.f.append(tuple(idx)); self.c.append(np.asarray(color, float)); self.soft.append(soft); self.extra.append(extra)
+        self.f.append(tuple(idx)); self.c.append(np.asarray(color, float)); self.soft.append(soft); self.extra.append(extra or self.spare)
 
     def strip(self, a, b, color, closed=True, soft=True, extra=False):
         """Nối hai vòng đỉnh. color là một màu hoặc hàm theo số thứ tự ô."""
@@ -55,9 +56,9 @@ class Kit:
         n = len(ring)
         for i in range(n if closed else n - 1):
             t = (ring[i], ring[(i + 1) % n], tip)
-            self.face(t[::-1] if flip else t, color, soft, extra)
+            self.face(t[::-1] if flip else t, color(i) if callable(color) else color, soft, extra)
 
-    def loft(self, rings, colors, weight, limb=(0, 0), top=None, bottom=None, soft=True, extra=False, skip=()):
+    def loft(self, rings, colors, weight, limb=None, top=None, bottom=None, soft=True, extra=False, skip=()):
         """rings: danh sách vòng điểm từ trên xuống. colors[i]: màu dải giữa vòng i và i+1. top, bottom: chóp đóng."""
         ids = [self.verts(r, weight, limb) for r in rings]
         for i in range(len(ids) - 1):
@@ -69,7 +70,7 @@ class Kit:
             self.fan(ids[-1], self.verts([bottom], weight, limb)[0], colors[-1] if isinstance(colors, list) else colors, soft=soft, extra=extra)
         return ids
 
-    def ball(self, center, axes, color, weight, seg=6, rows=4, limb=(0, 0), soft=True, extra=False):
+    def ball(self, center, axes, color, weight, seg=6, rows=4, limb=None, soft=True, extra=False):
         """Khối bầu dục. axes: 3 vector bán trục (ngang, sâu, cao)."""
         ax = np.asarray(axes, float)
         if ax.ndim == 1:

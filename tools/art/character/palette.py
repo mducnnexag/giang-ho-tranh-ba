@@ -7,7 +7,7 @@ W, H = 1024, 1280        # cỡ ảnh concept, nhân vật cao ít nhất 1024 �
 MIN_TALL = 1024
 BG = (244, 240, 229)     # nền trơn màu giấy
 
-# Màu mẫu (RGB). Tên vai trò dùng xuyên suốt: đo, dựng khối, chấm.
+# Màu mẫu (RGB). Tên vai trò dùng xuyên suốt: đo, dựng khối, chấm. Người nào khác màu thì ghi ở nhan_vat.py.
 ROLES = {
     "da": (240, 203, 160),      # da
     "ao": (228, 126, 38),       # áo chùng cam
@@ -18,6 +18,9 @@ ROLES = {
     "muc": (36, 32, 38),        # nét mực, giày, mắt, mày
     "vang": (236, 184, 72),     # vàng: viền cà sa, hạt lớn, đầu gậy
     "ma": (238, 150, 120),      # má hồng, không bắt buộc
+    "toc": (76, 58, 56),        # tóc hoặc mũ trùm
+    "rau": (110, 84, 70),       # râu, mày bạc
+    "bang": (204, 50, 40),      # băng đầu
 }
 OPTIONAL = {"ma", "vang", "hat"}
 
@@ -26,4 +29,4 @@ IOU_FRONT, IOU_SIDE = 0.90, 0.85
 MAX_TRIS = {"gan": 300, "nhe": 80, "hiep_khach": 3000}
 BONES = 15
 CLIPS = ("dung", "chay", "danh", "tuyet_ky")
-MAX_BYTES = 600 * 1024   # tổng thư mục models/
+MAX_BYTES = 3 * 1024 * 1024   # tổng models/ và portraits/

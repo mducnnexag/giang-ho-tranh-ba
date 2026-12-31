@@ -12,10 +12,10 @@ from mathutils.bvhtree import BVHTree
 
 import animate
 import body
+from nhan_vat import KINDS
 from rig import Rig
 
 HERE = Path(__file__).parent
-HEIGHT = {"de-tu": .98, "thach-tam": 1.35}   # chiều cao trong game, tính bằng ô
 
 
 def dirs(n):
@@ -106,7 +106,7 @@ def export(path, **kw):
 
 def build_hero(name, d):
     reset()
-    kit, rig, k = body.hero(d), Rig(d), HEIGHT[name]
+    kit, rig, k = body.hero(d), Rig(d), KINDS[name]["cao"]
     ao = shade(kit, kit.v)
     ob = to_mesh(kit, kit.v, name, k, ao, True, sharp=48)
     for b in rig.bones:
@@ -127,11 +127,11 @@ def build_hero(name, d):
     ob.modifiers.new("xuong", "ARMATURE").object = arm
     rest = {n: np.array(arm.data.bones[n].matrix_local.to_3x3()) for n in rig.bones}
     arm.animation_data_create()
-    for clip in animate.CLIPS:
+    for clip in animate.NAMES:
         act = bpy.data.actions.new(clip)
         arm.animation_data.action = act
         last = {}
-        for t, c in animate.sample(clip):
+        for t, c in animate.sample(clip, name):
             R, P = rig.solve(c)
             f = t * animate.FPS
             for n, (par, h, _) in rig.bones.items():
@@ -155,18 +155,18 @@ def build_disciple(name, d):
     """Hai bản đệ tử trong một tệp, và một tệp dáng dang tay chỉ để chấm với ảnh concept."""
     rig = Rig(d)
     kits = {"gan": body.disciple(d), "nhe": body.disciple_lite(d)}
-    k = HEIGHT[name]
+    k = KINDS[name]["cao"]
     for file, posed in ((f"out/tho/{name}-dang-tay.glb", False), (f"out/tho/{name}.glb", True)):
         reset()
         for part, kit in kits.items():
-            v = rig.skin(*rig.solve(animate.disciple_pose()), kit.v, kit.w) if posed else np.array(kit.v)
+            v = rig.skin(*rig.solve(animate.disciple_pose(name)), kit.v, kit.w) if posed else np.array(kit.v)
             ob = to_mesh(kit, v, part, k, shade(kit, v, strength=.5), not posed)
             a = ob.data.attributes.new("_limb", "FLOAT_VECTOR", "POINT")
-            for i, (amp, pivot) in enumerate(kit.limb):
-                a.data[i].vector = (amp, pivot * k, 0)
+            for i, (amp, pivot, *blow) in enumerate(kit.limb):
+                a.data[i].vector = (amp, pivot * k, *(blow or [0]))
         export(HERE / file, export_animations=False)
     return kits, rig
 
 
 def build(name, d):
-    return build_disciple(name, d) if name == "de-tu" else build_hero(name, d)
+    return build_disciple(name, d) if KINDS[name]["quan"] else build_hero(name, d)
