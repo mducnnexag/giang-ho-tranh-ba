@@ -54,6 +54,8 @@ export class World extends DurableObject<Env> {
   private readonly playerBuckets = new Map<number, Bucket>();
   /** Những ai online trong lần báo trước. Lúc máy chủ ngủ không ai vào ra được, nên thức dậy thì tính lại từ các kết nối còn đó */
   private lastOnline = this.onlineKey();
+  private onlineAt = 0;
+  private onlineTimer: ReturnType<typeof setTimeout> | undefined;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private castTimer: ReturnType<typeof setTimeout> | undefined;
   private beatTimer: ReturnType<typeof setTimeout> | undefined;
@@ -171,6 +173,7 @@ export class World extends DurableObject<Env> {
       return applyOrder(this.realm, id, m, now);
     } catch (e) {
       console.error(`Lệnh ${m.t} của người ${id} bị lỗi`, e);
+      this.realm.tidy(now);
       return "loi_may_chu";
     }
   }
@@ -230,7 +233,7 @@ export class World extends DurableObject<Env> {
       this.settle();
     },
     stats: () => ({
-      online: this.online().size, daGhi: this.written().dong, hanMuc: FREE_WRITES, thucTu: this.born, hong: this.broken, quaLon: [...this.bigRows],
+      online: this.online().size, daGhi: this.written().dong, hanMuc: FREE_WRITES, thucTu: this.born, hong: this.broken, quaLon: [...this.bigRows], viecLoi: this.realm.faults,
       nguoi: [...this.realm.players.values()].map((p) => ({ id: p.id, ten: p.name, khoa: !!this.meta.khoa?.includes(p.id) })),
     }),
     ban: (id, khoa) => {
@@ -469,12 +472,18 @@ export class World extends DurableObject<Env> {
     return [...this.online(leaving)].sort((a, b) => a - b).join();
   }
 
-  private castOnline(except: WebSocket): void {
+  private castOnline(except?: WebSocket): void {
     // Người vừa vào vẫn được tính, người vừa rời thì không
-    const leaving = except.readyState === WebSocket.OPEN ? undefined : except, online = this.online(leaving);
+    const leaving = except?.readyState === WebSocket.OPEN ? undefined : except, online = this.online(leaving);
     // Khách ghé xem, chào lại hay mở thêm cửa sổ thì vẫn những người đó, khỏi báo cho mọi người. Người vừa vào đã có số trong lời chào
-    const who = this.onlineKey(leaving);
+    const who = this.onlineKey(leaving), wait = this.onlineAt + BROADCAST_MS - Date.now();
     if (who === this.lastOnline) return;
+    // Ra vào liên tục thì mỗi giây báo một lần, không để một người chào qua chào lại mà làm cả máy chủ gửi tin
+    if (wait > 0) {
+      this.onlineTimer ??= setTimeout(() => { this.onlineTimer = undefined; this.castOnline(); }, wait);
+      return;
+    }
+    this.onlineAt = Date.now();
     this.lastOnline = who;
     for (const ws of this.ctx.getWebSockets()) {
       const id = (ws.deserializeAttachment() as Session | null)?.id;

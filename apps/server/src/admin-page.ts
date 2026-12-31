@@ -45,6 +45,7 @@ li span { overflow-wrap: anywhere; } li small { color: var(--soft); margin-left:
   <h2>Số liệu</h2>
   <p id="hong" class="warn" hidden>Máy chủ không mở được dữ liệu đang lưu nên game tạm đóng cửa. Hãy tải bản đang lưu về giữ lại, rồi nạp bản sao lưu gần nhất.</p>
   <p id="lon" class="warn" hidden></p>
+  <p id="loi" class="warn" hidden></p>
   <dl>
     <dt>Người chơi</dt><dd id="nguoi"></dd>
     <dt>Đang online</dt><dd id="online"></dd>
@@ -145,6 +146,8 @@ async function stats() {
   $("hong").hidden = !s.hong;
   $("lon").hidden = !s.quaLon.length;
   $("lon").textContent = "Dòng dữ liệu số " + s.quaLon.join(", ") + " quá lớn nên chưa lưu được. Hãy tải bản sao lưu về ngay.";
+  $("loi").hidden = !s.viecLoi.length;
+  $("loi").textContent = "Có việc bị bỏ qua vì lỗi, hãy gửi dòng này cho người viết game: " + s.viecLoi.join(" | ");
   list();
 }
 

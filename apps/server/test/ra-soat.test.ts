@@ -211,6 +211,34 @@ describe("sập, nghẽn", () => {
   });
 });
 
+describe("lách bản sửa lần một", () => {
+  it("D5 chào qua chào lại giữa khách và người chơi: mỗi giây chỉ báo số người online một lần, số cuối cùng vẫn đúng", async () => {
+    const w = await boot(), others: Socket[] = [];
+    for (let i = 0; i < 20; i++) others.push((await plug(w, `203.0.113.${i}`)) as Socket);
+    const { ws, ma } = await enroll(w, "Kẻ Phá", "198.51.100.1");
+    let n = 2;
+    for (let s = 0; s < 20; s++) {
+      for (let i = 0; i < 10; i++) await say(w, ws, { t: "hello", n: ++n, phienBan: PROTOCOL_VERSION, ...(i % 2 ? { ma } : {}) });
+      vi.advanceTimersByTime(SEC);
+    }
+    expect(errors(ws)).toEqual([]);
+    expect(others[0]!.got.length).toBeLessThanOrEqual(22);
+    await enroll(w, "Người Hai", "198.51.100.2");
+    await enroll(w, "Người Ba", "198.51.100.3");
+    vi.advanceTimersByTime(2 * SEC);
+    expect(others[0]!.got.at(-1)).toMatchObject({ t: "online", online: 3 });
+  });
+
+  it("D6 việc bị bỏ qua vì lỗi thì trang quản trị báo ra", async () => {
+    const w = await boot(), stats = async () => (await w.fetch(new Request("https://game.test/quan-tri/so-lieu", { headers: { Authorization: `Bearer ${KEY}` } }))).json();
+    expect(await stats()).toMatchObject({ viecLoi: [] });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(w.realm as unknown as { playArena(): void }, "playArena").mockImplementation(() => { throw new Error("lỗi giả"); });
+    w.realm.advance(Date.now() + SEC);
+    expect(((await stats()) as { viecLoi: string[] }).viecLoi.at(-1)).toMatch(/^nam_bac .*lỗi giả/);
+  });
+});
+
 describe("hạn mức và ổ đĩa", () => {
   it("M6 50 bang chat dài hết cỡ: dòng chat vẫn dưới trần, mọi lần ghi đĩa đều chạy", async () => {
     const w = await boot();

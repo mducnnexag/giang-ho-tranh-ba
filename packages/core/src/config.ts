@@ -113,6 +113,8 @@ export const CONFIG = {
     shieldMs: 8 * 3_600_000,
     /** Có đủ quân giữ mà thua, hoặc trong ngày bị lấy từ chừng này sức chứa kho, thì mới tính là bị phá: được dời nhà và có khiên */
     realLoss: 0.1,
+    /** Quân ở nhà phải từ chừng này phần của cả đội quân, kể cả đang ở ngoài, thì mới tính là có giữ nhà. Để khỏi ai chừa lại đúng 100 người rồi nhờ người quen vào phá */
+    realGuard: 0.2,
     /** Bên công cách tâm tổng đàn chừng này là đánh được */
     reach: 5.5,
   },

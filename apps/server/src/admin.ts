@@ -16,6 +16,8 @@ export interface AdminStats {
   hong: boolean;
   /** Những dòng quá lớn nên chưa ghi xuống ổ đĩa được */
   quaLon: number[];
+  /** Những việc gần đây bị bỏ qua vì lỗi, mới nhất nằm cuối */
+  viecLoi: string[];
   /** Chỉ những gì cần để tìm và khóa. Không kèm bản băm mã khôi phục */
   nguoi: { id: number; ten: string; khoa: boolean }[];
 }

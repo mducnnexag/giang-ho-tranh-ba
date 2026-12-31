@@ -259,8 +259,9 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   - Y Quán đầy thì phần dư thành nhẹ, không chết. Không ai mất trắng sau một đêm.
   - Tổng đàn bị phá: mất tối đa 25% tài nguyên ngoài kho, dời ngẫu nhiên trong cùng vùng,
     được bảo hộ 8 giờ. Công trình không bao giờ tụt cấp.
-  - Khiên 8 giờ chỉ có khi mất thật: nhà có từ 100 quân giữ mà thua, hoặc trong ngày bị lấy
-    từ 10% sức chứa kho, hoặc mất bí kíp. Chưa tới mức đó thì không dời nhà, không tính là cướp.
+  - Khiên 8 giờ chỉ có khi mất thật: nhà có từ 100 quân giữ, và từ 20% cả đội quân kể cả
+    đang ở ngoài, mà thua; hoặc trong ngày bị lấy từ 10% sức chứa kho; hoặc mất bí kíp.
+    Chưa tới mức đó thì không dời nhà, không tính là cướp.
     Kéo tới dưới 100 người thì không lấy được gì.
   - Tự thoát trận thì 15 giây sau người vừa đánh mới chặn lại được. Người khác vẫn đánh được ngay.
   - Tự đi đánh người khác, hay đưa quân tới danh sơn và cửa ải, là hết bảo hộ. Dẹp trại thì không.

@@ -584,3 +584,121 @@ describe("mạo danh, gửi trùng", () => {
 });
 const bytes = (text: string) => new TextEncoder().encode(text).length;
 const positionOf = (a: Army, t: number): Point => { const p = positionAt(a, t); return [p.x, p.z]; };
+
+describe("lách bản sửa lần một", () => {
+  const fail = (what: string) => { const o = r as unknown as Record<string, (...q: unknown[]) => unknown>, real = o[what]!; let once = true; vi.spyOn(console, "error").mockImplementation(() => {}); o[what] = function (this: unknown, ...q) { if (once) { once = false; throw new Error("lỗi giả"); } return real.apply(this, q); }; };
+
+  it("D1 chừa đúng 100 lính ở nhà rồi nhờ tài khoản phụ vào phá thì không có khiên, gọi quân về giữa trận cũng vậy", () => {
+    const t = vnAt(DAY, 20);
+    for (const back of [false, true]) {
+      world();
+      const main = add("Chính", 1, "thieu_lam", 4000), alt = add("Phụ", 2);
+      main.eco.cap = { ...main.eco.cap, tong_dan: 8, luyen_vo: 8, y_quan: 7, tuu_quan: 7 };
+      main.eco.kho = { luong: 0, go: 0, sat: 0 };
+      [1500, 1500, 900].forEach((men, i) => expect(r.march(main.id, i, near(main.base, 10), t - 10 * SEC, squad(men))).toBeNull());
+      expect(countTroops(main.eco.quan)).toBe(100);
+      expect(r.march(alt.id, 0, { muc: BASE_ID + main.id }, t, squad(600))).toBeNull();
+      rush(r.armyOf(alt.id, 0)!, t);
+      r.advance(t + SEC);
+      if (back) for (const i of [0, 1, 2]) { r.recall(main.id, i, t + SEC); rush(r.armyOf(main.id, i)!, t + SEC); }
+      r.advance(t + 5 * MIN);
+      expect(r.reports.get(main.id)!.some((x) => x.loai === "thu" && !x.thang)).toBe(true);
+      expect(main.bao).toBe(0);
+    }
+  });
+
+  it("D2 hết bảo hộ, hay rời bang, thì không dính cái bẫy mà quân đã đi qua từ trước", () => {
+    for (const how of ["hết bảo hộ", "rời bang"]) {
+      world();
+      const duong = add("Đường", 1, "duong_mon"), v = add("Khách", 2, "thieu_lam", 2000), other = add("Kia", 3);
+      v.base = near(duong.base, 16);
+      other.base = near(duong.base, 30);
+      v.eco.cap = { ...v.eco.cap, tong_dan: 8, luyen_vo: 8 };
+      if (how === "rời bang") guild("Bang Thử", NOON, duong, v); else v.moi = NOON + 20 * HOUR;
+      let t = NOON;
+      const to: Point = [2 * duong.base[0] - v.base[0], 2 * duong.base[1] - v.base[1] + 3];
+      expect(r.march(v.id, 0, to, t, squad(600))).toBeNull();
+      const probe = positionAt(r.armyOf(v.id, 0)!, t + 22 * SEC);
+      expect(r.setTrap(duong.id, [probe.x, probe.z], t)).toBeNull();
+      expect(r.march(v.id, 1, to, (t += 40 * SEC), squad(600))).toBeNull();
+      r.advance((t += 45 * SEC));
+      const a = r.armyOf(v.id, 1)!, at = positionAt(a, t);
+      expect(dist([at.x, at.z], [probe.x, probe.z])).toBeGreaterThan(CONFIG.trap.radius + 1); // đã đi qua
+      expect(r.march(other.id, 0, near(other.base, 8), t, squad(50))).toBeNull();
+      if (how === "rời bang") expect(r.bang(t, (s) => leaveGuild(s, v.id, t))).toBeNull();
+      else expect(r.march(v.id, 2, { muc: r.armyOf(other.id, 0)!.id }, t, squad(1))).toBeNull();
+      expect(v.moi).toBe(0);
+      r.advance(t + 1);
+      const now = positionAt(a, t + 1);
+      expect([how, a.phan[0]!.quan[0], dist([at.x, at.z], [now.x, now.z]) < 0.1]).toEqual([how, 600, true]);
+      expect((r.reports.get(v.id) ?? []).filter((x) => x.loai === "bay")).toEqual([]);
+    }
+  });
+
+  it("D3 một trận bị lỗi lúc vừa chạm thì cả hai bên đều được gỡ ra, nhà bị đánh không bị khóa mãi", () => {
+    const x = add("Công", 1), y = add("Thủ", 2), z = add("Người Ba", 3), t = EVENING, u = t + 20 * MIN;
+    x.eco.cap = { ...x.eco.cap, tong_dan: 8, luyen_vo: 8 };
+    expect(r.march(x.id, 0, { muc: BASE_ID + y.id }, t, squad(300))).toBeNull();
+    rush(r.armyOf(x.id, 0)!, t);
+    fail("meet");
+    r.advance(t + 10 * MIN);
+    expect(r.battlers()).toEqual([]);
+    expect(r.march(y.id, 0, near(y.base, 8), t + 10 * MIN, squad(10))).toBeNull();
+    // Hai đạo quân ngoài đồng: kẻ đánh bị lỗi thì người bị đánh cũng được thả
+    expect(r.march(x.id, 1, near(x.base, 9), t + 10 * MIN, squad(100))).toBeNull();
+    r.advance(u);
+    expect(r.march(z.id, 0, { muc: r.armyOf(x.id, 1)!.id }, u, squad(100))).toBeNull();
+    rush(r.armyOf(z.id, 0)!, u);
+    fail("meet");
+    r.advance(u + MIN);
+    expect(r.battlers()).toEqual([]);
+    expect(r.armyOf(x.id, 1)!.phan[0]!.quan[0]).toBe(100);
+    expect(r.faults).toHaveLength(2);
+  });
+
+  it("D3b lỗi tìm đường lúc trận vừa xong thì chỗ bị đánh vẫn được mở khóa", () => {
+    const x = add("Công", 1), y = add("Thủ", 2, "thieu_lam", 0), t = EVENING;
+    expect(r.march(x.id, 0, { muc: BASE_ID + y.id }, t, squad(300))).toBeNull();
+    rush(r.armyOf(x.id, 0)!, t);
+    fail("closeStand"); // nhà trống nên thắng ngay, hỏng đúng lúc khép trận
+    r.advance(t + 10 * MIN);
+    expect(r.battlers()).toEqual([]);
+    y.eco.quan = troopsOf("quyen", [50, 0, 0]);
+    expect(r.march(y.id, 0, near(y.base, 8), t + 10 * MIN, squad(10))).toBeNull();
+  });
+
+  it("D7 hội quân hỏng đúng lúc xuất phát, hay quân hỏng đúng lúc về tới nhà: không ai mất quân, không ai được thêm quân", () => {
+    const all = (...list: Player[]) => list.map((p) => countTroops(p.eco.quan) + [...r.armies.values()].flatMap((a) => a.phan).filter((x) => x.owner === p.id).reduce((n, x) => n + x.quan[0], 0));
+    const boss = add("Chủ", 1), b = add("Bạn", 2), foe = add("Địch", 3);
+    guild("Bang Thử", NOON, boss, b);
+    for (const broken of ["go", "modsOf", "breakPeace"]) {
+      const t = EVENING + 30 * MIN * ["go", "modsOf", "breakPeace"].indexOf(broken);
+      expect(r.gather(boss.id, 0, BASE_ID + foe.id, 3, t)).toBeNull();
+      expect(r.joinRally(b.id, 0, r.rallies.list[0]!.id, t)).toBeNull();
+      fail(broken);
+      r.advance(t + 9 * MIN);
+      expect([broken, ...all(boss, b)]).toEqual([broken, 600, 600]);
+      r.advance(t + 29 * MIN);
+      expect([r.armies.size, countTroops(boss.eco.quan), countTroops(b.eco.quan)]).toEqual([0, 600, 600]); // về tới nhà hết
+      vi.restoreAllMocks();
+    }
+    const t = EVENING + 2 * HOUR;
+    expect(r.march(boss.id, 0, near(boss.base, 8), t, squad(300))).toBeNull();
+    r.advance(t + 2 * MIN);
+    expect(r.recall(boss.id, 0, t + 2 * MIN)).toBeNull();
+    fail("scrollDid");
+    r.advance(t + 9 * MIN);
+    expect(all(boss)).toEqual([600]);
+  });
+
+  it("D4 cả một nhịp đánh bị lỗi thì mọi trận tan, ai về nhà nấy, không ai mất quân", () => {
+    const x = add("Công", 1), y = add("Thủ", 2), t = EVENING;
+    expect(r.march(x.id, 0, { muc: BASE_ID + y.id }, t, squad(300))).toBeNull();
+    rush(r.armyOf(x.id, 0)!, t);
+    r.advance(t + 1);
+    expect(r.battlers()).toHaveLength(2);
+    fail("ground");
+    r.advance(t + 10 * MIN);
+    expect([r.battlers().length, countTroops(x.eco.quan), countTroops(y.eco.quan)]).toEqual([0, 600, 600]);
+  });
+});
