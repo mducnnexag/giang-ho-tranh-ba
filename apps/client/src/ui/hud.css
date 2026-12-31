@@ -102,9 +102,9 @@
 .muc-tieu > * { position: absolute; left: 0; top: 0; }
 .vong-chon { pointer-events: none; transform-origin: 50% 50%; }
 .vong-nut { display: flex; align-items: flex-start; }
-.vong-nut .hd, .vong-nut .hd:active { position: relative; transform: none; flex: none; width: 68px; animation: no-ra 0.16s ease-out backwards; }
+.vong-nut .hd, .vong-nut .hd:active { position: relative; transform: none; flex: none; width: min(68px, (100vw - 14px) / 5); animation: no-ra 0.16s ease-out backwards; }
 #hud .vong-nut .hd.to { font: 800 15px/17px var(--chu); }
-.vong-nut:has(:nth-child(3)) > :not(:first-child, :last-child) { margin-top: 18px; }
+.vong-nut:has(> :nth-child(3)) > :not(:first-child, :last-child) { margin-top: 18px; }
 .vong-nut .hd:nth-child(2) { animation-delay: 0.02s; }
 .vong-nut .hd:nth-child(3) { animation-delay: 0.04s; }
 .vong-nut .hd:nth-child(4) { animation-delay: 0.06s; }
@@ -126,14 +126,15 @@
 .cach-khac { display: grid; justify-items: center; gap: 2px; }
 .card .chi-tiet { left: calc(100% - 12px); top: calc(100% + 44px); }
 .card.mo .than { padding-bottom: 14px; -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent); mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
-.card.mo .chi-tiet { position: relative; left: 0; top: 0; transform: none; width: 100%; height: 24px; justify-content: center; font-size: 14px; }
-.card.mo .chi-tiet::after { content: ""; position: absolute; inset: -4px 0 -16px; }
-.card.mo .chi-tiet .tron { display: none; }
+.card .thu-gon { display: block; margin: 0 auto; }
 @keyframes hien { from { opacity: 0; } }
 
 .bao-dong { position: absolute; inset: 0; pointer-events: none; }
-.alarm { position: absolute; left: 50%; top: calc(var(--tren) + 38px); transform: translateX(-50%); min-height: 44px; padding: 3px 40px; font-size: 15px; line-height: 18px; white-space: nowrap; }
-.alarm small { display: block; font-size: 12px; line-height: 15px; }
+.alarm { position: absolute; left: 50%; top: calc(var(--tren) + 36px); transform: translateX(-50%); height: 52px; padding: 0 58px 9px 66px; display: grid; align-content: center; text-align: left; white-space: nowrap; }
+.alarm strong { overflow: hidden; text-overflow: ellipsis; font: 700 16px/18px var(--ten); }
+.alarm .hang { gap: 4px; line-height: 17px; }
+.alarm .hang img { margin-block: -3px; }
+.alarm .cd { left: 6px; top: -5px; }
 #hud .toast { position: absolute; z-index: 5; left: 50%; top: calc(max(6px, env(safe-area-inset-top)) + 42px); transform: translateX(-50%); width: max-content; max-width: min(440px, calc(100vw - 80px)); padding: 6px 10px; font-size: 14px; line-height: 18px; text-align: center; text-wrap: balance; animation: hien 0.16s ease-out; }
 .toast > .dai { left: -60px; right: -60px; top: 0; bottom: 0; z-index: -1; }
 .toast > .chi { left: 0; right: -20px; bottom: -4px; z-index: -1; }
@@ -169,7 +170,8 @@
   .dock > div { flex: 1; justify-content: space-between; gap: 0; margin-right: 10px; }
   .dock > .tron { margin-left: auto; }
   #hud .toast { top: calc(max(6px, env(safe-area-inset-top)) + 128px); max-width: calc(100vw - 130px); }
-  .alarm { top: calc(var(--tren) + 134px); left: calc(50% - 26px); padding-inline: 22px; }
+  .alarm { top: calc(var(--tren) + 116px); left: calc(50% - 26px); max-width: calc(100vw - 70px); }
+  .card .than { max-height: 38dvh; }
   #hud:has(.alarm) .toast { top: calc(max(6px, env(safe-area-inset-top)) + 184px); }
 }
 @media (max-height: 420px) { .dang-vao .top { display: none; } }

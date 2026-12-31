@@ -1,4 +1,4 @@
-import { BASE_ID, CONFIG, HEROES, MAP, MARTIAL, NIGHT, NO_MODS, POST_ID, RALLY, SECTS, SITE, SITE_BONUS, TIER_NAMES, TROOP_IDS, TROOPS, attackProblem, banditReward, campTroops, countTroops, forecast, guardsAt, inWarHours, kindOf, nextWarStart, scrollExposed, siteInfo, troopsOf, type Part, type Tiers, type TroopId } from "@giang-ho/core";
+import { BASE_ID, CONFIG, HEROES, MAP, MARTIAL, NIGHT, NO_MODS, POST_ID, RALLY, SECTS, SITE, SITE_BONUS, TIER_NAMES, TROOP_IDS, TROOPS, arrivalTime, attackProblem, banditReward, campTroops, countTroops, forecast, guardsAt, inWarHours, kindOf, nextWarStart, scrollExposed, siteInfo, troopsOf, type Part, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ComponentChildren } from "preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import type { Game } from "../game/game";
@@ -6,7 +6,9 @@ import type { Place } from "../scene/labels";
 import { FLAT, around, type Box, type Side } from "./around";
 import type { Choice, HudActions, HudState } from "./Hud";
 import { Disc, HE, Icon } from "./Icon";
-import { armyText, counterText, duration, num, range, region, sum, timeOf, where } from "./text";
+import { SectMark } from "./Join";
+import { armyText, counterText, duration, num, range, region, sum, where } from "./text";
+import { clock } from "./time";
 
 const RING = { outer: "Vùng ngoài", inner: "Vùng trong", center: "Trung tâm" } as const;
 
@@ -69,7 +71,7 @@ interface Act { ten: string; chu: string; noi: string; big?: boolean; off?: bool
 /** Báo trước: đang được bảo hộ mà ra lệnh này thì hết. */
 function PeaceNote({ g, now, place }: { g: Game; now: number; place: Place }) {
   if (!g.me || Math.max(g.me.bao, g.me.moi) <= now || place.type === "camp" || place.type === "ground") return null;
-  return <p class="do peace">{place.type === "site" || place.type === "pass" ? "Đưa quân tới đây" : "Đánh người khác"} là hết bảo hộ.</p>;
+  return <p class="do peace">Bạn đang được bảo hộ, {place.type === "site" || place.type === "pass" ? "đưa quân tới đây" : "đánh người khác"} là hết.</p>;
 }
 
 const LOOKS: Record<string, [ten: string, chu: string]> = {
@@ -278,13 +280,13 @@ function describe(s: HudState, a: HudActions, place: Place): Info | null {
 }
 
 const boxes = (root: DOMRect, list: string): Box[] => [...document.querySelectorAll(list)].map((e) => e.getBoundingClientRect()).filter((r) => r.width).map((r) => ({ x: r.x - root.x, y: r.y - root.y, w: r.width, h: r.height }));
-/** Phần hình tràn ra ngoài khung thẻ: hai đuôi dải tên, nút đóng. Nút Chi tiết nằm dưới góc phải, mở ra rồi thì thành dòng Thu gọn trong thẻ. */
+/** Phần hình tràn ra ngoài khung thẻ: hai đuôi dải tên, nút đóng. Nút Chi tiết nằm dưới góc phải, mở ra rồi thì thành nút Thu gọn trong thẻ. Cầm dọc thì nút này đứng cùng hàng với các nút khác. */
 const OUT = { left: 16, top: 20, right: 24, bottom: 12, detail: 82 };
 
 /** Thẻ giấy nhỏ và các nút tròn quanh nơi đang chọn. Bám theo mục tiêu mỗi khung hình, không bao giờ ra khỏi màn hình. */
 export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place }) {
   const [more, setMore] = useState(false), [wait, setWait] = useState(false), root = useRef<HTMLDivElement>(null);
-  const info = describe(s, a, place), g = s.game;
+  const info = describe(s, a, place), g = s.game, tall = matchMedia("(max-width: 560px)").matches;
   useLayoutEffect(() => {
     let side: Side | null = null, avoid: Box[] = [], n = 0;
     const step = () => {
@@ -306,6 +308,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
   const long = info.more || o?.more ? <>{info.more}{o?.more}</> : null;
   const acts: Act[] = [...(info.acts ?? []), ...main, ...(join ? [{ ten: "hd-hoi-quan", chu: "Hội quân", noi: free ? "Hội quân, chọn thời gian tập kết" : "Hội quân. Không còn đạo quân nào rảnh", off: !free, go: () => setWait(true) }] : [])];
   if (acts.length < 3 && main.length && s.choices.some((c) => !c.army)) acts.push({ ten: "hd-chon-quan", chu: "Chọn quân", noi: "Chọn quân", go: a.openMuster });
+  const detail = long && <button type="button" class={tall ? "hd chi-tiet" : more ? "chu-nut thu-gon" : "hd chi-tiet troi"} aria-expanded={more} onClick={() => setMore(!more)}>{(tall || !more) && <Disc ten="hd-chi-tiet" />}{more ? "Thu gọn" : "Chi tiết"}</button>;
   return (
     <div class="muc-tieu" ref={root}>
       {place.type !== "region" && <span class="vong-chon" />}
@@ -314,11 +317,12 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
           {RALLY.waits.map((m) => <button type="button" key={m} class="hd" aria-label={`${m} phút`} disabled={s.sending || !free} onClick={() => { setWait(false); a.gather(m); }}><span class="tron so-phut">{m}</span>phút</button>)}
           <button type="button" class="hd" onClick={() => setWait(false)}><Disc ten="hd-rut-quan" />Thôi</button>
         </div>
-      ) : acts.length > 0 && (
+      ) : (acts.length > 0 || (tall && detail)) && (
         <div class="vong-nut troi" role="group" aria-label="Việc làm được" key="viec">
           {acts.map((k) => (
             <button type="button" key={k.chu} class={`hd${k.big ? " to" : ""}`} aria-label={k.noi.startsWith(k.chu) ? k.noi : `${k.chu}. ${k.noi}`} disabled={k.off || s.sending} onClick={k.go}><Disc ten={k.ten} big={k.big} />{k.chu}</button>
           ))}
+          {tall && detail}
         </div>
       )}
       <section class={`card the${more ? " mo" : ""}`} aria-label={info.title}>
@@ -332,7 +336,7 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
           {o?.time}
           {more && long}
         </div>
-        {long && <button type="button" class="hd chi-tiet troi" aria-expanded={more} onClick={() => setMore(!more)}><Disc ten="hd-chi-tiet" />{more ? "Thu gọn" : "Chi tiết"}</button>}
+        {!tall && detail}
       </section>
     </div>
   );
@@ -340,9 +344,19 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
 
 /** Dòng cảnh báo khi có người kéo quân tới đánh mình. */
 export function Alarm({ s, a }: { s: HudState; a: HudActions }) {
-  const list = s.game.incoming();
+  const list = s.game.incoming().sort((p, q) => arrivalTime(p) - arrivalTime(q));
   if (!list.length) return null;
   const q = list[0]!, site = q.muc !== null && kindOf(q.muc) === "diem" ? siteInfo(q.muc - POST_ID)!.name : null;
   const theft = !site && q.muc === BASE_ID + s.game.me!.id && s.game.isTarget(s.game.me!.id);
-  return <><span class="bao-dong" aria-hidden="true" /><button type="button" class="alarm troi" onClick={() => a.goTo({ type: "army", id: q.id })}>{list.length > 1 ? `${list.length} đạo quân` : `Quân ${q.name}`} {site ? `${q.state === "danh" ? "đang đánh" : "đang tới đánh"} ${site}` : q.state === "danh" ? "đang đánh bạn" : theft ? "đang kéo tới tổng đàn bạn" : "đang tới đánh bạn"}<small>Bấm để xem, lúc {timeOf(s.now)}</small></button></>;
+  const left = arrivalTime(q) - s.now, what = site ? `${q.state === "danh" ? "đang đánh" : "đang tới đánh"} ${site}` : q.state === "danh" ? "đang đánh bạn" : theft ? "đang kéo tới tổng đàn bạn" : "đang tới đánh bạn";
+  return (
+    <>
+      <span class="bao-dong" aria-hidden="true" />
+      <button type="button" class="alarm" onClick={() => a.goTo({ type: "army", id: q.id })}>
+        <span class="cd"><span class="mat">{q.tuong ? <img src={`${import.meta.env.BASE_URL}portraits/${q.tuong}.png`} alt="" /> : <SectMark sect={q.sect} />}</span><span class="vong" /></span>
+        <strong>{list.length > 1 ? `${list.length} đạo quân` : `Quân ${q.name}`}</strong>{" "}
+        <span class="hang"><Icon ten="hd-danh" co={20} />{what}{q.state !== "danh" && left > 0 && `, còn ${clock(left)}`}</span>
+      </button>
+    </>
+  );
 }

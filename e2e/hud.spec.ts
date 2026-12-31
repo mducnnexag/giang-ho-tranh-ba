@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { open, touchZones, view } from "./helpers";
+import { ground, open, touchZones, view } from "./helpers";
 
 // Đo màn chính bằng máy: bản đồ phải thoáng, chữ đọc được trên mọi nền, nút bấm trúng bằng ngón tay.
 const SCREENS = [[844, 390], [390, 844], [1280, 720]] as const;
@@ -15,8 +15,11 @@ async function ready(page: Page): Promise<void> {
   });
   await view(page, x, z, 44);
   await expect(page.locator(".pill.army")).toHaveCount(1);
-  await page.waitForTimeout(1200); // nhãn bản đồ dò lại các khung che nó mỗi 15 khung hình
+  await frames(page);
 }
+
+/** Đợi theo khung hình chứ không theo giây: nhãn và thẻ dò lại các món ở mép mỗi 15 khung hình, máy chậm thì lâu hơn. */
+const frames = (page: Page, n = 34) => page.evaluate((n) => new Promise<void>((ok) => { let k = 0; const f = (): unknown => (++k > n ? ok() : requestAnimationFrame(f)); f(); }), n);
 
 /** Dừng khung hình rồi thay cảnh 3D bằng ảnh đứng yên hoặc nền một màu, để hai lần chụp chỉ khác nhau phần đang đo. */
 async function backdrop(page: Page, css: string): Promise<void> {
@@ -43,7 +46,7 @@ const covered = (page: Page, a: string, b: string) => page.evaluate(async ([a, b
 }, [a, b]);
 
 /** Tương phản của từng dòng chữ với phần nằm ngay sau nó (kể cả quầng mực), khi bản đồ trắng tinh. */
-async function contrast(page: Page): Promise<{ text: string; ratio: number; size: number }[]> {
+async function contrast(page: Page): Promise<{ text: string; ratio: number; size: number; at: number[] }[]> {
   await backdrop(page, "#fff");
   const style = await page.addStyleTag({ content: "#hud *, #labels * { -webkit-text-fill-color: transparent !important; }" });
   const shot = await png(page);
@@ -51,7 +54,7 @@ async function contrast(page: Page): Promise<{ text: string; ratio: number; size
     const i = new Image(); i.src = `data:image/png;base64,${shot}`; await i.decode();
     const g = new OffscreenCanvas(i.width, i.height).getContext("2d", { willReadFrequently: true })!; g.drawImage(i, 0, 0);
     const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), light = (r: number, x: number, b: number) => 0.2126 * f(r) + 0.7152 * f(x) + 0.0722 * f(b);
-    const k = i.width / innerWidth, out: { text: string; ratio: number; size: number }[] = [];
+    const k = i.width / innerWidth, out: { text: string; ratio: number; size: number; at: number[] }[] = [];
     for (const e of document.querySelectorAll("#hud *, #labels .label.on, #labels .label.on *")) for (const n of e.childNodes) {
       if (n.nodeType !== 3 || !/[\p{L}\d]/u.test(n.textContent!) || e.closest(".sr, svg") || getComputedStyle(e).visibility === "hidden") continue;
       const r = document.createRange(); r.selectNodeContents(n);
@@ -61,13 +64,32 @@ async function contrast(page: Page): Promise<{ text: string; ratio: number; size
       let t = 0; for (let j = 0; j < d.length; j += 4) t += light(d[j]!, d[j + 1]!, d[j + 2]!);
       t /= d.length / 4;
       const c = getComputedStyle(e).color.match(/[\d.]+/g)!.map(Number), l = light(c[0]!, c[1]!, c[2]!);
-      out.push({ text: n.textContent!.trim().slice(0, 30), ratio: (Math.max(l, t) + 0.05) / (Math.min(l, t) + 0.05), size: parseFloat(getComputedStyle(e).fontSize) });
+      out.push({ text: n.textContent!.trim().slice(0, 30), ratio: (Math.max(l, t) + 0.05) / (Math.min(l, t) + 0.05), size: parseFloat(getComputedStyle(e).fontSize), at: [q.left, q.top].map(Math.round) });
     }
     return out;
   }, shot);
   await style.evaluate((e) => (e as Element).remove());
   return out;
 }
+
+/** Những món đè nhau, ra ngoài màn hình, hoặc bấm vào giữa mà không trúng. */
+const clashes = (page: Page) => page.evaluate(() => {
+  const seen = (e: Element) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden", say = (e: Element) => (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().slice(0, 24) || e.className, out: string[] = [];
+  const list = [...document.querySelectorAll(".card, .card .ten, .dong-the, .chi-tiet, .vong-nut .hd, .dock > .tron, .dock .mon, .zoom .flip, .muc-phong button, .where, .armies button, .top .cd, .top h1, .top .luc, .viec, .su-kien button, .chat-pill, .tai-nguyen dl, .alarm")].filter(seen).map((e) => ({ e, r: e.getBoundingClientRect() }));
+  for (const { e, r } of list) if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) out.push(`${say(e)} ra ngoài màn hình ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
+  list.forEach((a, i) => {
+    for (const b of list.slice(i + 1)) {
+      if (a.e.contains(b.e) || (a.e.closest(".card") && b.e.closest(".card"))) continue;
+      const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+      if (w > 1 && h > 1) out.push(`${say(a.e)} đè ${say(b.e)} ${Math.round(w)}x${Math.round(h)}`);
+    }
+  });
+  for (const e of document.querySelectorAll("#hud button")) {
+    const r = e.getBoundingClientRect();
+    if (seen(e) && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)?.closest("button") !== e) out.push(`bấm giữa nút ${say(e)} không trúng`);
+  }
+  return out;
+});
 
 for (const [width, height] of SCREENS) {
   test.describe(`màn chính ${width}x${height}`, () => {
@@ -95,30 +117,64 @@ for (const [width, height] of SCREENS) {
       expect.soft(text.filter((t) => t.size < 12), "chữ nhỏ hơn 12 px").toEqual([]);
     });
 
-    test("thẻ và nút của mục tiêu luôn nằm trong màn hình, không đè góc nào", async ({ page }) => {
+    test("mục tiêu ở đâu thì thẻ, nút và menu cũng không đè nhau, nút nào cũng bấm trúng", async ({ page }) => {
+      test.setTimeout(240_000); // 23 chỗ đứng, máy không có card đồ họa vẽ mỗi khung mất một lúc
       await ready(page);
-      const [x, z] = await page.evaluate(() => (window as any).game.me.base);
-      const base = await page.evaluate(() => { const w = window as any, c = [...w.game.camps.values()].filter((c: any) => c.tu <= w.now()).sort((a: any, b: any) => Math.hypot(a.x - w.game.me.base[0], a.z - w.game.me.base[1]) - Math.hypot(b.x - w.game.me.base[0], b.z - w.game.me.base[1]))[0]; w.world.pick({ type: "camp", id: c.id }); return [c.x, c.z]; });
-      await expect(page.locator(".card")).toContainText("Trại sơn tặc");
-      for (const s of [".viec", ".su-kien", ".chat-pill"]) await expect(page.locator(s)).toBeHidden();
-      // Kéo bản đồ cho mục tiêu chạy khắp màn hình, cả ra ngoài mép
-      for (const [dx, dz] of [[0, 0], [14, 0], [-14, 0], [0, 9], [0, -14], [30, 20], [-30, -30]]) {
-        await view(page, base[0]! + dx!, base[1]! + dz!, 44);
-        await page.waitForTimeout(350); // thẻ dò lại các món ở mép mỗi 15 khung hình
-        const bad = await page.evaluate(() => {
-          const box = (q: string) => [...document.querySelectorAll(q)].map((e) => ({ q, r: e.getBoundingClientRect() })).filter((b) => b.r.width), out: string[] = [];
-          const mine = [...box(".card"), ...box(".card .ten"), ...box(".dong-the"), ...box(".chi-tiet"), ...box(".vong-nut .hd")];
-          for (const { q, r } of mine) if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`${q} ra ngoài ${[r.left, r.top, r.right, r.bottom].map(Math.round)}`);
-          for (const a of mine) for (const b of [...box(".top"), ...box(".tai-nguyen dl"), ...box(".zoom .flip"), ...box(".dock > .tron")]) if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 1 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 1) out.push(`${a.q} đè ${b.q}`);
-          return out;
-        });
-        expect.soft(bad, `bản đồ lệch ${dx}, ${dz}`).toEqual([]);
+      const camp = await page.evaluate(() => { const w = window as any, [x, z] = w.game.me.base, c = [...w.game.camps.values()].filter((c: any) => c.tu <= w.now()).sort((a: any, b: any) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; return { id: c.id as number, x: c.x as number, z: c.z as number }; });
+      const pick = (on: boolean) => page.evaluate(([id, on]) => (window as any).world.pick(on ? { type: "camp", id } : null), [camp.id, on] as const);
+      /** Đặt camera sao cho trại nằm ở chỗ này của màn hình */
+      const put = async (fx: number, fy: number) => {
+        await view(page, camp.x, camp.z, 44);
+        const g = await ground(page, width * fx, height * fy);
+        await view(page, 2 * camp.x - g.x, 2 * camp.z - g.z, 44);
+      };
+      for (const fy of [0.06, 0.5, 0.94]) for (const fx of [0.06, 0.5, 0.94]) {
+        // Chạm vào trại đang ở chỗ đó: bản đồ tự cuộn để cả trại, thẻ và nút đều thấy được
+        await pick(false);
+        await put(fx, fy);
+        await pick(true);
+        await expect(page.locator(".card")).toContainText("Trại sơn tặc");
+        await page.waitForFunction(() => !(window as any).world.rig.flying);
+        await frames(page, 18);
+        expect.soft(await clashes(page), `chọn khi trại ở ${fx}, ${fy}`).toEqual([]);
+        // Chọn rồi mới kéo bản đồ cho trại tới chỗ đó
+        await put(fx, fy);
+        await frames(page, 18);
+        expect.soft(await clashes(page), `kéo trại tới ${fx}, ${fy}`).toEqual([]);
       }
-      await view(page, x!, z!, 44);
+      for (const [fx, fy] of [[1.6, 0.5], [-0.6, 0.5], [0.5, 1.5]] as const) {
+        await put(fx, fy);
+        await frames(page, 18);
+        expect.soft(await clashes(page), `trại đã ra khỏi màn hình ở ${fx}, ${fy}`).toEqual([]);
+      }
+      for (const s of [".viec", ".su-kien", ".chat-pill"]) await expect(page.locator(s)).toBeHidden();
+      await put(0.5, 0.5);
+      await frames(page, 18);
       expect.soft((await touchZones(page)).filter((b) => !b.big), "nút quá nhỏ hoặc bị nút khác đè").toEqual([]);
+      await page.getByRole("button", { name: "Chi tiết" }).click();
+      for (const [fx, fy] of [[0.5, 0.5], [0.94, 0.5], [0.06, 0.94], [0.94, 0.06]] as const) {
+        await put(fx, fy);
+        await frames(page, 18);
+        expect.soft(await clashes(page), `mở phần chi tiết khi trại ở ${fx}, ${fy}`).toEqual([]);
+      }
+      await page.getByRole("button", { name: "Thu gọn" }).click();
       await page.locator(".card").getByRole("button", { name: "Đóng" }).click();
       await expect(page.locator(".card")).toHaveCount(0);
       await expect(page.locator(".viec")).toBeVisible();
+    });
+
+    test("bị đánh thì dải báo động hiện rõ và không đè lên gì", async ({ page }) => {
+      await ready(page);
+      await page.evaluate(() => {
+        const w = window as any, [x, z] = w.game.me.base, q = { id: 99999, owner: 9999, slot: 0, state: "di", path: [[x - 40, z], [x, z]], t0: w.now(), speed: 0.5, name: "Mười Sáu Chữ Cái", sect: "con_lon", he: "khinh", muc: -1, khoang: [200, 400], tuong: null };
+        w.game.incoming = () => [q];
+      });
+      await expect(page.locator(".alarm")).toContainText(/Quân Mười Sáu Chữ Cái đang tới đánh bạn, còn \d:\d\d/);
+      await frames(page);
+      expect.soft(await clashes(page), "dải báo động").toEqual([]);
+      const text = (await contrast(page)).filter((t) => /Quân Mười|đang tới/.test(t.text));
+      expect(text).toHaveLength(2);
+      expect.soft(text.filter((t) => t.ratio < 4.5), "chữ khó đọc trên dải son").toEqual([]);
     });
   });
 }

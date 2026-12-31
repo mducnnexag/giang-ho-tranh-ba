@@ -14,10 +14,12 @@ describe("xếp thẻ và nút quanh mục tiêu", () => {
   const land: Box = { x: 0, y: 0, w: 832, h: 378 }, port: Box = { x: 0, y: 0, w: 378, h: 832 };
   const edge = (v: Box): Box[] => [{ x: 2, y: 0, w: 168, h: 56 }, { x: v.w - 240, y: 2, w: 236, h: 24 }, { x: 4, y: v.h - 48, w: 44, h: 44 }, { x: v.w - 48, y: v.h - 50, w: 44, h: 46 }];
 
-  it.each([["ngang", land], ["dọc", port]] as const)("màn %s: mục tiêu ở đâu, kể cả ngoài màn hình, thẻ và nút vẫn nằm trong", (_, view) => {
+  it.each([["ngang", land], ["dọc", port]] as const)("màn %s: mục tiêu ở đâu, kể cả ngoài màn hình, thẻ và nút vẫn nằm trong, không đè nhau", (_, view) => {
     for (let x = -200; x <= view.w + 200; x += 50) for (let y = -200; y <= view.h + 200; y += 50) {
       const p = around({ x, y, r: 45, top: y - 60 }, view, card, ring, edge(view));
       expect(inside(p.card, view) && inside(p.ring, view), `${x},${y}`).toBe(true);
+      expect(overlap(p.card, p.ring), `thẻ đè nút ở ${x},${y}`).toBe(0);
+      for (const e of edge(view)) expect(overlap(p.card, e) + overlap(p.ring, e), `đè góc ở ${x},${y}`).toBe(0);
     }
   });
 
