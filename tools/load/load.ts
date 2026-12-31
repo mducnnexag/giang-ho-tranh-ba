@@ -2,17 +2,18 @@
  * Thử tải: nhiều người chơi giả cùng vào một máy chủ, chơi như người thật, rồi đo.
  *
  *   npm run load -- --nguoi 50 --phut 30
+ *   npm run load -- --nguoi 20 --phut 63 --mua 672     # trọn một mùa 4 tuần nén còn 1 giờ, chơi đủ bang hội, chọn phe, Nam - Bắc, đánh nhau
  *
  * Tự bật một máy chủ riêng (dữ liệu trắng, cổng 8797) và tự tắt khi xong. Không đụng tới thế giới đang chơi.
  */
 import { spawn, execFileSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { TROOP_IDS, checkUpgrade, checkTrain, BUILDING_IDS, trainBatch, type Camp, type Economy, type Point } from "@giang-ho/core";
-import { CODE_ALPHABET, CODE_LENGTH, PING, PONG, PROTOCOL_VERSION, type ServerMessage } from "@giang-ho/protocol";
+import { BASE_ID, BUILDING_IDS, SEASON_RULE_IDS, STANCE_IDS, TROOP_IDS, checkTrain, checkUpgrade, trainBatch, type Camp, type Economy, type GuildBrief, type Point, type SeasonView } from "@giang-ho/core";
+import { CODE_ALPHABET, CODE_LENGTH, PING, PONG, PROTOCOL_VERSION, type GuildView, type ServerMessage } from "@giang-ho/protocol";
 
 const arg = (name: string, or: number) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? or : Number(process.argv[i + 1]); };
-const PEOPLE = arg("nguoi", 50), MINUTES = arg("phut", 30), PORT = arg("cong", 8797);
+const PEOPLE = arg("nguoi", 50), MINUTES = arg("phut", 30), PORT = arg("cong", 8797), SPEED = arg("mua", 0);
 const ROOT = resolve(process.env.GOC ?? "."), STORE = resolve(ROOT, "apps/server/.wrangler/load"), KEY = "khoa-thu-tai-0123456789";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const code = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE_LENGTH)), (b) => CODE_ALPHABET[b & 31]).join("");
@@ -20,6 +21,8 @@ const pick = <T>(list: readonly T[]): T => list[Math.floor(Math.random() * list.
 const pct = (list: number[], p: number) => { const s = [...list].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(s.length * p))] ?? 0; };
 
 const total = { nhan: 0, byte: 0, gui: 0, loi: {} as Record<string, number>, rot: 0, tre: [] as number[], ping: [] as number[], tran: 0 };
+/** Mỗi lần sang tuần mới: "mùa.tuần" và giờ đầu tiên có người được báo */
+const weeks = new Map<string, number>();
 
 class Player {
   private ws!: WebSocket;
@@ -29,8 +32,12 @@ class Player {
   private readonly ma = code();
   me: { id: number; base: Point; eco: Economy } | null = null;
   camps: Camp[] = [];
-  marching = false;
+  private foes: number[] = [];
+  private guilds: GuildBrief[] = [];
+  private guild: GuildView["bang"] = null;
+  private season: SeasonView | null = null;
   alive = true;
+  private readonly duels = new Set<number>();
 
   constructor(private readonly i: number) {}
 
@@ -50,7 +57,7 @@ class Player {
   }
   private async again(): Promise<void> {
     await sleep(500 + Math.random() * 1500);
-    await this.open().then(() => this.look()).catch(() => this.alive && this.again());
+    await this.open().then(() => this.look()).catch(() => { if (this.alive) void this.again(); });
   }
 
   private hear(s: string): void {
@@ -65,7 +72,11 @@ class Player {
     }
     if (m.t === "loi") total.loi[m.ma] = (total.loi[m.ma] ?? 0) + 1;
     if (m.t === "chao" && m.toi) this.me = m.toi;
-    if (m.t === "khuVuc") this.camps = m.trai;
+    if (m.t === "khuVuc") { this.camps = m.trai; this.foes = m.nha.map((b) => b.id).filter((id) => id !== this.me?.id); }
+    if (m.t === "dsBang") this.guilds = m.ds;
+    if (m.t === "bang") this.guild = m.bang;
+    if (m.t === "mua") { this.season = m.mua; const k = `${m.mua.so}.${m.mua.pha.tuan ?? "nghỉ"}`; if (!weeks.has(k)) weeks.set(k, Date.now()); }
+    if (m.t === "luanVo") for (const l of m.luan) if (!this.duels.has(l.doi)) { this.duels.add(l.doi); setTimeout(() => this.duels.delete(l.doi), 20_000); void this.ask({ t: "chonThe", doi: l.doi, the: [pick(STANCE_IDS), pick(STANCE_IDS), pick(STANCE_IDS)] }); }
     if (m.t === "thayDoi" && m.tran?.length) total.tran++;
     if ("toi" in m && m.toi && m.t !== "chao") this.me = { ...this.me!, ...(m.toi as object) };
   }
@@ -101,6 +112,7 @@ class Player {
     if (this.ws.readyState !== WebSocket.OPEN) return;
     this.pinged = performance.now();
     this.ws.send(PING);
+    if (SPEED && Math.random() < 0.4) return void (await this.social());
     const r = Math.random(), { base, eco } = this.me!, now = Date.now();
     if (r < 0.3) return void this.look([Math.random() * 256, Math.random() * 256]);
     if (r < 0.4) return void this.look();
@@ -118,6 +130,24 @@ class Player {
     const he = pick(TROOP_IDS), n = Math.min(40, trainBatch(eco));
     if (!checkTrain(eco, he, 0, n, now)) await this.ask({ t: "luyen", he, bac: 0, so: n });
   }
+
+  /** Những việc chỉ có trong một mùa thật: bang hội, phe, Nam - Bắc, đánh người khác, nói chuyện. Bị từ chối (chưa tới tuần, ngoài giờ) cũng là chuyện thường. */
+  private async social(): Promise<unknown> {
+    const v = this.season, lead = this.guild && this.guild.members.find((m) => m.id === this.me!.id)?.role === "bang_chu";
+    const todo: (() => unknown)[] = [
+      () => this.ask({ t: "xemMua" }),
+      () => this.ask({ t: "namBac", viec: { loai: "vao", he: pick(TROOP_IDS) } }),
+      () => this.ask({ t: "noi", kenh: this.guild && Math.random() < 0.5 ? "bang" : "theGioi", chu: `Tin thử số ${this.n}` }),
+      () => this.ask({ t: "nhanThuong" }),
+      () => this.ask({ t: "chua", so: 50 }),
+    ];
+    if (this.foes.length) todo.push(() => this.ask({ t: "hanhQuan", doi: 0, dich: { muc: BASE_ID + pick(this.foes) } }), () => this.ask({ t: "doTham", dich: { muc: BASE_ID + pick(this.foes) } }));
+    if (!this.guild) todo.push(() => (this.i % 5 && this.guilds.length ? this.ask({ t: "xinBang", bang: pick(this.guilds).id }) : this.ask({ t: "lapBang", ten: `Bang Thử ${this.i}`, tat: `BT${this.i}` })));
+    if (lead) for (const q of this.guild!.requests) todo.push(() => this.ask({ t: "duyetDon", ai: q.id, nhan: true }));
+    if (v?.pha.co.chinhTa && v.toi && !v.toi.phe && v.toi.quyen) todo.push(() => this.ask({ t: "chonPhe", phe: pick(["chinh", "ta"]) }));
+    if (v?.hanChonLuat && v.minhChu?.toi) todo.push(() => this.ask({ t: "chonLuat", luat: pick(SEASON_RULE_IDS.filter((id) => id !== v.luat)) }));
+    return pick(todo)();
+  }
 }
 
 /** Mức dùng CPU (giây) và bộ nhớ (MB) của các tiến trình máy chủ. */
@@ -133,7 +163,7 @@ function usage(pgid: number): { cpu: number; mb: number } {
 
 async function main(): Promise<void> {
   rmSync(STORE, { recursive: true, force: true });
-  const vars = { MA_MOI: "thu-tai", GIOI_HAN_IP: "9999", BAO_HO_GIO: "0", KHOA_QUAN_TRI: KEY };
+  const vars = { MA_MOI: "thu-tai", GIOI_HAN_IP: "9999", BAO_HO_GIO: "0", KHOA_QUAN_TRI: KEY, ...(SPEED && { MUA_TOC_DO: String(SPEED) }) };
   const server = spawn("npx", ["wrangler", "dev", "-c", resolve(ROOT, "apps/server/wrangler.jsonc"), "--port", String(PORT), "--inspector-port", String(PORT + 1000), "--persist-to", STORE, ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`])], { cwd: ROOT, stdio: "ignore", detached: true, env: { ...process.env, WRANGLER_SEND_METRICS: "false" } });
   const stop = () => { try { process.kill(-server.pid!, "SIGKILL"); } catch { /* đã tắt */ } };
   process.on("exit", stop);
@@ -144,7 +174,7 @@ async function main(): Promise<void> {
   for (const p of people) await p.start();
   const t0 = Date.now(), until = t0 + MINUTES * 60_000, before = usage(server.pid!);
   Object.assign(total, { nhan: 0, byte: 0, gui: 0, loi: {}, rot: 0, tre: [], ping: [], tran: 0 });
-  const stats = () => fetch(`http://localhost:${PORT}/quan-tri/so-lieu`, { headers: { Authorization: `Bearer ${KEY}` } }).then((r) => r.json() as Promise<{ online: number; daGhi: number }>);
+  const stats = () => fetch(`http://localhost:${PORT}/quan-tri/so-lieu`, { headers: { Authorization: `Bearer ${KEY}` } }).then((r) => r.json() as Promise<{ online: number; daGhi: number; hong: boolean; quaLon: number[]; viecLoi: string[] }>);
   const wrote = (await stats()).daGhi;
   console.log(`${PEOPLE} người đã vào. Chơi ${MINUTES} phút.`);
 
@@ -156,7 +186,8 @@ async function main(): Promise<void> {
       phut: +(s / 60).toFixed(1), online: st.online, tinMoiGiayMoiNguoi: +(total.nhan / s / PEOPLE).toFixed(2), kbMoiGiayMoiNguoi: +(total.byte / 1024 / s / PEOPLE).toFixed(2),
       tre: { p50: Math.round(pct(total.tre, 0.5)), p95: Math.round(pct(total.tre, 0.95)), p99: Math.round(pct(total.tre, 0.99)), caoNhat: Math.round(Math.max(0, ...total.tre.slice(-5000))) },
       ping: { p50: Math.round(pct(total.ping, 0.5)), p95: Math.round(pct(total.ping, 0.95)) },
-      cpuPhanTram: +(((u.cpu - before.cpu) / s) * 100).toFixed(1), boNhoMb: Math.round(u.mb), dongGhiMoiGio: Math.round(((st.daGhi - wrote) / s) * 3600), lenh: total.gui, rot: total.rot, loi: total.loi, tinTranDanh: total.tran,
+      cpuPhanTram: +(((u.cpu - before.cpu) / s) * 100).toFixed(1), boNhoMb: Math.round(u.mb), dongGhiMoiGio: Math.round(((st.daGhi - wrote) / s) * 3600), lenh: total.gui, rot: total.rot, loi: total.loi, tinTranDanh: total.tran, viecLoi: st.viecLoi, hong: st.hong, quaLon: st.quaLon,
+      ...(SPEED && { mua: Object.fromEntries([...weeks].map(([k, t]) => [k, +((t - t0) / 60_000).toFixed(1)])) }),
     };
   };
   const all = Promise.all(people.map((p) => p.play(until)));
@@ -166,8 +197,8 @@ async function main(): Promise<void> {
   }
   const last = await report();
   await all;
-  const out = { nguoi: PEOPLE, phut: MINUTES, giaoThuc: PROTOCOL_VERSION, ...last, boNhoDauCuoi: [Math.round(memory[0]!), Math.round(memory.at(-1)!)] };
-  writeFileSync(resolve(ROOT, "tools/load/ket-qua.json"), JSON.stringify(out, null, 2) + "\n");
+  const out = { nguoi: PEOPLE, giaoThuc: PROTOCOL_VERSION, ...last, boNhoDauCuoi: [Math.round(memory[0]!), Math.round(memory.at(-1)!)] };
+  writeFileSync(resolve(ROOT, SPEED ? "tools/load/ket-qua-mua.json" : "tools/load/ket-qua.json"), JSON.stringify(out, null, 2) + "\n");
   console.log(JSON.stringify(out, null, 2));
   process.exit(0);
 }
