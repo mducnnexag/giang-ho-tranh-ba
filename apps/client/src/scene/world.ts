@@ -159,6 +159,15 @@ export class World {
     return { x: (v.x * 0.5 + 0.5) * w, y: (0.5 - v.y * 0.5) * h, r: (reach / away) * (h / 2) * this.rig.camera.projectionMatrix.elements[5]!, top: (0.5 - up.y * 0.5) * h };
   }
 
+  /** Chỗ này nằm đâu trên màn hình. Ở ngoài thì lấy điểm sát mép về phía đó. */
+  edge(x: number, z: number): { x: number; y: number } {
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, dx = x - this.rig.target.x, dz = z - this.rig.target.z;
+    const t = Math.hypot(dx, dz) < this.rig.distance ? this.spot({ type: "ground", x, z }) : null;
+    if (t && t.x > 20 && t.y > 20 && t.x < w - 20 && t.y < h - 20) return t;
+    const k = Math.min((w / 2 - 20) / Math.max(0.01, Math.abs(dx)), (h / 2 - 20) / Math.max(0.01, Math.abs(dz)));
+    return { x: w / 2 + dx * k, y: h / 2 + dz * k };
+  }
+
   start(): void {
     this.last = performance.now();
     this.renderer.setAnimationLoop((now) => this.frame(now));
@@ -180,13 +189,13 @@ export class World {
     if (p.type !== "region" && !this.rig.flying) this.center(p);
   }
 
-  /** Mục tiêu sát mép thì cuộn vừa đủ để thẻ và nút có chỗ đứng quanh nó. Cầm dọc thì thẻ ở trên, nút ở dưới. */
-  private center(p: Place): void {
+  /** Mục tiêu sát mép thì cuộn vừa đủ để thẻ và nút có chỗ đứng quanh nó. Cầm dọc thì thẻ ở trên, nút ở dưới. need = thẻ đang cao tới đâu, chỉ cuộn đúng phần bị che. */
+  center(p: Place, need = 0): void {
     const t = this.spot(p), w = this.canvas.clientWidth, h = this.canvas.clientHeight;
     if (!t) return;
     const tall = w <= 560, rise = t.y - t.top, low = 160 + t.r * 0.67;
     const fit = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : THREE.MathUtils.clamp(v, lo, hi));
-    const x = tall ? fit(t.x, 140, w - 170) : fit(t.x, 190, w - 370), y = tall ? fit(t.y, Math.max(330 + rise, h * 0.42), Math.min(h - low, h * 0.62)) : fit(t.y, Math.max(180, 60 + rise), h - low);
+    const x = need ? t.x : tall ? fit(t.x, 140, w - 170) : fit(t.x, 190, w - 370), y = need ? Math.max(t.y, Math.min(need + rise, h - low)) : tall ? fit(t.y, Math.max(330 + rise, h * 0.42), Math.min(h - low, h * 0.62)) : fit(t.y, Math.max(180, 60 + rise), h - low);
     if (Math.hypot(x - t.x, y - t.y) < 4) return;
     // Tính trên mặt phẳng ngang chứ không trên mặt đất thật, để núi chắn phía trước không làm lệch
     const flat = new THREE.Plane(new THREE.Vector3(0, 1, 0)), from = this.rayAt(t.x, t.y).intersectPlane(flat, new THREE.Vector3()), to = this.rayAt(x, y).intersectPlane(flat, new THREE.Vector3()), c = this.rig.target;

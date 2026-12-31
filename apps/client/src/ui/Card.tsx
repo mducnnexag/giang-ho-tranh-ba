@@ -303,6 +303,11 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     step();
     return a.follow(step);
   }, []);
+  // Cầm dọc mà mở chi tiết thì thẻ dài ra, che mất mục tiêu: cuộn bản đồ đúng phần bị che
+  useLayoutEffect(() => {
+    const card = root.current?.querySelector<HTMLElement>(".card"), top = document.querySelector(".man-chinh .top");
+    if (more && tall && card) a.uncover(place, (top?.getBoundingClientRect().bottom ?? 0) + OUT.top + card.offsetHeight + OUT.bottom + 14);
+  }, [more]);
   if (!info) return null;
   const o = info.go ? orders(s, a, place) : null, main = o?.acts ?? [], join = canGather(s, place), free = g.freeSlots(s.now).length > 0, asking = wait && join;
   const long = info.more || o?.more ? <>{info.more}{o?.more}</> : null;

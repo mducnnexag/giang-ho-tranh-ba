@@ -119,8 +119,16 @@ test("chơi bằng giao diện: dẹp trại, đọc báo cáo, nâng tổng đ�
   await page.locator(".sect-panel").getByRole("button", { name: /^Luyện [\d.]+ đệ tử/ }).click();
   await expect.poll(() => page.evaluate(() => !!(window as any).game.me.eco.luyen)).toBe(true);
   await page.locator(".sect-panel .close").click();
+  await page.evaluate(() => {
+    const seen = new Set<Node>();
+    Object.assign(window, { bay: seen });
+    new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => (n as Element).closest?.(".bay > img") && seen.add(n)))).observe(document.body, { childList: true, subtree: true });
+  });
 
   await expect(page.getByRole("button", { name: /Báo cáo/ })).toContainText("1", { timeout: 90_000 });
+  // Thắng trận thì thưởng bay về thanh tài nguyên rồi tự dọn
+  await expect.poll(() => page.evaluate(() => (window as any).bay.size)).toBe(8);
+  await expect(page.locator(".bay img")).toHaveCount(0);
   await page.getByRole("button", { name: /Báo cáo/ }).click();
   await expect(page.locator(".reports")).toContainText("Dẹp xong trại cấp 1");
   await expect(page.locator(".reports")).toContainText("Danh Vọng");

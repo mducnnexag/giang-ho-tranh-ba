@@ -150,6 +150,8 @@
 .nut:disabled,.hd:disabled{cursor:default;filter:grayscale(.8);opacity:.75}
 @media (prefers-reduced-motion:reduce){.bao-dong{animation:none}}
 
+/* thưởng bay về thanh tài nguyên (ui/reward.ts), nằm trên mọi bảng */
+.bay{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9} .bay>img{position:absolute;left:0;top:0;will-change:transform;filter:drop-shadow(0 1px 2px rgba(10,34,46,.5))}
 /* nhãn trên bản đồ */
 .label.region{font:700 clamp(18px,2.5vw,30px)/1.2 var(--ten)}
 .label.mate{color:#d6eaf7} .label.scroll{color:var(--kim-1)}

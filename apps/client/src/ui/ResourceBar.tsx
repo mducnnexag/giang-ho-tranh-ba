@@ -1,11 +1,10 @@
-import { RESOURCE_IDS, production, resourcesAt, storage, type Economy, type Resources } from "@giang-ho/core";
+import { RESOURCE_IDS, production, resourcesAt, storage, type Economy } from "@giang-ho/core";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { RESOURCE_NAMES, economyAt, num, short, useClock } from "./economy-text";
 import { Icon } from "./Icon";
+import { RES_ICON, calm, waiting, type ResId } from "./reward";
 
-type ResId = keyof Resources | "danhVong";
-const ICONS: Record<ResId, string> = { luong: "res-luong", go: "res-go", sat: "res-sat", danhVong: "res-danh-vong" };
-export const ResIcon = ({ id }: { id: ResId }) => <Icon ten={ICONS[id]} co={20} />;
+export const ResIcon = ({ id }: { id: ResId }) => <Icon ten={RES_ICON[id]} co={20} />;
 
 export interface ResourceBarProps {
   economy: Economy;
@@ -13,30 +12,29 @@ export interface ResourceBarProps {
   now: number;
 }
 
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-/** Số nhảy vọt thì đếm lên trong nửa giây, còn chảy dần theo sản lượng thì cứ thế mà hiện. */
-function useCount(n: number): number {
-  const [shown, set] = useState(n), at = useRef(n), jump = Math.abs(n - at.current) > Math.max(5, at.current * 0.01);
+/** Số nhảy quá `gap` thì đếm lên trong nửa giây, có thưởng đang bay tới thì đợi nó chạm ô. Chảy dần theo sản lượng thì cứ thế mà hiện. */
+function useCount(id: ResId, n: number, gap: number): number {
+  const [shown, set] = useState(n), at = useRef(n), jump = Math.abs(n - at.current) > gap;
   useEffect(() => {
     if (!jump || calm()) { at.current = n; set(n); return; }
-    const from = at.current, t0 = performance.now();
-    let id = requestAnimationFrame(function step(t) {
-      const k = Math.min(1, Math.max(0, t - t0) / 500);
+    const from = at.current;
+    let t0 = 0, frame = requestAnimationFrame(function step(t) {
+      if (waiting(id)) { frame = requestAnimationFrame(step); return; }
+      const k = Math.min(1, (t - (t0 ||= t)) / 500);
       at.current = from + (n - from) * (1 - (1 - k) ** 3);
       set(at.current);
-      if (k < 1) id = requestAnimationFrame(step);
+      if (k < 1) frame = requestAnimationFrame(step);
     });
-    return () => cancelAnimationFrame(id);
+    return () => cancelAnimationFrame(frame);
   }, [Math.floor(n)]);
   return jump ? shown : n;
 }
 
 function Amount({ id, have, room }: { id: ResId; have: number; room: number }) {
-  const n = useCount(have), k = room ? have / room : 0, near = k >= 0.9;
+  const n = useCount(id, have, room ? 20 : 0), k = room ? have / room : 0, near = k >= 0.9;
   return (
-    <div class={`tn${near ? " gap" : ""}`}>
-      <dt><Icon ten={ICONS[id]} co={20} /><span class="sr">{id === "danhVong" ? "Danh Vọng" : RESOURCE_NAMES[id]}</span></dt>
+    <div class={`tn${near ? " gap" : ""}`} data-tn={id}>
+      <dt><Icon ten={RES_ICON[id]} co={20} /><span class="sr">{id === "danhVong" ? "Danh Vọng" : RESOURCE_NAMES[id]}</span></dt>
       <dd>{short(n)}{near && <><i style={{ "--n": Math.min(1, k) }} /><span class="sr">{k >= 1 ? ", kho đã đầy" : ", kho sắp đầy"}</span></>}</dd>
     </div>
   );
@@ -58,7 +56,7 @@ export function ResourceBar({ economy, now }: ResourceBarProps) {
         <div class="the res-more" onClick={() => setOpen(false)}>
           {RESOURCE_IDS.map((id) => (
             <p key={id} class={have[id] >= room[id] ? "do" : ""}>
-              <Icon ten={ICONS[id]} co={20} /><b>{num(have[id])}</b><span class="nhat">/ {num(room[id])}</span><span>{have[id] >= room[id] ? "đầy kho" : `+${num(rate[id])} mỗi giờ`}</span>
+              <Icon ten={RES_ICON[id]} co={20} /><b>{num(have[id])}</b><span class="nhat">/ {num(room[id])}</span><span>{have[id] >= room[id] ? "đầy kho" : `+${num(rate[id])} mỗi giờ`}</span>
             </p>
           ))}
         </div>

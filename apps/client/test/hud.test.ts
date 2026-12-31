@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { around, overlap, type Box, type Side } from "../src/ui/around";
 import { short } from "../src/ui/economy-text";
+import { MAX_FLYING, curve, deal, timing } from "../src/ui/reward";
 
 const inside = (b: Box, v: Box) => b.x >= v.x && b.y >= v.y && b.x + b.w <= v.x + v.w && b.y + b.h <= v.y + v.h;
 
@@ -45,4 +46,38 @@ describe("xếp thẻ và nút quanh mục tiêu", () => {
   });
 
   it("không có nút nào thì vẫn xếp được thẻ", () => expect(inside(around({ x: 400, y: 190, r: 20, top: 160 }, land, card, { w: 0, h: 0 }, edge(land)).card, land)).toBe(true));
+});
+
+describe("thưởng bay về thanh tài nguyên", () => {
+  it("5 tới 8 icon, loại nào cũng có mặt, và không vượt số chỗ còn trống", () => {
+    const all = ["luong", "go", "sat", "danhVong"] as const;
+    for (let k = 1; k <= 4; k++) {
+      const list = deal(all.slice(0, k), MAX_FLYING);
+      expect(list.length).toBeGreaterThanOrEqual(5);
+      expect(list.length).toBeLessThanOrEqual(8);
+      expect(new Set(list).size).toBe(k);
+    }
+    expect(deal(all, 3)).toHaveLength(3);
+    expect(deal(all, 0)).toEqual([]);
+    expect(deal([], MAX_FLYING)).toEqual([]);
+  });
+
+  it("mỗi icon bay 0,6 tới 0,9 giây, cái cuối tới nơi trước 0,9 giây", () => {
+    for (let i = 0; i < 8; i++) {
+      const { delay, ms } = timing(i);
+      expect(ms).toBeGreaterThanOrEqual(600);
+      expect(delay + ms).toBeLessThanOrEqual(900);
+    }
+  });
+
+  it("đường bay đi đúng từ đầu tới cuối và cong ở giữa", () => {
+    const a = { x: 400, y: 300 }, b = { x: 700, y: 20 };
+    for (let i = 0; i < 8; i++) {
+      expect(curve(a, b, i, 0)).toEqual(a);
+      expect(curve(a, b, i, 1)).toEqual(b);
+      const m = curve(a, b, i, 0.5), off = Math.hypot(m.x - 550, m.y - 160);
+      expect(off).toBeGreaterThan(40);
+      expect(off).toBeLessThan(140);
+    }
+  });
 });
