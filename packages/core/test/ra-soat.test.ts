@@ -635,6 +635,22 @@ describe("lách bản sửa lần một", () => {
     }
   });
 
+  it("D8 nhiều tài khoản chồng bẫy một chỗ: đạo quân đi qua chỉ dính một cái, đi tiếp ra khỏi chỗ đó mới dính cái khác", () => {
+    const v = add("Khách", 1, "thieu_lam", 2000);
+    v.eco.cap = { ...v.eco.cap, tong_dan: 8, luyen_vo: 8 };
+    expect(r.march(v.id, 0, [128, 128], NOON, squad(600))).toBeNull();
+    const probe = positionAt(r.armyOf(v.id, 0)!, NOON + 80 * SEC), mid: Point = [probe.x, probe.z]; // bẫy cần 30 giây mới có hiệu lực
+    for (let i = 0; i < 5; i++) {
+      const d = add(`Đường ${"abcde"[i]}`, 20 + i, "duong_mon", 50);
+      d.base = [mid[0] + 10, mid[1] + i];
+      for (let k = 0; k < 3; k++) expect(r.setTrap(d.id, mid, NOON)).toBeNull();
+    }
+    expect(r.traps.length).toBe(15);
+    r.advance(NOON + 150 * SEC);
+    expect(r.armyOf(v.id, 0)!.phan[0]!.quan[0]).toBe(600 * (1 - CONFIG.trap.damage));
+    expect(r.traps.length).toBe(14);
+  });
+
   it("D3 một trận bị lỗi lúc vừa chạm thì cả hai bên đều được gỡ ra, nhà bị đánh không bị khóa mãi", () => {
     const x = add("Công", 1), y = add("Thủ", 2), z = add("Người Ba", 3), t = EVENING, u = t + 20 * MIN;
     x.eco.cap = { ...x.eco.cap, tong_dan: 8, luyen_vo: 8 };

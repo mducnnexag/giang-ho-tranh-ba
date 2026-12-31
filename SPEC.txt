@@ -211,6 +211,7 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
      mất 4% quân và chậm 30% trong 20 giây. Bẫy tàng hình cho tới khi bị do thám.
      Đặt xong 30 giây mới có hiệu lực. Bẫy nổ rồi thì 10 phút sau mới đặt được cái thay.
      Quân đang được bảo hộ đi qua thì bẫy không nổ.
+     Quân đang chậm vì một cái bẫy thì bẫy khác không nổ, để không ai chồng bẫy của nhiều người.
      Tuyệt kỹ: bằng 6 giây đánh thường.
 
   CÔN LÔN - cơ động. Mạnh về Khinh công.

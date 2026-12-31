@@ -2236,7 +2236,7 @@ export class Realm {
       if (a.thua || sameGuild(this.guilds, b.owner, a.owner)) continue;
       const t = contactTime(a, [b.x, b.z], CONFIG.trap.radius);
       if (t !== null && a.phan.every((x) => this.players.get(x.owner)!.moi > t)) continue; // cả đạo còn được bảo hộ
-      if (t !== null && t >= b.tu && t < b.het && t < e.t) e = { t, kind: "bay", trap: b.id };
+      if (t !== null && t >= b.tu && t < b.het && t >= a.cham && t < e.t) e = { t, kind: "bay", trap: b.id }; // đang chậm vì một cái bẫy thì cái khác không nổ thêm
     }
     this.events.set(a.id, e);
   }
