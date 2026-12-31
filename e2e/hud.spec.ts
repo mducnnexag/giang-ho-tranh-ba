@@ -97,6 +97,7 @@ for (const [width, height] of SCREENS) {
 
     test("bản đồ thoáng, chữ rõ, nút vừa ngón tay", async ({ page }) => {
       await ready(page);
+      expect.soft(await clashes(page), "các món ở bốn góc").toEqual([]);
       const hide = await page.addStyleTag({ content: "#labels, #hud > * { display: none !important; }" });
       await backdrop(page, `url(data:image/png;base64,${await png(page)}) 0 0 / 100% 100%`);
       const bare = await png(page);

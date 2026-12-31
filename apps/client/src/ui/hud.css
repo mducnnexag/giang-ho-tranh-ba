@@ -126,20 +126,20 @@
 .cach-khac { display: grid; justify-items: center; gap: 2px; }
 .card .chi-tiet { left: calc(100% - 12px); top: calc(100% + 44px); }
 .card.mo .than { padding-bottom: 14px; -webkit-mask-image: linear-gradient(#000 calc(100% - 16px), transparent); mask-image: linear-gradient(#000 calc(100% - 16px), transparent); }
-.card .thu-gon { display: block; margin: 0 auto; }
+#hud .card .thu-gon { display: flex; width: max-content; margin: 0 auto; }
 @keyframes hien { from { opacity: 0; } }
 
 .bao-dong { position: absolute; inset: 0; pointer-events: none; }
-.alarm { position: absolute; left: 50%; top: calc(var(--tren) + 36px); transform: translateX(-50%); height: 52px; padding: 0 58px 9px 66px; display: grid; align-content: center; text-align: left; white-space: nowrap; }
-.alarm strong { overflow: hidden; text-overflow: ellipsis; font: 700 16px/18px var(--ten); }
-.alarm .hang { gap: 4px; line-height: 17px; }
-.alarm .hang img { margin-block: -3px; }
-.alarm .cd { left: 6px; top: -5px; }
+.alarm { position: absolute; left: 0; right: 0; top: calc(var(--tren) + 36px); width: max-content; height: 60px; margin-inline: auto; padding: 0 72px 7px 68px; display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; text-align: left; white-space: nowrap; }
+.alarm strong { overflow: hidden; text-overflow: ellipsis; font: 700 16px/17px var(--ten); }
+.alarm .hang { gap: 4px; line-height: 16px; }
+.alarm .hang img { margin-block: -4px; }
+.alarm .cd { left: 6px; top: -1px; }
 #hud .toast { position: absolute; z-index: 5; left: 50%; top: calc(max(6px, env(safe-area-inset-top)) + 42px); transform: translateX(-50%); width: max-content; max-width: min(440px, calc(100vw - 80px)); padding: 6px 10px; font-size: 14px; line-height: 18px; text-align: center; text-wrap: balance; animation: hien 0.16s ease-out; }
 .toast > .dai { left: -60px; right: -60px; top: 0; bottom: 0; z-index: -1; }
 .toast > .chi { left: 0; right: -20px; bottom: -4px; z-index: -1; }
 .toast > .bao { position: static; display: inline-block; margin-right: 6px; }
-#hud:has(.alarm) .toast { top: calc(max(6px, env(safe-area-inset-top)) + 88px); }
+#hud:has(.alarm) .toast { top: calc(max(6px, env(safe-area-inset-top)) + 102px); }
 
 /* Cài đặt nằm trong khung bảng chung (Bang.tsx), ở đây chỉ xếp các mục */
 #hud .settings .cuon { display: grid; align-content: start; gap: 14px; padding: 4px 6px 20px; font-size: 14px; }
@@ -159,7 +159,7 @@
 @media (max-width: 560px) {
   .man-chinh { --phai: max(8px, env(safe-area-inset-right)); }
   .top { top: calc(var(--tren) + 32px); }
-  .man-chinh .viec { top: calc(var(--tren) + 78px); }
+  .man-chinh .viec { top: calc(var(--tren) + 82px); }
   .su-kien { top: calc(var(--tren) + 38px); }
   .armies { top: calc(var(--tren) + 94px); max-height: calc(100dvh - 300px); }
   .zoom { bottom: calc(var(--duoi) + 58px); }
@@ -170,7 +170,7 @@
   .dock > div { flex: 1; justify-content: space-between; gap: 0; margin-right: 10px; }
   .dock > .tron { margin-left: auto; }
   #hud .toast { top: calc(max(6px, env(safe-area-inset-top)) + 128px); max-width: calc(100vw - 130px); }
-  .alarm { top: calc(var(--tren) + 116px); left: calc(50% - 26px); max-width: calc(100vw - 70px); }
+  .alarm { top: calc(var(--tren) + 114px); right: 56px; max-width: calc(100vw - 60px); }
   .card .than { max-height: 38dvh; }
   #hud:has(.alarm) .toast { top: calc(max(6px, env(safe-area-inset-top)) + 184px); }
 }
