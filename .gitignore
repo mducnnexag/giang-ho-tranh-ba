@@ -7,3 +7,5 @@ test-results/
 playwright-report/
 __pycache__/
 .venv/
+tools/art/character/out/
+tools/art/character/cham/

@@ -2,6 +2,8 @@ NGUỒN TÀI NGUYÊN
 
 Tự tạo bằng code trong dự án này:
   Bản đồ, địa hình, cây, đá, cửa ải, cầu, bảo tháp, mặt nước, biểu tượng.
+  Nhân vật phái Thiếu Lâm (đệ tử, Thạch Tâm): ảnh concept vẽ bằng OpenCV, model, xương, động tác và
+  chân dung dựng bằng Blender. Toàn bộ nằm trong tools/art/character, không dùng tài nguyên bên ngoài.
 
 Phông chữ (SIL Open Font License 1.1, dùng miễn phí kể cả thương mại):
   Be Vietnam Pro    qua gói @fontsource/be-vietnam-pro
@@ -14,4 +16,5 @@ Thư viện gửi tới trình duyệt người chơi:
 
 Công cụ lúc làm game (không gửi tới người chơi):
   OpenCV Apache-2.0, NumPy BSD-3, Vite MIT, Vitest MIT, TypeScript Apache-2.0,
-  Playwright Apache-2.0, Wrangler MIT hoặc Apache-2.0
+  Playwright Apache-2.0, Wrangler MIT hoặc Apache-2.0, glTF Transform MIT,
+  Blender (gói bpy) GPL-3.0: chỉ chạy lúc dựng model, model làm ra không bị ràng buộc bởi giấy phép này
