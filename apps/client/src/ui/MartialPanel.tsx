@@ -208,7 +208,7 @@ function Meridians({ mach, capTongDan, capTangKinh, now, busy, onAddPoints, onRe
         <p class="diem"><b class="so-to">{con}</b> điểm chưa dùng</p>
         {usedPoints(mach) > 0 && (cho > 0
           ? <span class="nhat">Tẩy điểm sau {gio >= 24 ? `${Math.floor(gio / 24)} ngày ${gio % 24} giờ` : `${gio} giờ`}</span>
-          : <><small class="nhat">7 ngày tẩy được một lần</small><button type="button" class={`chu-nut${sure ? " son" : ""}`} disabled={busy} onClick={() => { if (sure) { onResetPoints(); setPick(null); } setSure(!sure); }}>{sure ? "Chạm lần nữa để tẩy hết" : "Tẩy điểm"}</button></>)}
+          : <div class="hang">{!sure && <small class="nhat">7 ngày một lần</small>}<button type="button" class={`chu-nut${sure ? " son" : ""}`} disabled={busy} onClick={() => { if (sure) { onResetPoints(); setPick(null); } setSure(!sure); }}>{sure ? "Chạm lần nữa để tẩy hết" : "Tẩy điểm"}</button></div>)}
       </div>
     </div>
   );
