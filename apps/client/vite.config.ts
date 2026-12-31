@@ -13,7 +13,7 @@ export default defineConfig(({ mode }) => ({
     preact(),
     {
       name: "preview-about",
-      transformIndexHtml: (html) => (mode === "preview" ? html.replace("</title>", `</title>\n    <meta name="claude:search" content="${PREVIEW_ABOUT}" />`) : html),
+      transformIndexHtml: (html) => (mode === "preview" ? html.replace("</title>", `</title>\n    <meta name="claude:search" content="Bản chơi thử game chiến thuật võ lâm Giang Hồ Tranh Bá, kiểu Rise of Kingdoms. Lập phái, xây tổng đàn, luyện đệ tử, chiêu mộ hiệp khách, ghép võ học, điều quân theo thời gian thực trên bản đồ 3D, dẹp trại sơn tặc, đánh với 24 môn phái do máy điều khiển và luận võ ba hiệp. Chạy ngay trên trình duyệt, không cần tài khoản." />`) : html),
     },
   ],
   build: { target: "es2022", chunkSizeWarningLimit: 900 },
