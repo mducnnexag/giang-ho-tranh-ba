@@ -29,7 +29,7 @@ test("lập bang, xin vào, duyệt, nói chuyện riêng trong bang, nhờ giú
   let p = await panel(a);
   const form = p.getByRole("form", { name: "Lập bang" });
   await form.locator("input").nth(0).fill(bang);
-  await form.locator("input").nth(1).fill(tenA.slice(-4));
+  await form.locator("input").nth(1).fill(`A${tenA.slice(-3)}`); // luôn có một chữ, toàn số thì bị từ chối
   await form.getByRole("button", { name: "Lập bang" }).click();
   await expect(a.getByRole("region", { name: `Bang ${bang}` })).toBeVisible();
 
