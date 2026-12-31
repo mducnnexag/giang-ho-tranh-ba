@@ -918,6 +918,9 @@ export class Realm {
       this.touch(a);
       return this.rechase(a.id, t);
     }
+    // Tới nơi thì đứng đúng điểm cuối, không để sai số làm tròn giờ làm lệch chỗ
+    a.path = [a.path.at(-1)!];
+    a.t0 = t;
     if (a.state === "ve") return this.home(a, t);
     if (a.muc === null) return this.halt(a, t);
     const muc = a.muc, foe = kindOf(muc) === "quan" ? this.armies.get(muc) : undefined;
@@ -927,8 +930,6 @@ export class Realm {
       if (path && pathLength(path) > 0.1) return this.go(a, path, muc, t);
       if (dist(this.at(a, t), this.at(foe, t)) > CONFIG.combat.reach + 2) return this.goHome(a, t);
     }
-    a.path = [this.at(a, t)];
-    a.t0 = t;
     this.engage(a, muc, t);
   }
 }
