@@ -54,8 +54,8 @@ export const ECONOMY = {
     /** Chỗ nằm = cấp Y Quán x chừng này */
     bedsPerLevel: 300,
     /** So với luyện mới */
-    cost: 0.4,
-    time: 0.4,
+    cost: 0.2,
+    time: 0.3,
     fasterPerLevel: 0.05,
   },
   hero: {
@@ -112,9 +112,9 @@ interface TierInfo {
   seconds: number;
 }
 export const TIERS: Readonly<Record<Tier, TierInfo>> = [
-  { unlock: 1, cost: { luong: 10, go: 5, sat: 7 }, seconds: 4 },
-  { unlock: 4, cost: { luong: 18, go: 9, sat: 13 }, seconds: 7 },
-  { unlock: 8, cost: { luong: 32, go: 16, sat: 23 }, seconds: 12 },
+  { unlock: 1, cost: { luong: 8, go: 4, sat: 6 }, seconds: 4 },
+  { unlock: 4, cost: { luong: 14, go: 7, sat: 10 }, seconds: 7 },
+  { unlock: 8, cost: { luong: 24, go: 12, sat: 18 }, seconds: 12 },
 ];
 
 /**
@@ -161,6 +161,6 @@ export const DAILY: readonly { loai: "dep_trai" | "luyen" | "xay" | "do_tham" | 
 
 /** Thưởng khi dẹp trại sơn tặc cấp 1-10. Mô phỏng tiến độ dùng bảng này. */
 export const banditReward = (cap: number) => {
-  const base = 60 * grow(1.36, cap - 1);
+  const base = 100 * grow(1.42, cap - 1);
   return { luong: Math.round(base), go: Math.round(base), sat: Math.round(base * 0.6), danhVong: 1 + Math.floor(cap / 3), kinhNghiem: 20 + 10 * cap };
 };
