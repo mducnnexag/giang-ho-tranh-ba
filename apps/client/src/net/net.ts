@@ -1,5 +1,6 @@
 import type { Area, SectId } from "@giang-ho/core";
 import type { ErrorCode, OrderMessage, ServerMessage } from "@giang-ho/protocol";
+import { GUILD_TEXT } from "../ui/guild-text";
 import { MARTIAL_TEXT } from "../ui/martial-text";
 
 export type NetState =
@@ -39,6 +40,7 @@ export interface Net {
 }
 
 const TEXT: Record<ErrorCode, string> = {
+  ...GUILD_TEXT,
   sai_dinh_dang: "Máy chủ không hiểu lệnh này. Hãy tải lại trang.",
   sai_phien_ban: "Có bản mới. Hãy tải lại trang.",
   sai_ma: "Không có môn phái nào dùng mã này. Hãy kiểm tra lại từng ký tự.",
@@ -64,7 +66,14 @@ const TEXT: Record<ErrorCode, string> = {
   quan_minh: "Đây là người của mình.",
   dang_bao_ho: "Người này đang được bảo hộ, chưa đánh được.",
   vua_thoat: "Đạo quân này vừa thoát trận, đợi vài giây mới chặn lại được.",
-  ngoai_gio: "Chỉ công được tổng đàn từ 20:00 đến 22:00 giờ Việt Nam.",
+  ngoai_gio: "Tổng đàn, danh sơn và cửa ải chỉ đánh được từ 20:00 đến 22:00 giờ Việt Nam.",
+  cung_bang: "Đây là người cùng bang, không đánh được.",
+  dang_giu_noi: "Quân này đang giữ danh sơn hoặc cửa ải. Muốn đánh thì đánh vào nơi đó, từ 20:00 đến 22:00.",
+  dang_giu_tran: "Nơi đang giữ bị đánh. Xong trận mới điều quân đi được.",
+  du_quan_giu: "Đã có đủ 5 đạo quân giữ nơi này.",
+  dao_quan_ban: "Đạo quân này đang ở ngoài hoặc đang đi hội quân.",
+  khong_co_nguoi_nay: "Không có ai tên như vậy.",
+  la_may: "Môn phái này do máy điều khiển, không vào bang.",
   khong_duoi_kip: "Không đuổi kịp đạo quân này.",
   phai_khong_co_bay: "Chỉ Đường Môn mới biết đặt bẫy.",
   het_bay: "Đã đặt đủ 3 bẫy. Đợi bẫy cũ hết hạn.",
@@ -88,6 +97,7 @@ const TEXT: Record<ErrorCode, string> = {
   viec_chua_xong: "Việc này chưa xong.",
   het_luot_viec: "Hôm nay Kỳ Nhân hết việc. Mai quay lại nhé.",
   tuan_dau: "Tuần này chưa được công tổng đàn người khác.",
+  danh_son_chua_mo: "Danh sơn và cửa ải tuần này chưa mở. Xem lịch ở bảng Mùa giải.",
   vung_dong: "Vùng trong đang đóng cửa ải. Xem lịch mở ở bảng Mùa giải.",
   chua_toi_tuan: "Chưa tới lúc. Từ tuần 3 mới chọn Chính hay Tà.",
   da_chon_phe: "Bạn đã chọn phe rồi. Muốn đổi thì phải phản phái.",

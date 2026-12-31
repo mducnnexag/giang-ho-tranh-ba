@@ -214,7 +214,8 @@ export function seasonJoin(s: SeasonState, id: number, bang: number | null, now:
     const g = guild(s, bang);
     if (g.phe && m.phe && m.phe !== g.phe) turn(s, m, g.phe, now);
     else if (g.phe) m.phe = g.phe;
-    else if (s.moc >= AUTO_SIDE) g.phe = m.phe;
+    // Bang mới lập thì theo phe của người lập, nên không ai mượn việc lập bang để đổi phe
+    else if (s.moc >= AUTO_SIDE || !members(s).some(([k, x]) => k !== id && x.bang === bang)) g.phe = m.phe;
   }
   if (s.moc >= AUTO_SIDE && s.moc < AWARDED && !m.phe) autoSide(s, bang === null ? { nguoi: id } : { bang });
 }

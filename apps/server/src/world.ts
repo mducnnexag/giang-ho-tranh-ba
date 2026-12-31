@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { META_ROW, Realm, WAR_HOURS, nextArenaEvent, type Area } from "@giang-ho/core";
-import { PING, PONG, PROTOCOL_VERSION, applyOrder, arenaMessage, duelViews, meView, parseClientMessage, scrollMessage, seasonMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
+import { META_ROW, WAR_HOURS, nextArenaEvent, Realm, type Area } from "@giang-ho/core";
+import { PING, PONG, PROTOCOL_VERSION, applyOrder, arenaMessage, guildmatesOnline, meView, parseClientMessage, seasonMessage, snapshot, updates, welcome, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
 import { createAdmin, isAdminPath, type AdminHost } from "./admin";
 import { Bucket, FREE_WRITES, findSeat, isLocal, netOf, quietAlarm, savePeriod, seasonOptions, today, type DayCount, type Seat } from "./guard";
 import type { Env } from "./index";
@@ -46,8 +46,8 @@ export class World extends DurableObject<Env> {
   private metaDirty = false;
   private readonly born = Date.now();
   private readonly buckets = new WeakMap<WebSocket, Bucket>();
-  /** Số online đã báo lần trước. Máy chủ ngủ dậy thì quên, cùng lắm báo thừa một lần */
-  private lastOnline = -1;
+  /** Những ai online trong lần báo trước. Máy chủ ngủ dậy thì quên, cùng lắm báo thừa một lần */
+  private lastOnline: string | null = null;
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
   private castTimer: ReturnType<typeof setTimeout> | undefined;
   private beatTimer: ReturnType<typeof setTimeout> | undefined;
@@ -127,7 +127,7 @@ export class World extends DurableObject<Env> {
     else {
       if (s.phien) this.realm.markDone(s.id, s.phien, m.n);
       // Người ra lệnh thấy quân mình đi ngay, không chờ nhịp gửi chung cho mọi người
-      for (const u of updates(this.realm, s.id, s.o ?? null, s.san)) this.send(ws, u);
+      for (const u of updates(this.realm, s.id, s.o ?? null, this.online(), s.san)) this.send(ws, u);
       this.send(ws, { t: "xong", n: m.n });
     }
     this.settle();
@@ -176,7 +176,7 @@ export class World extends DurableObject<Env> {
       this.settle();
     },
     stats: () => ({
-      online: this.online(), daGhi: this.written().dong, hanMuc: FREE_WRITES, thucTu: this.born,
+      online: this.online().size, daGhi: this.written().dong, hanMuc: FREE_WRITES, thucTu: this.born,
       nguoi: [...this.realm.players.values()].map((p) => ({ id: p.id, ten: p.name, khoa: !!this.meta.khoa?.includes(p.id) })),
     }),
     ban: (id, khoa) => {
@@ -222,7 +222,6 @@ export class World extends DurableObject<Env> {
       this.save(); // tài khoản mới thì ghi ngay, không chờ nhịp
     }
     this.enter(ws, { ...s, id: p.id }, m.n);
-    this.settle();
   }
 
   /** Gắn kết nối với người chơi rồi chào. */
@@ -231,12 +230,10 @@ export class World extends DurableObject<Env> {
     ws.serializeAttachment(s);
     // Lúc vắng người thế giới chạy chậm hơn đồng hồ, có người vào thì tính bù ngay
     this.realm.advance(Date.now());
-    this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: this.online(), thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id), ...(this.env.BI_KIP_NGAY === "1" && { gioChien: [WAR_HOURS.from, WAR_HOURS.to] }) });
-    if (s.id !== undefined) {
-      this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });
-      this.send(ws, { t: "luanVo", luan: duelViews(this.realm, s.id) });
-      for (const m of [...seasonMessage(this.realm, s.id, Date.now()), arenaMessage(this.realm, s.id), scrollMessage(this.realm, s.id)]) this.send(ws, m);
-    }
+    if (s.id !== undefined) this.realm.seen(s.id, Date.now());
+    const online = this.online();
+    this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: online.size, thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id), ...(this.env.BI_KIP_NGAY === "1" && { gioChien: [WAR_HOURS.from, WAR_HOURS.to] }) });
+    if (s.id !== undefined) for (const m of welcome(this.realm, s.id, online)) this.send(ws, m);
     this.castOnline(ws);
     this.settle();
   }
@@ -268,6 +265,10 @@ export class World extends DurableObject<Env> {
 
   /** Sau mỗi thay đổi: hẹn báo tin, hẹn ghi ổ đĩa, đặt lại báo thức. */
   private settle(): void {
+    if (this.realm.urgent) {
+      this.realm.urgent = false;
+      this.save();
+    }
     if (!this.realm.news.empty && !this.castTimer) {
       const wait = Math.max(0, this.lastCast + BROADCAST_MS - Date.now());
       if (wait) this.castTimer = setTimeout(() => this.cast(), wait);
@@ -288,7 +289,7 @@ export class World extends DurableObject<Env> {
     }
     // Đặt báo thức cũng tính là một dòng ghi. Sắp hết hạn mức thì reo thưa, kết quả vẫn đúng vì tính theo giờ
     if (next !== null && period > base) next = Math.max(next, Date.now() + period * 1000);
-    if (next !== null && !this.online()) next = quietAlarm(next, Date.now());
+    if (next !== null && !this.online().size) next = quietAlarm(next, Date.now());
     // Báo thức đặt sớm hơn thì cứ để nó reo, thức dậy không có gì làm cũng rẻ hơn một lần ghi
     if (next !== null && (this.alarmAt === null || next < this.alarmAt)) {
       this.alarmAt = next;
@@ -340,32 +341,37 @@ export class World extends DurableObject<Env> {
     this.castTimer = undefined;
     if (this.realm.news.empty) return;
     this.lastCast = Date.now();
+    const online = this.online();
     for (const ws of this.ctx.getWebSockets()) {
       const s = ws.deserializeAttachment() as Session | null;
       if (s?.id === undefined) continue;
-      for (const m of updates(this.realm, s.id, s.o ?? null, s.san)) this.send(ws, m);
+      for (const m of updates(this.realm, s.id, s.o ?? null, online, s.san)) this.send(ws, m);
     }
     this.realm.news.clear();
   }
 
-  /** Số người chơi đang online. Một người mở nhiều cửa sổ chỉ tính một. */
-  private online(leaving?: WebSocket): number {
+  /** Những người chơi đang online. Một người mở nhiều cửa sổ chỉ tính một. */
+  private online(leaving?: WebSocket): Set<number> {
     const ids = new Set<number>();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === leaving || ws.readyState !== WebSocket.OPEN) continue;
       const id = (ws.deserializeAttachment() as Session | null)?.id;
       if (id !== undefined) ids.add(id);
     }
-    return ids.size;
+    return ids;
   }
 
   private castOnline(except: WebSocket): void {
     // Người vừa vào vẫn được tính, người vừa rời thì không
     const online = this.online(except.readyState === WebSocket.OPEN ? undefined : except);
-    // Khách ghé xem, chào lại hay mở thêm cửa sổ thì con số không đổi, khỏi báo cho mọi người. Người vừa vào đã có số trong lời chào
-    if (online === this.lastOnline) return;
-    this.lastOnline = online;
-    for (const ws of this.ctx.getWebSockets()) if (ws !== except) this.send(ws, { t: "online", online });
+    // Khách ghé xem, chào lại hay mở thêm cửa sổ thì vẫn những người đó, khỏi báo cho mọi người. Người vừa vào đã có số trong lời chào
+    const who = [...online].sort((a, b) => a - b).join();
+    if (who === this.lastOnline) return;
+    this.lastOnline = who;
+    for (const ws of this.ctx.getWebSockets()) {
+      const id = (ws.deserializeAttachment() as Session | null)?.id;
+      if (ws !== except) this.send(ws, { t: "online", online: online.size, cungBang: id === undefined ? [] : guildmatesOnline(this.realm, id, online) });
+    }
   }
 
   private fail(ws: WebSocket, n: number | null, ma: ErrorCode): void {

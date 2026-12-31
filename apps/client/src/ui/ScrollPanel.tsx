@@ -22,8 +22,8 @@ export interface ScrollPanelProps {
 const slow = `${SCROLL.slow * 100}%`, strong = `${SCROLL.attack * 100}%`;
 
 /** Ba câu: chuyện gì đang xảy ra, chi tiết, và người xem nên làm gì. */
-function story({ scroll: s, me, nameOf, at }: ScrollPanelProps, t: number): [title: string, detail: string, tip: string] {
-  const mine = s.owner === me, who = s.owner === null ? "" : mine ? "Bạn" : nameOf(s.owner), place = at ? where(...at) : "đâu đó", left = duration(s.when - t);
+function story({ scroll: s, me, side, nameOf, at }: ScrollPanelProps, t: number): [title: string, detail: string, tip: string] {
+  const mine = s.owner === me, mate = !mine && s.side === side, who = s.owner === null ? "" : mine ? "Bạn" : nameOf(s.owner), place = at ? where(...at) : "đâu đó", left = duration(s.when - t);
   switch (s.phase) {
     case "cho": {
       const days = vnDay(s.when) - vnDay(t), day = days === 0 ? "tối nay" : days === 1 ? "tối mai" : `sau ${days} ngày`;
@@ -35,12 +35,12 @@ function story({ scroll: s, me, nameOf, at }: ScrollPanelProps, t: number): [tit
     case "mang":
       return [`${who} đang mang bí kíp`, `ở ${place}, còn ${left}`, mine
         ? `Đưa sách về tổng đàn trước ${timeOf(s.when)}, không thì sách về lại trung tâm. Bạn đi chậm ${slow}, công tăng ${strong}, và ai cũng thấy bạn ở đâu.`
-        : `Đánh thắng đạo quân này thì sách về tay bạn. Họ đi chậm ${slow}, nhưng công tăng ${strong}.`];
+        : mate ? `Người cùng bang đang mang sách. Đem quân theo che cho họ tới ${timeOf(s.when)}.` : `Đánh thắng đạo quân này thì sách về tay bạn. Họ đi chậm ${slow}, nhưng công tăng ${strong}.`];
     case "giu": {
       const open = inWarHours(t), points = `${scrollPoints(s, s.side!, t)}/${s.goal} điểm`;
       return [`${who} đang giữ bí kíp`, open ? `${points}, còn giữ được ${duration(SCROLL.maxKeepMs - s.kept - Math.max(0, t - s.since))}` : `${points}, được bảo hộ tới ${timeOf(s.since)}`, mine
         ? (open ? "Mỗi phút giữ được 1 điểm. Giữ quân ở nhà, vì lúc này ai cũng công được tổng đàn bạn." : `Từ ${timeOf(s.since)} lại tính điểm, và ai cũng công được tổng đàn bạn. Nhớ cho quân về nhà trước.`)
-        : (open ? `Phá được tổng đàn này trước ${timeOf(nextWarEnd(t))} thì sách về tay bạn.` : `Từ ${timeOf(s.since)} mới công được tổng đàn này.`)];
+        : mate ? (open ? "Mỗi phút cả bang được 1 điểm. Cho quân tới giúp giữ, vì lúc này ai cũng công được tổng đàn đó." : `Từ ${timeOf(s.since)} lại tính điểm cho cả bang.`) : (open ? `Phá được tổng đàn này trước ${timeOf(nextWarEnd(t))} thì sách về tay bạn.` : `Từ ${timeOf(s.since)} mới công được tổng đàn này.`)];
     }
   }
 }
@@ -57,7 +57,7 @@ export function ScrollPanel(p: ScrollPanelProps) {
   const [open, setOpen] = useState(false), t = useClock(p.now), { scroll: s, side, at } = p, book = SCROLL_BOOKS[s.book]!;
   const [title, detail, tip] = story(p, t);
   const all = [...new Set([...Object.keys(s.points).map(Number), ...(s.side === null ? [] : [s.side])])].map((id) => ({ id, n: scrollPoints(s, id, t) })).filter((x) => x.n > 0 || x.id === s.side).sort((a, b) => b.n - a.n || a.id - b.id);
-  const rows = all.slice(0, 3), mine = all.find((x) => x.id === side), known = SCROLL_BOOKS.filter((_, i) => s.learned.some((l) => l.side === side && l.book === i));
+  const rows = all.slice(0, 3), mine = all.find((x) => x.id === side), known = SCROLL_BOOKS.filter((_, i) => s.learned.some((l) => (l.side === side || l.side === -p.me) && l.book === i));
   if (mine && !rows.includes(mine)) rows.push(mine);
   return (
     <section class={`scroll-status ${s.owner === p.me ? "mine" : s.phase === "mang" ? "hot-now" : ""}`} aria-label="Bí kíp">
@@ -68,12 +68,12 @@ export function ScrollPanel(p: ScrollPanelProps) {
         <div class="scroll-more">
           <p>{tip}</p>
           {at && <button type="button" class="solid" onClick={() => { setOpen(false); p.onGo(at); }}>Xem trên bản đồ</button>}
-          <p class="note">Ai đủ {num(s.goal)} điểm trước thì học được {book.name}: {book.text.toLowerCase()}, tới hết mùa.{known.includes(book) && " Bạn đã học quyển này rồi, giữ sách chỉ để người khác không học được."}</p>
+          <p class="note">{side > 0 ? "Bang nào" : "Ai"} đủ {num(s.goal)} điểm trước thì {side > 0 && "cả bang "}học được {book.name}: {book.text.toLowerCase()}, tới hết mùa.{side < 0 && " Vào bang thì cả bang góp chung điểm, đủ nhanh hơn nhiều."}{known.includes(book) && " Bạn đã học quyển này rồi, giữ sách chỉ để người khác không học được."}</p>
           {rows.length > 0 && (
             <ol>
               {rows.map((r) => (
                 <li key={r.id} class={r.id === side ? "me" : undefined}>
-                  <span>{all.indexOf(r) + 1}. {r.id === side ? "Bạn" : p.sideName(r.id)}</span><b>{num(r.n)}</b>
+                  <span>{all.indexOf(r) + 1}. {r.id === side ? (side > 0 ? "Bang bạn" : "Bạn") : p.sideName(r.id)}</span><b>{num(r.n)}</b>
                   <i style={{ width: `${Math.min(100, (100 * r.n) / s.goal)}%` }} />
                 </li>
               ))}

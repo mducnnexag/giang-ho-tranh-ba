@@ -25,7 +25,7 @@ function carried(goal?: number) {
   return { s, t: t + SCROLL.grabMs };
 }
 /** Người 1 đã cất vào Tàng Kinh Các */
-function kept(goal?: number) {
+function kept(goal: number = SCROLL.goal.trial) {
   const { s, t } = carried(goal);
   expect(scrollHome(s, 8, t + MIN)).toMatchObject({ type: "ve_nha", owner: 1 });
   return { s, t: t + MIN };
@@ -129,10 +129,10 @@ describe("giữ sách", () => {
     const { s, t } = kept();
     expect([0, 59_999, MIN, 10 * MIN].map((d) => scrollPoints(s, 1, t + d))).toEqual([0, 0, 1, 10]);
     expect(scrollPoints(scrollView(s), 1, t + 10 * MIN)).toBe(10);
-    expect(nextScrollEvent(s)).toBe(t + SCROLL.goal.solo * MIN);
+    expect(nextScrollEvent(s)).toBe(t + SCROLL.goal.trial * MIN);
   });
   it("trong khung giờ thì bị công được, ngoài khung thì không. Bị phá thì mất sách nhưng giữ điểm", () => {
-    const { s, t } = kept(SCROLL.goal.guild);
+    const { s, t } = kept(SCROLL.goal.real);
     expect([scrollExposed(s, 1, t), scrollExposed(s, 2, t), scrollExposed(s, 1, CLOSE)]).toEqual([true, false, false]);
     expect(scrollSacked(s, 2, unit(3), FAR, t)).toBeNull();
     expect(scrollSacked(s, 1, unit(2), FAR, t + 10 * MIN)).toMatchObject({ type: "mat", from: 1, unit: { owner: 2 } });
@@ -140,13 +140,13 @@ describe("giữ sách", () => {
     expect(carriesScroll(s, 16)).toBe(true);
   });
   it("trận công thành kéo qua 22:00 thì sách vẫn ở lại", () => {
-    const { s } = kept(SCROLL.goal.guild);
+    const { s } = kept(SCROLL.goal.real);
     expect(kinds(advanceScroll(s, CLOSE + 5000))).toEqual(["tam_dung"]);
     expect(scrollSacked(s, 1, unit(2), FAR, CLOSE + 5000)).toBeNull();
     expect(s.phase).toBe("giu");
   });
   it("22:00 ngừng tính điểm, 20:00 hôm sau tính tiếp, đủ 2 giờ thì về trung tâm và phải nghỉ tới tối kế", () => {
-    const { s, t } = kept(SCROLL.goal.guild), first = CLOSE - t;
+    const { s, t } = kept(SCROLL.goal.real), first = CLOSE - t;
     advanceScroll(s, CLOSE + 8 * HOUR_MS);
     expect(s.points[1]).toBe(first);
     expect(scrollPoints(s, 1, CLOSE + 8 * HOUR_MS)).toBe(Math.floor(first / MIN));
@@ -164,7 +164,7 @@ describe("giữ sách", () => {
     expect(scrollBeaten(s, 8, unit(2), FAR, t)).toMatchObject({ unit: null });
   });
   it("mất sách rồi giành lại vẫn tính chung vào 2 giờ", () => {
-    const { s, t } = kept(SCROLL.goal.guild);
+    const { s, t } = kept(SCROLL.goal.real);
     scrollSacked(s, 1, unit(2), FAR, t + 30 * MIN);
     scrollBeaten(s, 16, unit(1), FAR, t + 31 * MIN);
     scrollHome(s, 8, t + 32 * MIN);
@@ -191,7 +191,7 @@ describe("giữ sách", () => {
     expect(scrollArrive(s, unit(2), s.place, s.when)).toBeNull();
   });
   it("chơi theo bang: người trong bang góp chung, cần 480 điểm tức ít nhất 4 người giữ đủ", () => {
-    const s = newScroll(5, NOON, SCROLL.goal.guild);
+    const s = newScroll(5, NOON, SCROLL.goal.real);
     let day = 0;
     for (let owner = 1; !s.learned.length; owner++, day++) {
       if (s.phase === "cho") advanceScroll(s, s.when);

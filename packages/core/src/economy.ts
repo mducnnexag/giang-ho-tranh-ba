@@ -47,6 +47,8 @@ export interface Economy {
   cho: QueuedBuild[];
   /** Xây nhanh gấp mấy lần. Chỉ áp dụng cho việc khởi công từ lúc này. Đổi bằng setBuildSpeed */
   tocXay: number;
+  /** Phần cộng cho sản lượng nhờ danh sơn của bang, 0.08 = +8%. Bỏ trống là không có. Đổi bằng setYield */
+  sanLuong?: number;
   luyen: TrainJob | null;
   chua: HealJob | null;
   /** Quân khỏe đang ở nhà. Quân đã ra ngoài không tính ở đây */
@@ -95,15 +97,18 @@ const eachKind = (f: (he: TroopId, bac: Tier) => void) => { for (const he of TRO
 /** Sản lượng mỗi giờ của một nhà sản xuất. */
 export const outputAt = (cap: number): number => Math.round(ECONOMY.produce.perHour * grow(ECONOMY.produce.growth, cap - 1));
 
-/** Sản lượng mỗi giờ. */
-export const production = (e: Economy): Resources => {
-  const at = (ct: BuildingId) => Math.round(outputAt(e.cap[ct]) * (e.luat?.sanLuong ?? 1));
-  return { luong: at("nong_trang"), go: at("lam_truong"), sat: at("mo_sat") };
-};
+/** Sản lượng mỗi giờ của riêng các nhà sản xuất, chưa cộng thưởng. */
+const baseOutput = (e: Economy, k = 1): Resources => ({ luong: Math.round(outputAt(e.cap.nong_trang) * k), go: Math.round(outputAt(e.cap.lam_truong) * k), sat: Math.round(outputAt(e.cap.mo_sat) * k) });
 
-/** Kho chứa được bao nhiêu. */
+/** Sản lượng mỗi giờ, sau luật mùa và phần thưởng của bang. */
+export function production(e: Economy): Resources {
+  const p = baseOutput(e, e.luat?.sanLuong), k = 1 + (e.sanLuong ?? 0);
+  return { luong: p.luong * k, go: p.go * k, sat: p.sat * k };
+}
+
+/** Kho chứa được bao nhiêu. Không tính phần thưởng của bang, để mất danh sơn thì kho không co lại. */
 export function storage(e: Economy): Resources {
-  const p = production(e), { storageHours: h, storageBase: b } = ECONOMY.produce;
+  const p = baseOutput(e, e.luat?.sanLuong), { storageHours: h, storageBase: b } = ECONOMY.produce;
   return { luong: p.luong * h + b, go: p.go * h + b, sat: p.sat * h + b };
 }
 
@@ -404,6 +409,15 @@ export function speedUp(e: Economy, viec: number, giamMs: number, now: number): 
 export function setBuildSpeed(e: Economy, tocXay: number, now: number): void {
   advanceEconomy(e, now);
   if (Number.isFinite(tocXay) && tocXay > 0) e.tocXay = tocXay;
+}
+
+/** Đổi phần cộng sản lượng. Phần đã làm ra tới lúc này vẫn tính theo mức cũ. Trả về true nếu có đổi. */
+export function setYield(e: Economy, them: number, now: number): boolean {
+  if ((e.sanLuong ?? 0) === them) return false;
+  advanceEconomy(e, now);
+  settle(e, now);
+  e.sanLuong = them;
+  return true;
 }
 
 /** Đổi tốc độ chữa thương. Đợt đang chữa giữ nguyên giờ xong. */

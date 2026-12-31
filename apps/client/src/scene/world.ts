@@ -8,6 +8,7 @@ import { Bases } from "./bases";
 import { CameraRig, type ZoomLevel } from "./camera";
 import { Camps } from "./camps";
 import { Ground } from "./ground";
+import { GuildMarks } from "./guild-marks";
 import { Labels, type Place } from "./labels";
 import { createLandmarks } from "./landmarks";
 import { Scatter, type Clearing } from "./scatter";
@@ -61,6 +62,7 @@ export class World {
   private camps!: Camps;
   private ground!: Ground;
   private scrollMark!: ScrollMark;
+  private marks!: GuildMarks;
   private areaKey = "";
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
@@ -112,7 +114,8 @@ export class World {
     this.bases = new Bases(this.ground, this.labels, clear("nha"));
     this.camps = new Camps(this.ground, this.labels, clear("trai"));
     this.armies = new Armies(this.ground, this.labels, now());
-    this.scene.add(this.bases.group, this.camps.group, this.armies.group);
+    this.marks = new GuildMarks(this.ground, this.labels, this.armies);
+    this.scene.add(this.bases.group, this.camps.group, this.armies.group, this.marks.group);
     this.scrollMark = new ScrollMark(this.ground, this.labels);
     this.scene.add(this.scrollMark.group);
   }
@@ -189,6 +192,7 @@ export class World {
       this.camps.update(this.game, this.now(), this.rig, this.frustum);
       this.armies.update(this.game, this.now(), ms / 1000, this.rig, this.frustum, this.canvas.clientWidth, this.canvas.clientHeight);
       this.scrollMark.update(this.game, this.now(), this.rig, (id) => this.armyPosition(id));
+      this.marks.update(this.game, this.rig, this.frustum);
       this.reportArea();
     }
     this.scatter.update(this.rig.distance < FULL_TREES ? "full" : "lite", near, this.frustum);

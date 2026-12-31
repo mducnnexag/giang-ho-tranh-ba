@@ -71,6 +71,12 @@ export type GuildError =
   | "khong_du_quyen" | "khong_cung_bang" | "du_pho_bang"
   | "da_nho" | "viec_sap_xong" | "khong_co_viec" | "viec_cua_minh" | "da_giup" | "du_luot";
 
+/** Mùa mới: người và chức giữ nguyên, kho bang về không, việc nhờ giúp bỏ hết. */
+export function clearGuildWork(s: GuildState): void {
+  s.help = [];
+  for (const id in s.guilds) Object.assign(s.guilds[id]!, { kho: { luong: 0, go: 0, sat: 0 }, chia: null });
+}
+
 /** chia = chuyển phần này vào kho người chơi. doi_chu = bang chủ vắng lâu, chức đã tự chuyển. */
 export type GuildEvent =
   | { type: "chia"; at: number; guild: number; player: number; loot: GuildHaul }

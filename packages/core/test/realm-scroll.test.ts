@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  BASE_ID, CAMP_ID, CONFIG, DAY_MS, MAP, REALM_ROWS, Realm, SCROLL, SCROLL_BOOKS, META_ROW, TROOPS, SEASON, SEASON_DEEDS, advanceEconomy, botWantsScroll, cellAt, countTroops, createRng, findPath, isBot, isWalkable, pathLength, pickBase, scrollPoints, seasonMidnight, seasonView, troopsOf, vnAt, vnDay,
-  type Army, type Player, type Point, type SectId,
+  BASE_ID, CAMP_ID, CONFIG, DAY_MS, MAP, MARTIALS, MARTIAL_TIERS, POST_ID, REALM_ROWS, Realm, SCROLL, SCROLL_BOOKS, META_ROW, TROOPS, SEASON, SEASON_DEEDS, advanceEconomy, botWantsScroll, cellAt, countTroops, createRng, findPath, isBot, isWalkable, pathLength, pickBase, scrollPoints, seasonMidnight, seasonView, troopsOf, vnAt, vnDay,
+  SEASON_GUILD_DEEDS, SITE_LIST, answerInvite, createGuild, disbandGuild, leaveGuild, seasonBook, transferLeader, type Army, type Player, type Point, type SectId,
 } from "../src";
 
 const MIN = 60_000, HOUR = 60 * MIN;
@@ -173,7 +173,8 @@ describe("bí kíp trong thế giới", () => {
     const p = add(r, "An"), now = vnAt(DAY, 20, 30);
     run(r, now);
     Object.assign(r.scroll, { phase: "giu", army: null, owner: p.id, side: r.scrollSide(p.id), since: now, grabs: [] });
-    run(r, now + SCROLL.goal.solo * MIN);
+    r.scroll.goal = SCROLL.goal.trial;
+    run(r, now + SCROLL.goal.trial * MIN);
     expect(r.scroll.learned).toMatchObject([{ book: 0, owner: p.id }]);
     expect(r.reports.get(p.id)![0]!.chu).toContain(SCROLL_BOOKS[0]!.name);
     expect(r.march(p.id, 0, [p.base[0] + 5, p.base[1]], now + 61 * MIN)).toBeNull();
@@ -299,11 +300,11 @@ describe("môn phái máy không tranh ngôi với người thật", () => {
     w.start(NOON, 42);
     const id = [...w.players.values()].find(isBot)!.id, an = add(w, "An");
     w.advance(now);
-    Object.assign(w.scroll, { phase: "giu", army: null, owner: id, side: w.scrollSide(id), since: now, grabs: [], points: { [w.scrollSide(an.id)]: 7 * SCROLL.pointMs } });
+    Object.assign(w.scroll, { phase: "giu", army: null, owner: id, side: w.scrollSide(id), since: now, goal: SCROLL.goal.trial, grabs: [], points: { [w.scrollSide(an.id)]: 7 * SCROLL.pointMs } });
     w.advance(now + 30 * MIN);
     expect(scrollPoints(w.scroll, w.scrollSide(id), now + 30 * MIN)).toBe(30);
     w.news.clear();
-    const done = now + SCROLL.goal.solo * MIN;
+    const done = now + SCROLL.goal.trial * MIN;
     w.advance(done);
     expect(w.news.suSach).toMatchObject([{ type: "ve_trung_tam", why: "du_diem", from: id }]);
     expect(w.scroll).toMatchObject({ phase: "cho", owner: null, learned: [], points: { [w.scrollSide(an.id)]: 7 * SCROLL.pointMs }, rest: { [id]: vnAt(DAY + 1, 20) } });
@@ -312,7 +313,7 @@ describe("môn phái máy không tranh ngôi với người thật", () => {
     expect(w.scroll.phase).toBe("dat");
     // Người thật giữ đủ thì vẫn học được
     Object.assign(w.scroll, { phase: "giu", army: null, owner: an.id, side: w.scrollSide(an.id), since: vnAt(DAY + 1, 20), grabs: [] });
-    w.advance(vnAt(DAY + 1, 20, SCROLL.goal.solo));
+    w.advance(vnAt(DAY + 1, 20, SCROLL.goal.trial));
     expect(w.scroll.learned).toMatchObject([{ owner: an.id }]);
   });
 });
@@ -361,7 +362,7 @@ describe("bí kíp và mùa giải", () => {
     r = season(4);
     r.season!.luatSau = "song_thu";
     run(r, start + 7 * DAY_MS + SEASON.rest);
-    expect([r.rules.soBiKip, r.scroll.goal]).toEqual([2, SCROLL.goal.solo / 2]);
+    expect([r.rules.soBiKip, r.scroll.goal]).toEqual([2, SCROLL.goal.real / 2]);
   });
 
   it("trọn một mùa với mười môn phái máy: thức từng việc hay ngủ từng quãng đều ra cùng kết quả", { timeout: 40_000 }, () => {
@@ -389,5 +390,119 @@ describe("bí kíp và mùa giải", () => {
     // Cả mùa chỉ có máy chơi: không ai có tên, không ai lên ngôi, và sách vẫn còn nguyên cho người thật
     expect(awake.season).toMatchObject({ nguoi: {}, hoSo: {}, truyNa: [], minhChu: null });
     expect(learned).toBe(0);
+  });
+});
+
+describe("bí kíp và bang hội", () => {
+  const start = vnAt(DAY, 20, 30);
+  /** An và Bình cùng một bang, Chi đi một mình. An đang giữ sách từ `start` */
+  const held = (season = false) => {
+    r = new Realm(season ? { mua: { tuan: 3 } } : {});
+    r.start(NOON, 42);
+    const [an, binh, chi] = ["An", "Bình", "Chi"].map((n, i) => add(r, n, SECTS[i], NOON, i + 1)) as [Player, Player, Player];
+    expect(r.bang(NOON, (s) => createGuild(s, an.id, "Hoa Khai", "HK", NOON))).toBeNull();
+    const bang = r.guildId(an.id)!;
+    expect(r.invite(an.id, binh.name, NOON) ?? r.bang(NOON, (s) => answerInvite(s, binh.id, bang, true, NOON))).toBeNull();
+    run(r, start);
+    Object.assign(r.scroll, { phase: "giu", army: null, owner: an.id, side: r.scrollSide(an.id), since: start, grabs: [] });
+    return { an, binh, chi, bang };
+  };
+
+  it("có bang thì phe là bang, không thì mỗi người một phe. Ai cũng cần 480 điểm, chơi thử thì 60", () => {
+    const { an, binh, chi, bang } = held();
+    expect([an, binh, chi].map((p) => r.scrollSide(p.id))).toEqual([bang, bang, -chi.id]);
+    expect([bang, -chi.id, 99].map((s) => r.scrollSideName(s))).toEqual(["Hoa Khai", "Chi", "Bang đã tan"]);
+    expect(r.scroll.goal).toBe(480);
+    const trial = new Realm({ mua: { tuan: 3 } });
+    trial.scrollNow = true;
+    trial.start(NOON, 1);
+    expect(trial.scroll.goal).toBe(60);
+    // Bản lưu hồi chưa có bang còn ngưỡng cũ
+    r.scroll.goal = 60;
+    const again = reload(r, start);
+    expect([again.scroll.goal, again.dirty.size]).toEqual([480, 1]);
+  });
+
+  it("đủ điểm thì cả bang học được, ai cũng có báo cáo và đủ mảnh Tuyệt học của mùa, bang được điểm mùa", () => {
+    const { an, binh, chi, bang } = held(true), before = r.season!.bang[bang]!.diem;
+    r.scroll.points[bang] = 470 * MIN;
+    binh.vo.hoc = [seasonBook(0)];
+    run(r, start + 10 * MIN);
+    expect(r.scroll.learned).toMatchObject([{ book: 0, side: bang, owner: an.id }]);
+    const can = MARTIAL_TIERS[MARTIALS[seasonBook(0)].bac].manh, bao = (p: Player) => r.reports.get(p.id)?.find((b) => b.chu?.includes(SCROLL_BOOKS[0]!.name));
+    expect(bao(an)).toMatchObject({ chu: expect.stringContaining("Bang bạn đã"), manh: { mon: seasonBook(0), so: can } });
+    expect(an.vo.manh[seasonBook(0)]).toBe(can);
+    expect(bao(binh)).toBeDefined();
+    expect(bao(binh)).not.toHaveProperty("manh"); // đã học rồi thì không cần mảnh nữa
+    expect(bao(chi)).toBeUndefined();
+    expect(r.season!.bang[bang]!.diem).toBe(before + SEASON_GUILD_DEEDS.hoc_bi_kip.points);
+    const mods = (p: Player) => { expect(r.march(p.id, 0, [p.base[0] + 5, p.base[1]], start + 2 * HOUR)).toBeNull(); return r.armyOf(p.id, 0)!.phan[0]!.mods.cong; };
+    expect(mods(binh) - mods(chi)).toBeCloseTo(0.04);
+    // Rời bang thì để lại những gì bang đã học
+    r.advance(start + 5 * HOUR);
+    expect(r.bang(start + 5 * HOUR, (s) => leaveGuild(s, binh.id, start + 5 * HOUR))).toBeNull();
+    expect(r.recall(binh.id, 0, start + 5 * HOUR)).toBeNull();
+    run(r, start + 6 * HOUR);
+    expect(r.march(binh.id, 0, [binh.base[0] + 5, binh.base[1]], start + 6 * HOUR)).toBeNull();
+    expect(r.armyOf(binh.id, 0)!.phan[0]!.mods.cong).toBeLessThan(0.04);
+  });
+
+  it("đang giữ sách mà rời bang hay vào bang thì điểm trước đó của phe cũ, từ lúc đó của phe mới", () => {
+    const { an, binh, bang } = held(), t1 = start + 10 * MIN, t2 = t1 + 5 * MIN;
+    expect(r.bang(t1, (s) => transferLeader(s, an.id, binh.id)) ?? r.bang(t1, (s) => leaveGuild(s, an.id, t1))).toBeNull();
+    expect(r.scroll).toMatchObject({ phase: "giu", owner: an.id, side: -an.id });
+    r.news.clear();
+    expect(r.bang(t2, (s) => createGuild(s, an.id, "Trường Lạc", "TL", t2))).toBeNull();
+    const moi = r.guildId(an.id)!;
+    expect(r.news.sach).toBe(true);
+    expect([bang, -an.id, moi].map((s) => scrollPoints(r.scroll, s, t2 + 3 * MIN))).toEqual([10, 5, 3]);
+    // Bang tan thì điểm mất theo
+    expect(r.bang(t2, (s) => disbandGuild(s, binh.id))).toBeNull();
+    expect(r.scroll.points[bang]).toBeUndefined();
+  });
+
+  it("đang mang sách tới danh sơn của bang mình thì đem sách về nhà, không đứng giữ", () => {
+    const { an, bang } = held(), site = SITE_LIST[0]!;
+    r.sites[site.id]!.guild = bang;
+    expect(r.march(an.id, 0, { muc: POST_ID + site.id }, start)).toBeNull();
+    const a = r.armyOf(an.id, 0)!;
+    Object.assign(r.scroll, { phase: "mang", army: a.id, when: vnAt(DAY, 22) });
+    a.path = [a.path.at(-1)!]; a.t0 = start + 1000;
+    (r as unknown as { schedule(a: Army): void }).schedule(a);
+    r.advance(start + 2000);
+    expect(a.state).toBe("ve");
+  });
+});
+
+describe("môn phái máy và bang hội", () => {
+  const world = (botGuilds: boolean) => {
+    const w = new Realm({ mua: { tuan: 3 } });
+    w.botsOn = true;
+    w.botGuilds = botGuilds;
+    w.start(NOON, 42);
+    return { w, an: add(w, "An"), bots: [...w.players.values()].filter(isBot) };
+  };
+
+  it("trên máy chủ thật máy không lập bang, không vào bang, cũng không mời được", () => {
+    const { w, an, bots } = world(false);
+    expect(w.bang(NOON, (s) => createGuild(s, an.id, "Hoa Khai", "HK", NOON))).toBeNull();
+    expect(w.invite(an.id, bots[0]!.name, NOON)).toBe("la_may");
+    run(w, NOON + 2 * DAY_MS);
+    expect(Object.values(w.guilds.guilds).map((g) => g.members.map((m) => m.id))).toEqual([[an.id]]);
+    expect(bots.some((b) => w.guildId(b.id) !== null)).toBe(false);
+  });
+
+  it("bang do máy đứng đầu thì không có tên, không có điểm trong mùa giải, kể cả khi có người thật ở trong", () => {
+    const { w, an, bots } = world(true), [boss, mate] = bots as [Player, Player], t = NOON;
+    expect(w.bang(t, (s) => createGuild(s, boss.id, "Bang Máy", "BM", t))).toBeNull();
+    const may = w.guildId(boss.id)!;
+    for (const p of [mate, an]) expect(w.invite(boss.id, p.name, t) ?? w.bang(t, (s) => answerInvite(s, p.id, may, true, t))).toBeNull();
+    for (const loai of ["chiem_danh_son", "hoc_bi_kip"] as const) w.guildDeed(loai, may, t);
+    expect(w.season!.bang[may]).toBeUndefined();
+    expect(w.season!.nguoi[an.id]!.bang ?? null).toBeNull();
+    // Người thật lên làm bang chủ thì bang được tính như thường
+    expect(w.bang(t, (s) => transferLeader(s, boss.id, an.id))).toBeNull();
+    w.guildDeed("hoc_bi_kip", may, t);
+    expect(w.season!.bang[may]!.diem).toBeGreaterThan(0);
   });
 });

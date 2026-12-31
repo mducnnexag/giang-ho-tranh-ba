@@ -1,5 +1,5 @@
 /* Khung màn hình chính. Trên: tài nguyên. Trái trên: tên phái. Phải trên: các đạo quân. Đáy: trò chuyện, tên vùng, thanh nút. */
-#hud { --edge: max(12px, env(safe-area-inset-right)); --bottom: max(10px, env(safe-area-inset-bottom)); --dock: 58px; }
+#hud { --edge: max(12px, env(safe-area-inset-right)); --bottom: max(10px, env(safe-area-inset-bottom)); --dock: 58px; --row: var(--bottom); }
 .armies { position: absolute; right: var(--edge); top: max(10px, env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .dock { position: absolute; right: var(--edge); bottom: var(--bottom); display: flex; background: var(--paper); border-radius: 12px; padding: 0 4px; }
 .dock button { position: relative; display: grid; grid-template-rows: 25px auto auto; justify-items: center; align-content: center; min-width: 74px; height: var(--dock); padding: 3px 6px 2px; border: 0; background: none; font-weight: 600; font-size: 12.5px; line-height: 1.2; white-space: nowrap; }
@@ -11,6 +11,13 @@
 .dock .hot-now small { font-weight: 600; }
 .zoom { bottom: calc(var(--bottom) + var(--dock) + 10px); }
 .zoom .flip { display: none; }
+/* Hàng đáy bên trái: trò chuyện, rồi tên vùng. Ô nhắc việc và thẻ nằm trên hàng này. */
+.chat-pill, .chat { position: absolute; left: var(--gap); bottom: var(--row); }
+.chat-pill { width: 134px; padding: 0 8px; white-space: nowrap; }
+.where { bottom: calc(var(--row) + 6px); }
+#hud:has(.chat-pill, .chat) .where { left: calc(var(--gap) + 144px); }
+#hud:has(.chat) :is(.where, .quest-slot) { visibility: hidden; }
+.quest-slot, .card { bottom: calc(var(--row) + 54px); }
 .settings { position: absolute; z-index: 3; right: var(--edge); bottom: calc(var(--bottom) + var(--dock) + 10px); width: min(320px, calc(100vw - 24px)); max-height: calc(100dvh - var(--dock) - 90px); overflow: auto; overscroll-behavior: contain; background: var(--paper); border-radius: 12px; padding: 12px 16px 16px; display: grid; gap: 16px; }
 .settings header { display: flex; justify-content: space-between; align-items: center; }
 .settings h2 { font: 700 26px/1.2 "Charm", "Be Vietnam Pro", cursive; }
@@ -29,20 +36,31 @@
   .zoom .flip { display: block; min-width: 74px; }
   .where span { display: none; }
   /* Bảng lớn chiếm gần hết màn hình: giấu mấy thứ nằm dưới cho khỏi lòi ra quanh mép */
-  #hud:has(.dialog, .join, .sect-panel, .vo) :is(.dock, .zoom, .armies, .where, .top) { visibility: hidden; }
+  #hud:has(.dialog, .join, .sect-panel, .vo, .guild) :is(.dock, .zoom, .armies, .where, .top), #hud:has(.guild) .resbar { visibility: hidden; }
 }
 @media (max-width: 560px) {
-  #hud { --edge: 8px; }
+  #hud { --edge: 8px; --gap: 8px; --row: calc(var(--bottom) + var(--dock) + 10px); }
   .top { max-width: calc(100vw - 170px); }
+  .armies .pill { max-width: 146px; }
   .dock { left: 8px; }
   .dock button { flex: 1; min-width: 0; padding-inline: 1px; font-size: 11.5px; letter-spacing: -0.01em; }
   .zoom { left: auto; right: var(--edge); }
-  .where { bottom: calc(var(--bottom) + var(--dock) + 10px); }
-  .quest-slot { bottom: calc(var(--bottom) + var(--dock) + 52px); }
-  .card { bottom: calc(var(--bottom) + var(--dock) + 52px); }
+  .where { max-width: calc(100vw - 246px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chat { width: calc(100vw - 16px); }
+  #hud:has(.chat):not(:has(.card)) .zoom { visibility: hidden; }
+}
+/* Hàng đáy không đủ chỗ cho cả ba: khung trò chuyện mở lên trên thanh nút, tên vùng nhường chỗ */
+@media (max-width: 900px) {
+  .chat { bottom: calc(var(--bottom) + var(--dock) + 10px); height: min(380px, calc(100dvh - var(--dock) - 80px)); }
+}
+@media (min-width: 561px) and (max-width: 780px) {
+  .where { display: none; }
+}
+@media (max-height: 420px) {
+  #hud:has(.chat, .card) .top { visibility: hidden; }
 }
 /* Nút ra lệnh luôn thấy được, chữ dài thì cuộn phía trên nó */
 @media (max-height: 420px) {
-  .card { bottom: calc(var(--bottom) + 46px) !important; max-height: calc(100dvh - 104px); width: min(310px, 42vw); }
+  .card { max-height: calc(100dvh - 116px); width: min(310px, 42vw); }
   .card .orders { position: sticky; bottom: -10px; margin: 8px -14px -10px; padding: 8px 14px 10px; background: linear-gradient(transparent, var(--paper) 8px); }
 }

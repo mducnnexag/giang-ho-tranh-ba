@@ -30,12 +30,13 @@
   .scroll-head { padding: 5px 10px 6px 8px; font-size: 14px; }
   .resbar ~ .notices:not(:empty) ~ .toast { padding: 5px 12px; font-size: 14px; line-height: 1.3; text-wrap: balance; } /* hai dòng vẫn chưa chạm nút đạo quân */
 }
-/* Màn hình nhỏ: đang xem thẻ của một chỗ trên bản đồ thì phần chỉ dẫn thu lại */
+/* Màn hình nhỏ: đang xem thẻ của một chỗ trên bản đồ, hay đang trò chuyện, thì phần chỉ dẫn thu lại */
 @media (max-width: 720px), (max-height: 420px) {
-  #hud:has(.card) .scroll-more { display: none; }
+  #hud:has(.card, .chat) .scroll-more { display: none; }
 }
 @media (max-height: 420px) {
   .notices { max-width: 300px; }
   #hud:has(.card) .notices { left: calc(50% + 90px); }
+  #hud:has(.chat):not(:has(.card)) .notices { left: calc(var(--gap) + 380px); transform: none; align-items: flex-start; max-width: min(300px, calc(100vw - 560px)); } /* bên phải khung trò chuyện */
   #hud:has(.scroll-more) .quest-slot { visibility: hidden; }
 }

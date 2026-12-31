@@ -29,7 +29,8 @@ export const SCROLL = {
   pointMs: MINUTE,
   /** Mỗi người giữ tối đa chừng này rồi sách về trung tâm, và người đó nghỉ tới tối hôm sau */
   maxKeepMs: 2 * HOUR_MS,
-  goal: { solo: 60, guild: 480 },
+  /** Đủ chừng này điểm thì học xong. trial = ngưỡng dễ, chỉ dùng khi chơi thử */
+  goal: { trial: 60, real: 480 },
 } as const;
 
 /** Võ công trong từng quyển, học được tới hết mùa. Ai học xong một quyển thì tối sau có quyển kế tiếp. */
@@ -41,8 +42,8 @@ export const SCROLL_BOOKS: readonly { name: string; mods: Partial<Mods>; text: s
 ];
 
 /**
- * Một đạo quân tranh sách. side là phe được tính điểm, do Realm quyết định: chơi cá nhân thì là mã người chơi,
- * chơi theo bang thì là mã bang (người không có bang dùng số âm của mã mình, để không trùng mã bang).
+ * Một đạo quân tranh sách. side là phe được tính điểm, do Realm quyết định: có bang thì là mã bang,
+ * không thì là số âm của mã người chơi, để không trùng mã bang nào.
  */
 export interface ScrollUnit { army: number; owner: number; side: number }
 
@@ -119,8 +120,7 @@ function sendBack(s: ScrollState, t: number): void {
   for (const id in s.rest) if (s.rest[id]! <= t) delete s.rest[id];
 }
 
-/** goal: SCROLL.goal.solo khi chơi cá nhân, SCROLL.goal.guild khi chơi theo bang. */
-export function newScroll(seed: number, now: number, goal: number = SCROLL.goal.solo): ScrollState {
+export function newScroll(seed: number, now: number, goal: number = SCROLL.goal.real): ScrollState {
   const s: ScrollState = { seed, phase: "cho", when: 0, place: [0, 0], fallen: false, round: 0, book: 0, army: null, owner: null, side: null, since: 0, kept: {}, grabs: [], points: {}, goal, rest: {}, learned: [] };
   sendBack(s, now);
   return s;
@@ -141,9 +141,9 @@ const running = (s: Pick<ScrollState, "phase" | "since">, now: number): number =
 export const scrollPoints = (s: Pick<ScrollState, "phase" | "since" | "side" | "points">, side: number, now: number): number =>
   Math.floor(((s.points[side] ?? 0) + (s.side === side ? running(s, now) : 0)) / SCROLL.pointMs);
 
-/** Phần cộng thêm từ những quyển phe này đã học. Mỗi quyển chỉ tính một lần, để người tối nào cũng giữ được sách không mạnh lên mãi. */
-export const scrollMods = (s: Pick<ScrollState, "learned">, side: number): Mods =>
-  SCROLL_BOOKS.filter((_, i) => s.learned.some((l) => l.side === side && l.book === i)).reduce((m, b) => addMods(m, { ...NO_MODS, ...b.mods }), { ...NO_MODS });
+/** Phần cộng thêm từ những quyển các phe này đã học. Mỗi quyển chỉ tính một lần, để người tối nào cũng giữ được sách không mạnh lên mãi. */
+export const scrollMods = (s: Pick<ScrollState, "learned">, ...sides: number[]): Mods =>
+  SCROLL_BOOKS.filter((_, i) => s.learned.some((l) => sides.includes(l.side) && l.book === i)).reduce((m, b) => addMods(m, { ...NO_MODS, ...b.mods }), { ...NO_MODS });
 
 /** Phần gửi cho mọi người. Người giữ sách bị lộ với cả thế giới, nên Realm phải gửi kèm đạo quân `army` cho ai cũng thấy. */
 export interface ScrollView {
@@ -248,6 +248,17 @@ function settle(s: ScrollState, t: number): void {
   s.points[side] = (s.points[side] ?? 0) + ms;
   s.kept[owner] = (s.kept[owner] ?? 0) + ms;
   s.since = t;
+}
+
+/** Người này vừa đổi phe. Phần đã giữ tính cho phe cũ, từ giờ tính cho phe mới. Trả về true nếu họ đang mang, giữ hay nhặt sách. */
+export function scrollSwitch(s: ScrollState, owner: number, side: number, now: number): boolean {
+  const mine = s.owner === owner && s.side !== side, grabs = s.grabs.filter((g) => g.owner === owner);
+  if (mine) {
+    settle(s, now);
+    s.side = side;
+  }
+  for (const g of grabs) g.side = side;
+  return mine || grabs.length > 0;
 }
 
 /** Giờ của sự kiện gần nhất, để đặt báo thức. */

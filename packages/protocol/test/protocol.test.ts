@@ -1,6 +1,6 @@
-import { ARENA, BASE_ID, MAP, REALM_ROWS, Realm, SCROLL, SEASON, armyInArea, createRng, nextArenaTime, troopsOf, type Player, type Point } from "@giang-ho/core";
+import { ARENA, BASE_ID, MAP, POST_ID, REALM_ROWS, SCROLL, SEASON, armyInArea, createRng, nextArenaTime, Realm, troopsOf, vnAt, type Player, type Point } from "@giang-ho/core";
 import { describe, expect, it } from "vitest";
-import { MAX_MESSAGE_CHARS, PROTOCOL_VERSION, applyOrder, arenaMessage, normalizeCode, parseClientMessage, roughly, scrollMessage, seasonMessage, snapshot, updates, type OrderMessage, type ServerMessage } from "../src";
+import { MAX_MESSAGE_CHARS, PROTOCOL_VERSION, applyOrder, arenaMessage, normalizeCode, parseClientMessage, roughly, scrollMessage, seasonMessage, snapshot, updates, welcome, type OrderMessage, type ServerMessage } from "../src";
 
 const MA = "0123456789ABCDEFGHJKMNPQRS";
 
@@ -17,6 +17,20 @@ it.each([
   { t: "xay", n: 8, ct: "tong_dan" },
   { t: "luyen", n: 9, he: "quyen", bac: 0, so: 50 },
   { t: "chieuMo", n: 10, id: "to_diep" },
+  { t: "hanhQuan", n: 11, doi: 0, dich: { muc: 10_002, lay: true } },
+  { t: "lapBang", n: 12, ten: "Hoa Khai", tat: "HK" },
+  { t: "duyetDon", n: 13, ai: 5, nhan: false },
+  { t: "datChuc", n: 14, ai: 5, chuc: "pho_bang" },
+  { t: "giup", n: 15, viec: null },
+  { t: "noi", n: 16, kenh: "bang", chu: "<b>chào</b>" },
+  { t: "hoiQuan", n: 17, doi: 0, muc: 30_204, phut: 5 },
+  { t: "mucThu", n: 18, diem: 204, phan: 19 },
+  { t: "hocVo", n: 20, id: "da_vu" },
+  { t: "lapVo", n: 21, hk: "to_diep", o: 2, id: "da_vu" },
+  { t: "thaoVo", n: 22, hk: "to_diep", o: 0 },
+  { t: "kinhMach", n: 23, nhanh: "cong", so: 3 },
+  { t: "tayTuy", n: 24 },
+  { t: "chonThe", n: 25, doi: 0, the: ["cuong", "nhu", "xao"] },
   { t: "xemMua", n: 11 },
   { t: "xemSan", n: 11, mo: true },
   { t: "chonPhe", n: 12, phe: "ta" },
@@ -59,6 +73,9 @@ it.each([
   ["dồn điểm âm", '{"t":"kinhMach","n":1,"nhanh":"cong","so":-3}'],
   ["thiếu thế", '{"t":"chonThe","n":1,"doi":0,"the":["cuong","nhu"]}'],
   ["phái không có", `{"t":"lapPhai","n":1,"ten":"An","phai":"minh_giao","maMoi":"","ma":"${MA}"}`],
+  ["chức lạ", '{"t":"datChuc","n":1,"ai":2,"chuc":"constructor"}'],
+  ["kênh lạ", '{"t":"noi","n":1,"kenh":"rieng","chu":"a"}'],
+  ["chữ quá dài", `{"t":"noi","n":1,"kenh":"bang","chu":"${"a".repeat(1001)}"}`],
   ["mã quá ngắn", '{"t":"lapPhai","n":1,"ten":"An","phai":"con_lon","maMoi":"","ma":"123"}'],
 ])("từ chối: %s", (_, data) => expect(parseClientMessage(data)).toBeNull());
 
@@ -155,49 +172,87 @@ describe("chỉ gửi thứ người chơi được thấy", () => {
     expect(updates(copy, a.id, WHOLE)).toMatchObject([{ t: "thayDoi", xoa: [id] }]);
   });
 
-  it("người xem luôn thấy đúng những gì máy chủ cho thấy, dù đi, đánh, về, dời vùng nhìn lung tung", () => {
+  it("người xem luôn thấy đúng những gì máy chủ cho thấy, dù đi, đánh, về, vào bang, rời bang, hội quân, giữ núi, lấy trộm sách, dời vùng nhìn lung tung", { timeout: 60_000 }, () => {
+    // Bảy giờ tối thứ ba tới khuya: có cả giờ tranh đoạt, bí kíp lẫn Đạo Kinh Đêm
+    let now = vnAt(20_802, 19);
     const r = new Realm();
-    r.start(0, 3);
-    const rng = createRng(11), p = Array.from({ length: 8 }, (_, i) => r.join(`Người ${i}`, (["thieu_lam", "duong_mon", "con_lon"] as const)[i % 3]!, `k${i}`, 0, i + 1) as Player);
-    for (const q of p) { q.moi = 0; q.eco.quan = troopsOf("quyen", [3000, 0, 0]); q.eco.cap.tong_dan = 8; }
+    r.start(now, 3);
+    r.scroll.when = vnAt(20_802, 20);
+    const rng = createRng(12), p = Array.from({ length: 12 }, (_, i) => r.join(`Người ${i}`, (["thieu_lam", "duong_mon", "con_lon"] as const)[i % 3]!, `k${i}`, now, i + 1) as Player);
+    const pick = <T,>(l: readonly T[]): T | undefined => l[Math.floor(rng() * l.length)], strong = () => { for (const q of p) { q.eco.quan = troopsOf("quyen", [3000, 0, 0]); q.bao = 0; r.news.nha.add(q.id); } };
+    for (const q of p) { q.moi = 0; q.eco.cap.tong_dan = 8; }
+    strong();
+    for (const q of [0, 4, 8]) {
+      applyOrder(r, p[q]!.id, { t: "lapBang", n: 1, ten: `Bang ${q}`, tat: `B${q}` }, now);
+      for (const k of [1, 2]) { applyOrder(r, p[q]!.id, { t: "moiVao", n: 1, ten: p[q + k]!.name }, now); applyOrder(r, p[q + k]!.id, { t: "traLoiMoi", n: 1, bang: r.guildId(p[q]!.id)!, nhan: true }, now); }
+    }
     type Area = [number, number, number, number];
-    const eyes = p.map((q) => ({ id: q.id, area: WHOLE as Area, quan: new Set<number>(), nha: new Set<number>() }));
+    /** Máy của một người chơi: chỉ biết những gì đã nhận */
+    const eyes = p.map((q) => ({ id: q.id, area: WHOLE as Area, quan: new Map<number, unknown>(), nha: new Map<number, unknown>(), nguoi: new Map<number, unknown>(), diem: {} as Record<string, unknown>, bang: null as unknown, dsBang: null as unknown, dem: null as unknown, sach: null as unknown }));
+    type Eye = (typeof eyes)[number];
     let wasted = 0;
-    const hear = (e: (typeof eyes)[number], list: ServerMessage[]) => {
-      for (const m of list) {
-        if (m.t === "khuVuc") { e.quan = new Set(m.quan.map((x) => x.id)); e.nha = new Set(m.nha.map((x) => x.id)); }
-        if (m.t !== "thayDoi") continue;
-        for (const x of m.quan ?? []) e.quan.add(x.id);
-        for (const x of m.nha ?? []) e.nha.add(x.id);
-        for (const id of m.xoa ?? []) if (!(id < BASE_ID ? e.quan.delete(id) : e.nha.delete(id - BASE_ID))) wasted++;
+    const hear = (e: Eye, list: ServerMessage[]) => {
+      // Lần cuối online và giờ máy chủ đếm công giữ núi chỉ gửi kèm khi có việc khác, trễ một chút không sao
+      for (const m of JSON.parse(JSON.stringify(list, (k, v: unknown) => (k === "seen" || k === "counted" ? undefined : v))) as ServerMessage[]) switch (m.t) {
+        case "khuVuc": e.quan = new Map(m.quan.map((x) => [x.id, x])); e.nha = new Map(m.nha.map((x) => [x.id, x])); break;
+        case "thayDoi":
+          for (const x of m.quan ?? []) e.quan.set(x.id, x);
+          for (const x of m.nha ?? []) e.nha.set(x.id, x);
+          for (const id of m.xoa ?? []) if (!(id < BASE_ID ? e.quan.delete(id) : e.nha.delete(id - BASE_ID))) wasted++;
+          break;
+        case "nguoi": for (const x of m.ds) e.nguoi.set(x[0], x); break;
+        case "diem": Object.assign(e.diem, m.diem); break;
+        case "bang": e.bang = m; break;
+        case "dsBang": e.dsBang = m.ds; break;
+        case "dem": e.dem = m.dem; break;
+        case "biKip": e.sach = { ...m, moi: [], ten: null }; break;
       }
     };
-    const look = (e: (typeof eyes)[number]) => { const x = Math.floor(rng() * 6), z = Math.floor(rng() * 6); e.area = [x, z, x + 2, z + 2]; hear(e, [snapshot(r, e.id, e.area)]); };
-    eyes.forEach(look);
+    const knows = ({ quan, nha, nguoi, ...e }: Eye) => ({ ...e, quan: [...quan].sort(([a], [b]) => a - b), nha: [...nha].sort(([a], [b]) => a - b), nguoi: [...nguoi].sort(([a], [b]) => a - b) });
+    const online = new Set(p.slice(0, 9).map((q) => q.id));
+    const look = (e: Eye) => { const x = Math.floor(rng() * 6), z = Math.floor(rng() * 6); e.area = [x, z, x + 2, z + 2]; hear(e, [snapshot(r, e.id, e.area)]); };
+    const enter = (e: Eye) => { hear(e, [snapshot(r, e.id, e.area), ...welcome(r, e.id, online)]); return e; };
+    eyes.forEach((e) => { look(e); enter(e); });
     r.news.clear();
-    let now = 0, fights = 0;
+    const seen = new Set<string>();
+    const note = (k: string, e: string | null) => { if (e === null) seen.add(k); };
     for (let i = 0; i < 3000; i++) {
-      now += Math.floor(rng() * 20_000);
-      const q = p[Math.floor(rng() * 8)]!, foe = p[Math.floor(rng() * 8)]!, k = rng(), slot = Math.floor(rng() * 2);
-      if (k < 0.3) r.march(q.id, slot, [20 + rng() * 210, 20 + rng() * 210], now);
-      else if (k < 0.5) r.march(q.id, slot, { muc: foe.id * 8 + slot }, now);
-      else if (k < 0.6) { foe.bao = 0; r.march(q.id, slot, { muc: BASE_ID + foe.id }, now); }
-      else if (k < 0.65) r.recall(q.id, slot, now);
-      else if (k < 0.85) look(eyes[Math.floor(rng() * 8)]!);
+      now += Math.floor(rng() * 10_000);
+      const q = pick(p)!, foe = pick(p)!, k = rng(), slot = Math.floor(rng() * 2), site = POST_ID + pick([201, 204, 101])!;
+      const say = (m: { t: OrderMessage["t"] } & Record<string, unknown>, who = q.id) => note(m.t, applyOrder(r, who, { n: i, ...m } as OrderMessage, now));
+      if (k < 0.2) r.march(q.id, slot, [20 + rng() * 210, 20 + rng() * 210], now);
+      else if (k < 0.32) r.march(q.id, slot, { muc: pick([...r.armies.keys()]) ?? foe.id * 8 }, now);
+      else if (k < 0.38) r.march(q.id, slot, { muc: BASE_ID + foe.id }, now);
+      else if (k < 0.41) note("ra_sach", r.march(q.id, slot, r.scroll.place, now));
+      else if (k < 0.46) r.recall(q.id, slot, now);
+      else if (k < 0.52) note("danh_nui", r.march(q.id, slot, { muc: site }, now));
+      else if (k < 0.55) { const b = pick(r.night.books.filter((b) => b.at === "gia")); if (b) note("lay_sach", r.march(pick(p.filter((x) => r.guildId(x.id) !== null && r.guildId(x.id) !== r.guildId(b.id)))?.id ?? q.id, 2, { muc: BASE_ID + b.id, lay: true }, now)); }
+      else if (k < 0.58) say({ t: "hoiQuan", doi: 2, muc: rng() < 0.7 ? site : BASE_ID + foe.id, phut: 3 });
+      else if (k < 0.61) { const l = pick(r.rallies.list); if (l) say(rng() < 0.65 ? { t: "gopQuan", doi: 2, id: l.id } : { t: "rutHoi", id: l.id }, pick(p.filter((x) => r.guildId(x.id) === l.guild))!.id); }
+      else if (k < 0.612) say({ t: "roiBang" });
+      else if (k < 0.616) say({ t: "duoi", ai: foe.id }, r.guilds.guilds[r.guildId(foe.id) ?? 0]?.members[0]!.id);
+      else if (k < 0.618) say({ t: "tanBang" });
+      else if (k < 0.625) say({ t: "lapBang", ten: `Hội ${i}`, tat: `H${i}`.slice(0, 4) });
+      else if (k < 0.67) {
+        const g = pick(Object.values(r.guilds.guilds)), moi = g && pick(g.invites), out = pick(p.filter((x) => r.guildId(x.id) === null));
+        if (g && moi) say({ t: "traLoiMoi", bang: g.id, nhan: true }, moi.id);
+        else if (g && out) { if (rng() < 0.7) say({ t: "moiVao", ten: out.name }, g.members[0]!.id); else say({ t: "xinBang", bang: g.id }, out.id); }
+      }
+      else if (k < 0.85) look(pick(eyes)!);
       else r.advance(now);
       if (rng() < 0.75) continue; // nhiều thay đổi dồn vào một lần gửi
-      for (const e of eyes) hear(e, updates(r, e.id, e.area));
-      if (r.fighting) fights++;
+      for (const e of eyes) hear(e, updates(r, e.id, e.area, online));
+      if (r.fighting) note("danh", null);
       r.news.clear();
-      for (const e of eyes) {
-        const m = snapshot(r, e.id, e.area) as ServerMessage & { t: "khuVuc" };
-        expect([...e.quan].sort()).toEqual(m.quan.map((x) => x.id).sort());
-        expect([...e.nha].sort()).toEqual(m.nha.map((x) => x.id).sort());
+      for (const e of eyes) if (rng() < 0.4) {
+        const fresh = enter({ ...e, diem: {} });
+        expect(knows(e), `bước ${i}, người ${e.id}`).toEqual(knows(fresh));
       }
-      if (i % 50 === 0) for (const q of p) q.eco.quan = troopsOf("quyen", [3000, 0, 0]);
+      if (i % 50 === 0) strong();
     }
-    expect(fights).toBeGreaterThan(50);
-    expect(wasted).toBeLessThan(400);
+    // Chuyện nào cũng phải có xảy ra, không thì bài này không thử được gì
+    for (const k of ["danh", "ra_sach", "danh_nui", "lay_sach", "hoiQuan", "gopQuan", "rutHoi", "roiBang", "duoi", "tanBang", "lapBang", "moiVao", "traLoiMoi", "xinBang"]) expect([...seen]).toContain(k);
+    expect(wasted).toBeLessThan(500);
   });
 
   it("đang đánh nhau thì người xem thấy phần quân còn lại và nội lực", () => {
@@ -277,6 +332,97 @@ describe("chỉ gửi thứ người chơi được thấy", () => {
   });
 });
 
+describe("bang hội", () => {
+  const NOW = vnAt(20_802, 20, 10);
+  /** An lập bang, Bình ở trong bang, Cường ở ngoài */
+  const world = () => {
+    const r = new Realm();
+    r.start(NOW, 1);
+    const [a, b, c] = ["An", "Bình", "Cường"].map((name, i) => r.join(name, "con_lon", `bí-mật-${i}`, NOW, i + 1) as Player) as [Player, Player, Player];
+    let n = 0;
+    const go = (p: Player, o: Omit<OrderMessage, "n"> & Record<string, unknown>) => applyOrder(r, p.id, { ...o, n: ++n } as OrderMessage, NOW + n * 5000);
+    expect(go(a, { t: "lapBang", ten: "Hoa Khai", tat: "HK" })).toBeNull();
+    expect(go(a, { t: "moiVao", ten: "Bình" })).toBeNull();
+    expect(go(b, { t: "traLoiMoi", bang: 1, nhan: true })).toBeNull();
+    r.news.clear();
+    return { r, a, b, c, go };
+  };
+  const of = <T extends ServerMessage["t"]>(list: ServerMessage[], t: T) => list.find((m) => m.t === t) as (ServerMessage & { t: T }) | undefined;
+
+  it("chat bang chỉ tới người trong bang, chat thế giới tới mọi người, mỗi lần chỉ gửi dòng mới", () => {
+    const { r, a, b, c, go } = world();
+    expect(go(a, { t: "noi", kenh: "bang", chu: "Tối nay đánh Tàng Long Sơn" })).toBeNull();
+    expect(of(updates(r, b.id, null), "tin")!.bang).toMatchObject([{ text: "Tối nay đánh Tàng Long Sơn", name: "An" }]);
+    expect(updates(r, c.id, null)).toEqual([]);
+    r.news.clear();
+    expect(go(c, { t: "noi", kenh: "the_gioi", chu: "<img src=x>" })).toBeNull();
+    expect(of(updates(r, a.id, null), "tin")).toEqual({ t: "tin", theGioi: [expect.objectContaining({ text: "<img src=x>" })] });
+    expect(JSON.stringify(welcome(r, c.id, new Set()))).not.toContain("Tàng Long Sơn");
+    expect(of(welcome(r, b.id, new Set()), "tin")!.bang).toHaveLength(1);
+  });
+
+  it("vào bang thì nhận kênh bang, bị đuổi thì mất, và không còn biết ai online", () => {
+    const { r, a, b, c, go } = world(), online = new Set([a.id, b.id, c.id]);
+    go(a, { t: "noi", kenh: "bang", chu: "chuyện riêng" });
+    r.news.clear();
+    go(c, { t: "xinBang", bang: 1 });
+    // Chỉ người có quyền duyệt thấy đơn
+    expect(of(updates(r, a.id, null, online), "bang")!.bang!.requests).toHaveLength(1);
+    expect(of(updates(r, b.id, null, online), "bang")!.bang!.requests).toEqual([]);
+    expect(of(updates(r, c.id, null, online), "dsBang")!.ds).toMatchObject([{ asked: true }]);
+    r.news.clear();
+    go(a, { t: "duyetDon", ai: c.id, nhan: true });
+    expect(of(updates(r, c.id, null, online), "tin")).toMatchObject({ moi: true, bang: [{ text: "chuyện riêng" }] });
+    expect(of(updates(r, c.id, null, online), "bang")!.online).toEqual([a.id, b.id, c.id]);
+    r.news.clear();
+    go(a, { t: "duoi", ai: c.id });
+    expect(of(updates(r, c.id, null, online), "bang")).toEqual({ t: "bang", bang: null, nho: [], hoi: [], online: [] });
+    expect(of(updates(r, c.id, null, online), "tin")).toMatchObject({ moi: true, bang: [] });
+    expect(of(updates(r, a.id, null, online), "nguoi")!.ds).toMatchObject([[c.id, "Cường", "con_lon", c.base[0], c.base[1], null]]);
+  });
+
+  it("hội quân chỉ cho người trong bang biết, quân gộp thì ai góp cũng thấy là quân mình", () => {
+    const { r, a, b, c, go } = world();
+    r.sites[204]!.guards = { left: { quyen: [0, 0, 0], khinh: [0, 0, 0], am: [0, 0, 0] }, day: 20_802 };
+    expect(go(a, { t: "hoiQuan", doi: 0, muc: POST_ID + 204, phut: 3 })).toBeNull();
+    const id = of(updates(r, b.id, null), "bang")!.hoi[0]!.id;
+    expect(updates(r, c.id, null).some((m) => m.t === "bang")).toBe(false);
+    expect(go(b, { t: "gopQuan", doi: 0, id })).toBeNull();
+    r.advance(NOW + 200_000);
+    const m = snapshot(r, b.id, null);
+    expect(m.t === "khuVuc" && m.quan).toMatchObject([{ owner: a.id, quan: [1104, 0, 0], doi: [[a.id, 0], [b.id, 0]] }]);
+    r.news.clear();
+    for (let t = NOW + 200_000; r.sites[204]!.guild === null && t < NOW + 3_000_000; t += 5000) r.advance(t);
+    expect(of(updates(r, c.id, null), "diem")!.diem[204]).toMatchObject({ guild: 1 });
+    // Kẻ khác kéo tới nơi bang mình giữ thì cả bang thấy
+    expect(r.march(b.id, 0, { muc: BASE_ID + a.id }, NOW + 3_000_000)).toBe("cung_bang");
+  });
+
+  it("Đạo Kinh Đêm không gửi hạt giống, cũng không lộ ai đang lấy sách", () => {
+    const { r, c } = world();
+    const dem = of(welcome(r, c.id, new Set()), "dem")!.dem;
+    expect(Object.keys(dem).sort()).toEqual(["books", "last", "phase", "points", "start", "targets"]);
+  });
+});
+
+describe("bang hội trong mùa giải", () => {
+  const NOW = vnAt(20_802, 20, 10);
+  const of = (list: ServerMessage[]) => (list.find((m) => m.t === "mua") as ServerMessage & { t: "mua" }).mua;
+  it("bảng mùa giải ghi tên bang, và chỉ bang chủ được chọn phe", () => {
+    const r = new Realm({ mua: { tuan: 3 } });
+    r.start(NOW, 1);
+    const [a, b] = ["An", "Bình"].map((name, i) => r.join(name, "con_lon", `bí-mật-${i}`, NOW, i + 1) as Player) as [Player, Player];
+    const go = (p: Player, o: object) => applyOrder(r, p.id, { n: 1, ...o } as OrderMessage, NOW);
+    expect(go(a, { t: "lapBang", ten: "Hoa Khai", tat: "HK" }) ?? go(a, { t: "moiVao", ten: "Bình" }) ?? go(b, { t: "traLoiMoi", bang: 1, nhan: true })).toBeNull();
+    r.guildDeed("chiem_danh_son", 1, NOW);
+    expect(of(updates(r, a.id, null))).toMatchObject({ toi: { bang: "Hoa Khai", quyen: true }, hangBang: [{ ten: "Hoa Khai", diem: 30, toi: true }] });
+    expect(of(welcome(r, b.id, new Set()))).toMatchObject({ toi: { bang: "Hoa Khai", quyen: false } });
+    expect(go(b, { t: "chonPhe", phe: "ta" })).toBe("theo_bang");
+    expect(go(a, { t: "chonPhe", phe: "ta" })).toBeNull();
+    expect(of(updates(r, b.id, null))).toMatchObject({ toi: { phe: "ta" } });
+  });
+});
+
 describe("mùa giải và chiến trường: chỉ gửi khi đổi, chỉ gửi cho người liên quan", () => {
   const world = (o = {}) => {
     const r = new Realm({ mua: { tuan: 3, ...o } });
@@ -320,7 +466,7 @@ describe("mùa giải và chiến trường: chỉ gửi khi đổi, chỉ gửi
     expect([1, 2].map((id) => kinds(updates(r, id, null)))).toEqual([["san", "bao"], ["san", "bao"]]);
     r.news.clear();
     r.advance(open + 1000);
-    expect([[1, false], [2, false], [2, true]].map(([id, xem]) => kinds(updates(r, id as number, null, xem as boolean)))).toEqual([["san"], [], ["san"]]);
+    expect([[1, false], [2, false], [2, true]].map(([id, xem]) => kinds(updates(r, id as number, null, new Set(), xem as boolean)))).toEqual([["san"], [], ["san"]]);
     expect(JSON.stringify(arenaMessage(r, 1)).length).toBeLessThan(4000);
     r.news.clear();
     r.advance(open + ARENA.minutes * 60_000);

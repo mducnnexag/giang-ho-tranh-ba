@@ -61,8 +61,9 @@ test("không lộ mã hay bản băm của ai trong mọi tin gửi xuống", as
 test("chỉ nhận dữ liệu trong vùng đang nhìn", async () => {
   const a = await Bot.player(), b = await Bot.player(), id = a.hi.toi!.id * 8;
   const [x] = a.hi.toi!.base, side = x < 128 ? [7, 0, 8, 1] : [0, 0, 1, 1];
+  const from = b.bot.got.length;
   b.bot.raw(JSON.stringify({ t: "xem", n: 900, o: side }));
-  await expect.poll(() => b.bot.got.at(-1)?.t).toBe("khuVuc");
+  await b.bot.until((m) => m.t === "khuVuc", from);
   await a.bot.ask({ t: "hanhQuan", doi: 0, dich: [128, 128] });
   await expect.poll(() => a.bot.armies.has(id)).toBe(true);
   await new Promise((r) => setTimeout(r, 1300));

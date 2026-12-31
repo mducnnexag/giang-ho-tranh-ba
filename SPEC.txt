@@ -333,7 +333,8 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
      Từ 22:00 tới 20:00 hôm sau sách được bảo hộ và không tính điểm.
   6. Bang đầu tiên đạt 480 điểm (8 giờ giữ trong khung giờ, tức ít nhất 4 tối) học được
      võ công trong sách tới hết mùa.
-  Trước khi có bang hội (GĐ 6), điểm tính cho cá nhân và ngưỡng là 60 để dễ chơi thử.
+  Người không có bang thì tính điểm một mình, vẫn cần 480 điểm. Chơi thử (BI_KIP_NGAY=1 và bản chạy
+  trong trình duyệt) thì ngưỡng là 60.
 
   Chi tiết đã chốt khi làm (packages/core/src/scroll.ts, realm.ts):
    - Mỗi tối sách hiện vào một trong bảy mốc 20:00, 20:05, ... 20:30, chỗ hiện ngẫu nhiên trong
@@ -351,6 +352,12 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
      Thạch Tâm Pháp (thủ +4%), Truy Vân Bộ (hành quân +6%), Trường Xuân Quyết (máu +4%). Học xong
      thì điểm của mọi phe về 0. Phần cộng thêm có từ lần xuất quân sau. Học lại quyển đã biết thì
      không cộng dồn, nên giữ sách tối nào cũng được thì cũng chỉ mạnh thêm tới một mức.
+   - Cả bang cùng học: ai trong bang cũng có phần cộng thêm, báo cáo, và đủ mảnh Tuyệt học của mùa
+     (3.12). Bang được điểm mùa giải. Rời bang thì không còn phần cộng thêm của bang.
+   - Đang giữ hay đang mang sách mà vào bang, rời bang: điểm đã có là của phe cũ, từ lúc đó tính cho
+     phe mới. Bang tan thì điểm của bang mất theo.
+   - Quân mang bí kíp hay tàn quyển mà tới danh sơn của bang mình thì mang sách về nhà, không đứng giữ.
+     Quân đang giữ núi thì không nhặt sách.
    - Sách đổi chủ thì máy chủ ghi ngay, không chờ nhịp 15 giây.
    - Theo mùa giải: tuần 1 chưa có sách, tối đầu tuần 2 mới ra. Mang được sách về nhà thì có điểm mùa
      giải. Hết mùa thì những quyển đã học và điểm giữ sách đều mất. Mùa Song Thư thì giữ nửa thời
@@ -363,7 +370,8 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
      6:00 tới 19:00.
    - Tổng Đàn của bot bị chặn theo số ngày đã chơi, để không bỏ xa người thật.
    - Mỗi người thật bị cả đám bot chặn đánh nhiều nhất một lần mỗi ngày. Bot không đụng người còn
-     bảo hộ, chơi chưa đủ 2 ngày, hoặc Tổng Đàn dưới cấp 4. Bot không công tổng đàn.
+     bảo hộ, chơi chưa đủ 2 ngày, hoặc Tổng Đàn dưới cấp 4. Bot không công tổng đàn,
+     không đánh danh sơn, không lấy tàn quyển.
    - Bot không có tên trong mùa giải: không xếp hạng, không danh hiệu, không làm Võ Lâm Minh Chủ, không
      chọn phe, không bị truy nã. Người thật thắng bot thì vẫn được điểm.
    - Bot giữ bí kíp vẫn có điểm để tạo sức ép, nhưng không bao giờ học xong. Đủ điểm thì bot về 0 điểm,
@@ -386,7 +394,9 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   - Đạo Kinh Đêm, 21:00 ba tối mỗi tuần: chọn 2 bang làm mục tiêu. Người ngoài đột nhập
     lấy "tàn quyển" mang về; bị hạ thì rơi. Người của bang mục tiêu chỉ được phòng thủ.
     Quân trong sự kiện chỉ bị thương nhẹ.
-  - Bot lập 3 bang nhỏ, nên một nhóm 3-5 người bạn vẫn có đối thủ.
+  - Trên máy chủ thật môn phái máy không lập bang, không vào bang, không mời được. Riêng bản chơi thử
+    trong trình duyệt có sẵn 3 bang của máy, mỗi bang 3 môn phái, để có người cùng bang và có đối thủ.
+    Bang do máy đứng đầu không có tên và không có điểm trong mùa giải.
 
 3.12 VÕ HỌC, KINH MẠCH, LUẬN VÕ (GĐ 8)
 
@@ -560,6 +570,7 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
      toi {phanThayDoi}                     tranDanh {nhip, quanA, quanB, noiLuc}
      baoCao {id}                           bao {loai, noiDung}         loi {ma, lenh}
      biKip {sach, ten, phe, toi, nha, moi} (gửi cho mọi người mỗi khi tình hình bí kíp đổi)
+     online {online, cungBang}             (chỉ khi có người vào hay rời hẳn)
 
    - Client chỉ nhận dữ liệu trong khu vực đang nhìn, chia ô 32 x 32, tối đa 1 lần/giây.
      Một đạo quân thuộc khu vực khi ĐƯỜNG ĐI cắt qua khu vực đó, nên máy chủ không phải canh
@@ -579,10 +590,11 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
     chưa do thám (chỉ gửi khoảng, ví dụ 1.000-5.000).
   - Giới hạn 5 lệnh/giây mỗi người, gửi dồn dập mãi (đều đều trên 30 lệnh/giây) thì ngắt kết nối.
   - Đếm theo mạng: IPv4 là một địa chỉ, IPv6 là cả dải /64. Mỗi mạng tối đa 5 tài khoản mới mỗi ngày và
-    40 kết nối cùng lúc (bạn bè dùng chung mạng di động có thể chung một IPv4). Chạy trên chính máy mình thì không đếm kết nối.
+    40 kết nối cùng lúc, vì bạn bè dùng chung mạng di động có thể chung một IPv4. Chạy trên chính
+    máy mình thì không đếm kết nối.
   - Hết chỗ thì kết nối chưa đăng nhập treo lâu nhất (quá 2 phút) phải nhường. Không hẹn giờ đi dọn, vì
     kết nối treo không tốn gì khi máy chủ ngủ. Người đã vào chơi không bao giờ bị đuổi.
-  - Chỉ báo số online khi con số đổi. Quân hay tổng đàn ở ngoài vùng nhìn có động thì không gửi gì cả.
+  - Chỉ báo số online khi có người vào hay rời hẳn. Quân hay tổng đàn ở ngoài vùng nhìn có động thì không gửi gì cả.
   - Tên và chat luôn hiển thị dạng văn bản thuần, không chèn HTML.
 
 

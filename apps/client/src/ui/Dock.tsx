@@ -40,7 +40,7 @@ export function Dock({ s, a, children }: { s: HudState; a: HudActions; children?
   );
 }
 export const GuildItem = ({ s, a, todo }: { s: HudState; a: { openGuild: () => void }; todo: number }) =>
-  <Item name="Bang hội" icon={ICONS.bang} on={(s.panel as string) === "bang"} onClick={a.openGuild} count={todo} countName="việc đang chờ" />;
+  <Item name="Bang hội" icon={ICONS.bang} on={s.panel === "bang"} onClick={a.openGuild} count={todo} countName="việc đang chờ" />;
 
 function Perf({ s, a }: { s: HudState; a: HudActions }) {
   const st = s.stats, b = s.bench, ok = b && b.fps >= 30;

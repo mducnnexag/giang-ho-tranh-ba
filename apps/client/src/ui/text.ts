@@ -1,4 +1,4 @@
-import { MAP, SECTS, TROOPS, arrivalTime, type Tiers, type TroopId } from "@giang-ho/core";
+import { BASE_ID, MAP, POST_ID, SECTS, TROOPS, arrivalTime, kindOf, siteInfo, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ArmyView } from "@giang-ho/protocol";
 import type { Game } from "../game/game";
 import { placeName } from "../scene/world";
@@ -36,15 +36,22 @@ export function counterText(mine: TroopId, theirs: TroopId): string {
 /** Đạo quân đang làm gì, một câu. */
 export function armyText(g: Game, a: ArmyView, now: number): string {
   const end = a.path.at(-1)!, left = arrivalTime(a) - now, foe = a.muc === null ? null : targetName(g, a.muc);
+  const site = a.muc !== null && kindOf(a.muc) === "diem" ? a.muc - POST_ID : null, held = site !== null && g.guildId(a.owner) !== null && g.sites[site]?.guild === g.guildId(a.owner);
+  if (a.lay) return `Đang lấy tàn quyển, còn ${duration(a.lay - now)}`;
+  if (held && (a.state === "dung" || a.state === "danh")) return `${a.state === "danh" ? "Đang chống giữ" : "Đang giữ"} ${foe}`;
   if (a.state === "danh") return `Đang đánh ${foe ?? "nhau"} ở ${where(...end)}`;
   if (a.state === "ve") return `${a.thua ? "Bại trận, đang chạy về" : "Đang về"}, còn ${duration(left)}`;
   if (a.state === "dung" || left <= 0) return `Đóng quân ở ${where(...end)}`;
-  return `${foe ? `Đang tới đánh ${foe}` : `Đang tới ${where(...end)}`}, còn ${duration(left)}`;
+  return `${foe ? `Đang tới ${held ? "giữ" : a.lay === 0 ? "lấy sách ở" : "đánh"} ${foe}` : `Đang tới ${where(...end)}`}, còn ${duration(left)}`;
 }
 
 export function targetName(g: Game, id: number): string | null {
-  const army = g.armies.get(id), base = g.bases.get(id - 10_000), camp = g.camps.get(id);
-  return army ? (army.owner === g.me?.id ? "quân của bạn" : `quân ${army.name}`) : base ? (base.id === g.me?.id ? "tổng đàn của bạn" : `tổng đàn ${base.name}`) : camp ? `trại cấp ${camp.cap}` : null;
+  switch (kindOf(id)) {
+    case "quan": { const a = g.armies.get(id); return a ? (g.slotOf(a) !== null ? "quân của bạn" : `quân ${a.name}`) : null; }
+    case "nha": { const p = g.people.get(id - BASE_ID); return p ? (p[0] === g.me?.id ? "tổng đàn của bạn" : `tổng đàn ${p[1]}`) : null; }
+    case "trai": { const c = g.camps.get(id); return c ? `trại cấp ${c.cap}` : "trại sơn tặc"; }
+    case "diem": return siteInfo(id - POST_ID)?.name ?? null;
+  }
 }
 
 export const sectName = (s: keyof typeof SECTS | null): string => (s ? SECTS[s].name : "Sơn tặc");

@@ -260,7 +260,7 @@ export function botPlay(realm: Realm, id: number, now: number, rng: () => number
   for (const a of mine()) {
     const waiting = scrolling && scroll.phase === "dat" && a.state !== "ve" && dist(a.path.at(-1)!, scroll.place!) <= SCROLL.reach;
     const chasing = scrolling && scroll.phase === "mang" && a.muc === scroll.army;
-    if (a.state === "dung" ? !waiting : a.state === "di" && home && !waiting && !chasing) realm.recall(id, a.slot, now);
+    if (a.state === "dung" ? !waiting && a.muc === null : a.state === "di" && home && !waiting && !chasing) realm.recall(id, a.slot, now);
   }
   if (home && !scrolling) return;
 

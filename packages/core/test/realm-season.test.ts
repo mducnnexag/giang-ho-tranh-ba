@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  ARENA, BASE_ID, CAMP_ID, CAMP_SLOTS, CONFIG, MAP, NORMAL_RULES, REALM_ROWS, Realm, SEASON, advanceEconomy, campTroops, casualties, cellAt, countTroops, createRng, heroPrice, makeFighter, marchSpeed, nextArenaTime,
+  ARENA, BASE_ID, POST_ID, SITE_LIST, CAMP_ID, CAMP_SLOTS, CONFIG, MAP, NORMAL_RULES, noTroops, vnDay, REALM_ROWS, Realm, SEASON, advanceEconomy, campTroops, casualties, cellAt, countTroops, answerInvite, createGuild, createRng, heroPrice, makeFighter, marchSpeed, nextArenaTime,
   production, recruit, seasonMidnight, softened, train, trainTime, troopsOf, upgrade, vnAt, type Player, type Point, type RealmOptions, type SeasonRuleId, type SectId,
 } from "../src";
 
@@ -290,6 +290,9 @@ it("ngủ hay thức cũng ra kết quả giống hệt, qua cả mốc mùa và
   const o = { mua: { tocDo: SEASON.fast * 0.35 } }, start = vnAt(20_800, 19, 14), rng = createRng(3), N = 14;
   const { r: awake, p } = world(o, start, N);
   p.forEach((q) => { strong(q, 900); q.eco.kho = { luong: 9e5, go: 9e5, sat: 9e5 }; });
+  // Hai bang, mỗi bang năm người, để danh sơn, hội quân và kho bang cũng đi qua mốc mùa
+  for (let i = 1; i <= 10; i++) expect(i <= 2 ? awake.bang(start, (s) => createGuild(s, i, `Bang ${i}`, `B${i}`, start)) : awake.invite(1 + ((i - 1) % 2), `Người ${i}`, start) ?? awake.bang(start, (s) => answerInvite(s, i, 1 + ((i - 1) % 2), true, start))).toBeNull();
+  for (const h of Object.values(awake.sites)) h.guards = { left: noTroops(), day: vnDay(start) }; // không có lính gác thì mới tranh nhau được
   let sleepy = reload(awake, o, start);
   const seen = new Set<string>(), both = <T,>(f: (r: Realm) => T): T => { const a = f(awake); expect(f(sleepy)).toEqual(a); return a; };
   let now = start;
@@ -299,7 +302,9 @@ it("ngủ hay thức cũng ra kết quả giống hệt, qua cả mốc mùa và
     now = until;
     sleepy = reload(sleepy, o, now);
     const id = 1 + Math.floor(rng() * N), k = rng(), other = 1 + Math.floor(rng() * N), cp = Math.floor(rng() * 5);
-    if (k < 0.3) both((r) => r.march(id, 0, { muc: k < 0.15 ? BASE_ID + other : other * 8 }, now));
+    if (k < 0.1) both((r) => r.march(id, 0, { muc: POST_ID + SITE_LIST[Math.floor(k * 220)]!.id }, now));
+    else if (k < 0.12) both((r) => r.gather(id, 0, CAMP_ID + Math.floor(k * 1000), 3, now));
+    else if (k < 0.3) both((r) => r.march(id, 0, { muc: k < 0.2 ? BASE_ID + other : other * 8 }, now));
     else if (k < 0.45) both((r) => r.march(id, 0, { muc: CAMP_ID + Math.floor(k * 1000) % 116 }, now));
     else if (k < 0.55) both((r) => r.manage(id, now, (e) => upgrade(e, k < 0.5 ? "tong_dan" : "nong_trang", now)));
     else if (k < 0.65) both((r) => r.chooseSide(id, k < 0.6 ? "chinh" : "ta", now));
@@ -307,7 +312,9 @@ it("ngủ hay thức cũng ra kết quả giống hệt, qua cả mốc mùa và
     else if (k < 0.82) both((r) => r.arenaJoin(id, "khinh", now));
     else both((r) => r.arenaOrder(id, { loai: "cu_diem", id: cp }, now));
     expect(dump(sleepy, now)).toEqual(dump(awake, now));
+    for (const g of Object.values(awake.season!.bang)) if (g.diem) seen.add("bang có điểm");
+    if (Object.values(awake.sites).some((h) => h.guild !== null)) seen.add("có danh sơn");
   }
   expect(awake.season!.so).toBeGreaterThan(1);
-  for (const chu of ["Tuần 2:", "Tuần 4:", "Trận Na", "Luật mù", "Mùa 2 b"]) expect([...seen].join("|")).toContain(chu);
+  for (const chu of ["Tuần 2:", "Tuần 4:", "Trận Na", "Luật mù", "Mùa 2 b", "bang có điểm", "có danh sơn"]) expect([...seen].join("|")).toContain(chu);
 }, 60_000);
