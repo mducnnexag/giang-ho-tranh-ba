@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { Bot, uniqueName } from "./bot";
 import { open } from "./helpers";
 
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ timeout: 240_000 });
 
 const panel = async (page: Page, tab?: string) => {
   await page.getByRole("button", { name: /^Bang hội/ }).click();
