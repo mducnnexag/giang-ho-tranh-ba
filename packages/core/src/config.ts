@@ -47,6 +47,12 @@ export const CONFIG = {
     maxReduction: 0.3,
     /** Tuyệt kỹ của sơn tặc và lính gác */
     banditSkill: 5,
+    /** Tẩu hỏa nhập ma: khả năng xảy ra mỗi lần tung tuyệt kỹ, và phần quân tự mất */
+    backfire: { chance: 0.15, loss: 0.03 },
+    /** Hai quân cách nhau chừng này là đánh được */
+    reach: 2,
+    /** Rút khỏi trận thì chừng này mili giây chưa ai chặn lại được */
+    escapeMs: 15_000,
     /** Tỷ lệ trọng thương và chết: dẹp sơn tặc, giao tranh giữa đường, công thủ. Còn lại là nhẹ, về ngay */
     wounds: [
       { nang: 0.2, chet: 0 },
@@ -54,6 +60,56 @@ export const CONFIG = {
       { nang: 0.45, chet: 0.1 },
     ],
   },
+  trap: {
+    lifeMs: 8 * 3_600_000,
+    radius: 1.5,
+    damage: 0.04,
+    slow: 0.3,
+    slowMs: 20_000,
+    /** Đặt được trong tầm này quanh tổng đàn mình, hoặc quanh quân mình */
+    fromBase: 25,
+    fromArmy: 4,
+    /** Không đặt sát cửa nhà người khác */
+    fromOthers: 7,
+  },
+  scout: {
+    /** Ô mỗi giây. Thám tử dùng khinh công, đi thẳng */
+    speed: 2.5,
+    /** Phát hiện bẫy trong bán kính này quanh nơi do thám */
+    radius: 9,
+    max: 2,
+  },
+  camp: {
+    /** Số trại mỗi vùng, và cấp của từng trại */
+    levels: {
+      outer: [1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5],
+      inner: [4, 5, 5, 6, 6, 6, 7, 7, 8, 8],
+      center: [7, 8, 8, 9, 9, 9, 10, 10],
+    },
+    respawnMs: 10 * 60_000,
+    spacing: 7,
+    /** Quân theo 3 bậc ở mỗi cấp 1-10 */
+    troops: [
+      [120, 0, 0], [260, 0, 0], [450, 0, 0], [500, 200, 0], [500, 550, 0],
+      [300, 1200, 0], [0, 2000, 150], [0, 2000, 900], [0, 1500, 2300], [0, 1000, 4200],
+    ],
+    /** Từ trại thứ mấy trong ngày thì thưởng giảm, và còn bao nhiêu */
+    fullPerDay: 20,
+    afterThat: 0.3,
+    /** Thưởng cấp 1, mỗi cấp nhân thêm */
+    loot: { luong: 160, go: 160, sat: 95 },
+    lootGrowth: 1.5,
+    prestige: 3,
+    exp: 40,
+  },
+  siege: {
+    /** Bị phá thì mất tối đa chừng này phần tài nguyên ngoài kho */
+    plunder: 0.25,
+    shieldMs: 8 * 3_600_000,
+    /** Bên công cách tâm tổng đàn chừng này là đánh được */
+    reach: 5.5,
+  },
+  report: { keep: 20 },
 } as const;
 
 export const TROOP_IDS = ["quyen", "khinh", "am"] as const;
