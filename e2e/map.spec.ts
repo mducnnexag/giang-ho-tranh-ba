@@ -110,7 +110,7 @@ test.describe("điện thoại", () => {
 
   test("nút bấm đủ lớn và không tràn màn hình", async ({ page }) => {
     await open(page);
-    for (const b of await page.locator("#hud button").all()) {
+    for (const b of await page.locator("#hud button:visible").all()) {
       const r = (await b.boundingBox())!;
       expect(Math.round(r.height)).toBeGreaterThanOrEqual(44);
       expect(r.x >= 0 && r.y >= 0 && r.x + r.width <= 844 && r.y + r.height <= 390).toBe(true);

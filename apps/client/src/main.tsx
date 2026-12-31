@@ -5,7 +5,7 @@ import "@fontsource/be-vietnam-pro/latin-600.css";
 import "@fontsource/charm/vietnamese-700.css";
 import "@fontsource/charm/latin-700.css";
 import "./style.css";
-import { BASE_ID, CONFIG, HEROES, MAP, MARTIALS, autoMuster, type HeroId, type Point } from "@giang-ho/core";
+import { BASE_ID, CONFIG, HEROES, MAP, MARTIALS, autoMuster, isQuestDone, questCredits, type HeroId, type Point } from "@giang-ho/core";
 import type { ErrorCode, LuanView } from "@giang-ho/protocol";
 import { render } from "preact";
 import { Cues } from "./audio/cues";
@@ -18,6 +18,8 @@ import { errorText, type Net, type NetEvents, type Order } from "./net/net";
 import type { Place } from "./scene/labels";
 import { World } from "./scene/world";
 import { Hud, type Choice, type HudActions, type HudState } from "./ui/Hud";
+import { questTalk } from "./ui/economy-text";
+import { questPlace } from "./ui/SectPanel";
 import { duration } from "./ui/text";
 
 const DEMO = import.meta.env.VITE_OFFLINE === "1";
@@ -35,8 +37,8 @@ const invite = new URLSearchParams(location.hash.slice(1)).get("moi") ?? "";
 
 const state: HudState = {
   net: DEMO ? { status: "demo" } : { status: "connecting" },
-  game, now: Date.now(), view: null, stats: null, showStats: false, measuring: false, bench: null,
-  picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code, luan: null,
+  game, now: Date.now(), view: null, stats: null, measuring: false, bench: null,
+  picked: null, choices: [], nobody: null, panel: null, tab: "cong_trinh", look: null, sending: false, toast: null, showCode: null, invite, hasCode: !DEMO && !!account.code, luan: null,
 };
 const set = (patch: Partial<HudState>) => {
   if (patch.panel !== undefined && (patch.panel === "nam_bac") !== (state.panel === "nam_bac")) net?.watchArena(patch.panel === "nam_bac");
@@ -140,7 +142,6 @@ const actions: HudActions = {
   zoomTo: (l) => world.rig.goTo(l),
   zoomBy: (f) => world.rig.zoomBy(f),
   pick: (p) => world.pick(p),
-  toggleStats: () => set({ showStats: !state.showStats }),
   measure: async () => {
     world.pick(null);
     set({ measuring: true, bench: null });
@@ -201,7 +202,21 @@ const actions: HudActions = {
   openReports: () => set({ panel: state.panel === "bao_cao" ? null : "bao_cao" }),
   openSect: (tab) => {
     world.pick(null);
-    set({ panel: "mon_phai", tab });
+    set({ panel: "mon_phai", tab, look: null });
+  },
+  openSettings: () => {
+    if (state.panel === "cai_dat") return set({ panel: null });
+    world.pick(null);
+    set({ panel: "cai_dat" });
+  },
+  doQuest: () => {
+    const now = net!.now(), e = game.economy(now)!;
+    if (isQuestDone(e)) return questCredits(e, now) > 0 ? actions.sect.claim() : actions.openSect("ky_nhan");
+    toast(questTalk(e));
+    const to = questPlace(e);
+    if ("map" in to) return actions.sect.toMap(to.map);
+    actions.openSect(to.tab);
+    set({ look: to.look ?? null });
   },
   sect: {
     open: (tab) => set({ tab }),
@@ -302,7 +317,7 @@ async function start(): Promise<void> {
   sound.init();
   world = new World($<HTMLCanvasElement>("scene"), $("labels"));
   world.onView = (view) => set({ view });
-  world.onStats = (stats) => { state.stats = stats; if (state.showStats) set({}); };
+  world.onStats = (stats) => { state.stats = stats; if (state.panel === "cai_dat") set({}); };
   world.onPick = (picked) => {
     if (picked && state.panel) actions.closePanel();
     set({ picked });
