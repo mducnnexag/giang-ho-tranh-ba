@@ -6,14 +6,14 @@ import type { CameraRig } from "./camera";
 import type { Ground } from "./ground";
 import { hall, hallLite, hallTop, roofColor, TIERS, tierOf, type Tier } from "./houses";
 import type { Labels } from "./labels";
-import { Pool } from "./pool";
+import { Pool, reach } from "./pool";
 import type { Clearing } from "./scatter";
 import { paint } from "./shapes";
 
 /** Khoảng trống quanh tổng đàn, không có cây */
 const CLEAR = 4.2;
-/** Xa hơn mức này thì vẽ bản nhẹ, mắt thường khó thấy khác */
-const FULL = 58;
+/** Xa hơn mức này, hoặc ngoài chừng này nhà gần tâm nhìn nhất, thì vẽ bản nhẹ */
+const FULL = 58, FULL_MAX = 14;
 
 /** Mọi tổng đàn đang nhìn thấy. */
 export class Bases {
@@ -30,7 +30,7 @@ export class Bases {
   constructor(private readonly ground: Ground, private readonly labels: Labels, private readonly onMoved: (points: Clearing[]) => void) {
     const mat = withAtmosphere(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { tint: true });
     const make = (shape: typeof hall, cap: number) => Object.fromEntries(SECT_IDS.map((s) => [s, TIERS.map((t) => new Pool(shape(s, t), mat, cap))])) as Record<SectId, Pool[]>;
-    this.near = make(hall, 40);
+    this.near = make(hall, FULL_MAX + 2);
     this.far = make(hallLite, CONFIG.world.maxPlayers + 10);
     this.ring = new Pool(paint(new THREE.RingGeometry(3.75, 4.15, 36).rotateX(-Math.PI / 2), 0xffffff), withAtmosphere(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), { tint: true }), 1);
     this.pools = [...SECT_IDS.flatMap((s) => [...this.near[s], ...this.far[s]]), this.ring];
@@ -58,11 +58,12 @@ export class Bases {
     const near = rig.level === "near";
     // Nhìn càng xa thì nhà càng được phóng to, để luôn nhận ra được
     const scale = near ? 1 : THREE.MathUtils.clamp(rig.distance / 170, 1, 2);
+    const c = rig.target, sharp = rig.distance < FULL ? reach(this.items, c, FULL_MAX) : -1;
     for (const p of this.pools) p.begin();
     for (const b of this.items) {
       this.sphere.center.set(b.x, b.y, b.z);
       if (!frustum.intersectsSphere(this.sphere)) continue;
-      (rig.distance < FULL ? this.near : this.far)[b.sect][b.tier]!.add(b.x, b.y, b.z, 0, scale, roofColor(b.sect));
+      ((b.x - c.x) ** 2 + (b.z - c.z) ** 2 <= sharp ? this.near : this.far)[b.sect][b.tier]!.add(b.x, b.y, b.z, 0, scale, roofColor(b.sect));
       if (b.mine) this.ring.add(b.x, b.y + 0.32, b.z, 0, scale, 0xffe9a8);
     }
     for (const p of this.pools) p.end();

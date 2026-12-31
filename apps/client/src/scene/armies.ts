@@ -9,7 +9,7 @@ import type { Ground } from "./ground";
 import { campRadius, campTop, hallTop, tierOf } from "./houses";
 import type { Labels } from "./labels";
 import { blow, Crowd, footShadows, manMaterial, SOLDIERS, type Hero, type Models, type Soldier } from "./models";
-import { Pool } from "./pool";
+import { Pool, reach } from "./pool";
 import { Routes, type Route } from "./routes";
 import { merge, paint } from "./shapes";
 
@@ -20,8 +20,8 @@ const COLS = 3, ROWS = 4, GAP = 0.72;
 
 /** Gần hơn mức này thì vẽ model đầy đủ và hiệp khách, xa hơn thì dùng bản nhẹ */
 const FULL_MEN = 50, FULL_HERO = 64;
-/** Số đạo quân nhiều nhất được vẽ đủ 12 người, và số hiệp khách cùng lúc */
-const SQUADS = 40, HEROES_MAX = 10;
+/** Số đạo quân vẽ đủ 12 người, số đạo trong đó dùng model đầy đủ, số trại có sơn tặc đầy đủ, số hiệp khách cùng lúc. Ưu tiên gần tâm nhìn. */
+const SQUADS = 40, SHARP = 17, DENS = 5, HEROES_MAX = 8;
 /** Chủ tướng đứng trước hàng đầu, cứ chừng này giây lại ra một đòn */
 const LEAD = 2.35, HERO_BEAT = 1.7;
 
@@ -69,7 +69,7 @@ export class Armies {
     this.routes = new Routes(ground);
     const mat = manMaterial(), crowds = (key: "near" | "lite", cap: number) => Object.fromEntries(SOLDIERS.map((k) => [k, new Crowd(models.men[k][key], mat, cap)])) as Record<Soldier, Crowd>;
     const cloth = withAtmosphere(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), { tint: true });
-    this.full = crowds("near", SQUADS * COLS * ROWS);
+    this.full = crowds("near", (SHARP + 3) * COLS * ROWS);
     this.lite = crowds("lite", SQUADS * COLS * ROWS + 200);
     this.shadows = footShadows((SQUADS + 20) * COLS * ROWS);
     this.flags = new Pool(flag(), cloth, 220);
@@ -141,8 +141,9 @@ export class Armies {
     const near = rig.level === "near", far = rig.level === "far";
     const d = rig.distance, time = env.uTime.value;
     const flagScale = Math.max(1.15, d * 0.0155), manScale = near ? 1.25 : Math.max(1.25, d * 0.021);
-    const men = d < FULL_MEN ? this.full : this.lite;
-    let squads = 0, heroes = 0;
+    const o = rig.target, seen = [...this.at.values()].flatMap((m) => (m.pos.y > -100 ? [m.pos] : [])), full = d < FULL_MEN;
+    const sharp = full ? reach(seen, o, SHARP) : -1, whole = near ? reach(seen, o, SQUADS) : -1, led = near && d < FULL_HERO ? reach(seen, o, HEROES_MAX) : -1;
+    let heroes = 0;
     for (const p of this.pools) p.begin();
     for (const l of this.leads.values()) l.on = false;
     for (const a of game.armies.values()) {
@@ -175,23 +176,23 @@ export class Armies {
       const show = b ? THREE.MathUtils.smoothstep(Math.hypot(b.x - p.x, b.z - p.z), CONFIG.base.radius * 0.6, CONFIG.base.radius * 1.15) : 1;
       if (show < 0.02) continue;
       const color = SECTS[a.sect].color, moving = a.path.length > 1 && now < arrivalTime(a);
-      const cos = Math.cos(m.turn), sin = Math.sin(m.turn);
+      const cos = Math.cos(m.turn), sin = Math.sin(m.turn), off = (p.x - o.x) ** 2 + (p.z - o.z) ** 2, men = (off <= sharp ? this.full : this.lite)[a.sect];
       const put = (along: number, side: number, i: number) => {
         // Đang đánh thì từng người lấy đà, lao lên bổ xuống rồi lùi lại
         const [arm, lunge] = foe ? blow((time * 0.85 + i * 0.377) % 1) : [0, 0], phase = time * 7 + i * 1.9;
         along += lunge * 0.5 * manScale;
         const x = p.x + cos * along - sin * side, z = p.z + sin * along + cos * side;
         const floor = this.ground.at(x, z), hop = moving ? Math.abs(Math.cos(phase)) * 0.06 * manScale : Math.max(0, Math.sin(time * 1.6 + i)) * 0.02;
-        men[a.sect].add(x, floor + hop, z, -m.turn, manScale * show, color, phase, moving ? 1 : 0, arm);
+        men.add(x, floor + hop, z, -m.turn, manScale * show, color, phase, moving ? 1 : 0, arm);
         this.shadows.add(x, floor, z, 0, manScale * show, WHITE);
       };
-      if (near && a.tuong && d < FULL_HERO && heroes < HEROES_MAX && this.lead(a.id, a.tuong, p.x + cos * LEAD, p.z + sin * LEAD, m.turn, manScale * show, foe ? "danh" : moving ? "chay" : "dung", time, dt)) heroes++;
-      if (near && squads++ < SQUADS) for (let i = 0; i < Math.max(1, Math.ceil(COLS * ROWS * left)); i++) put(((ROWS - 1) / 2 - Math.floor(i / COLS)) * GAP * 1.15, ((i % COLS) - 1) * GAP, i);
-      else if (!near && !far) for (let i = 0; i < 3; i++) put((i === 1 ? 0.5 : -0.4) * manScale, (i - 1) * 0.62 * manScale, i);
+      if (a.tuong && (off <= led || (mine && led > 0)) && heroes < HEROES_MAX + 2 && this.lead(a.id, a.tuong, p.x + cos * LEAD, p.z + sin * LEAD, m.turn, manScale * show, foe ? "danh" : moving ? "chay" : "dung", time, dt)) heroes++;
+      if (off <= whole) for (let i = 0; i < Math.max(1, Math.ceil(COLS * ROWS * left)); i++) put(((ROWS - 1) / 2 - Math.floor(i / COLS)) * GAP * 1.15, ((i % COLS) - 1) * GAP, i);
+      else if (!far) for (let i = 0; i < 3; i++) put((i === 1 ? 0.5 : -0.4) * manScale, (i - 1) * 0.62 * manScale, i);
       this.flags.add(p.x, y, p.z, 0, flagScale * size * show, color);
       if (mine || a.id === this.selected) this.rings.add(p.x, y + 0.15, p.z, 0, near ? 1 : manScale * (far ? 0.75 : 0.8), a.id === this.selected ? 0xffd86b : MINE);
     }
-    if (near) this.bandits(game, now, manScale, time, frustum, men.son_tac);
+    if (near) this.bandits(game, now, manScale, time, frustum, full ? reach(game.camps.values(), o, DENS) : -1, o);
     this.rest(game);
     this.fights(game, now, w, h);
     this.effects.update(performance.now(), rig);
@@ -231,12 +232,13 @@ export class Armies {
   }
 
   /** Vài tên sơn tặc đứng quanh trại. Bị đánh thì xông ra. */
-  private bandits(game: Game, now: number, scale: number, time: number, frustum: THREE.Frustum, men: Crowd): void {
+  private bandits(game: Game, now: number, scale: number, time: number, frustum: THREE.Frustum, sharp: number, o: THREE.Vector3): void {
     for (const c of game.camps.values()) {
       if (c.tu > now) continue;
       const y = this.ground.at(c.x, c.z), fight = game.battles.get(c.id), foe = fight?.[1] != null ? Armies.spot(game, fight[1], now) : null;
       this.sphere.center.set(c.x, y, c.z);
       if (!frustum.intersectsSphere(this.sphere)) continue;
+      const men = ((c.x - o.x) ** 2 + (c.z - o.z) ** 2 <= sharp ? this.full : this.lite).son_tac;
       const n = Math.min(6, 2 + Math.ceil(c.cap / 2)), out = foe ? Math.atan2(foe[1] - c.z, foe[0] - c.x) : 0.9 + (c.id % 5) * 0.35;
       for (let i = 0; i < Math.ceil(n * (fight?.[2] ?? 1)); i++) {
         const [arm, lunge] = foe ? blow((time * 0.85 + i * 0.41) % 1) : [0, 0];

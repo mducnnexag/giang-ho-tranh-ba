@@ -1,6 +1,7 @@
 import { HEROES, SECTS, TIER_NAMES, TROOPS, TROOP_IDS, armyCapacity, autoMuster, type HeroId, type Muster as Draft, type Tiers } from "@giang-ho/core";
 import { useState } from "preact/hooks";
 import type { Game } from "../game/game";
+import { Portrait } from "./Portrait";
 import { num, sum } from "./text";
 
 /** Chọn quân trước khi xuất phát: một hệ, số người mỗi bậc, hai hiệp khách. */
@@ -43,12 +44,12 @@ export function MusterDialog({ g, now, verb, onGo, onClose }: { g: Game; now: nu
       })}
       <div class="fields">
         {(["Chủ tướng", "Người đồng hành"] as const).map((name, i) => (
-          <label key={name}>{name}
+          <div class="with-portrait" key={name}><Portrait id={m.tuong[i]!} small /><label>{name}
             <select value={m.tuong[i] ?? ""} onChange={(ev) => hero(i as 0 | 1, ev.currentTarget.value)}>
               <option value="">Không có</option>
               {e.hiepKhach.map((h) => <option key={h.id} value={h.id} disabled={busy.has(h.id)}>{HEROES[h.id].name}, cấp {h.cap}{busy.has(h.id) ? " (đang đi)" : ""}</option>)}
             </select>
-          </label>
+          </label></div>
         ))}
       </div>
       <button type="button" class="solid" disabled={!total} onClick={() => onGo(m)}>{verb}<small>{num(total)} / {num(room)} người</small></button>

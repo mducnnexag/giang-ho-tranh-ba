@@ -41,3 +41,13 @@ export class Pool {
     }
   }
 }
+
+/**
+ * Bình phương khoảng cách tới vật thứ k gần tâm nhìn nhất. Vật xa hơn mức này thì vẽ bản nhẹ,
+ * nhờ vậy dù bản đồ đông tới đâu, số tam giác vẫn có giới hạn trên.
+ */
+export function reach(points: Iterable<{ x: number; z: number }>, center: { x: number; z: number }, k: number): number {
+  const d: number[] = [];
+  for (const p of points) d.push((p.x - center.x) ** 2 + (p.z - center.z) ** 2);
+  return d.length <= k ? Infinity : d.sort((a, b) => a - b)[k - 1]!;
+}
