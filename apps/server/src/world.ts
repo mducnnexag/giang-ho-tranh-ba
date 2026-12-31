@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
-import { REALM_ROWS, Realm, type Area } from "@giang-ho/core";
-import { PING, PONG, PROTOCOL_VERSION, applyOrder, meView, parseClientMessage, snapshot, updates, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
+import { Realm, SERVER_ROW, type Area } from "@giang-ho/core";
+import { PING, PONG, PROTOCOL_VERSION, applyOrder, guildmatesOnline, meView, parseClientMessage, snapshot, updates, welcome, type ClientMessage, type ErrorCode, type ServerMessage } from "@giang-ho/protocol";
 import { Bucket, savePeriod, today, type DayCount } from "./guard";
 import type { Env } from "./index";
 
@@ -12,8 +12,8 @@ interface Session {
   o?: Area;
 }
 
-/** Dòng lưu trữ riêng của máy chủ, ngay sau các dòng của Realm */
-const META_ROW = REALM_ROWS;
+/** Dòng lưu trữ riêng của máy chủ. Realm chừa sẵn dòng này */
+const META_ROW = SERVER_ROW;
 interface Meta {
   muoi: string;
   dem?: DayCount;
@@ -98,7 +98,7 @@ export class World extends DurableObject<Env> {
     else {
       if (s.phien) this.realm.markDone(s.id, s.phien, m.n);
       // Người ra lệnh thấy quân mình đi ngay, không chờ nhịp gửi chung cho mọi người
-      for (const u of updates(this.realm, s.id, s.o ?? null)) this.send(ws, u);
+      for (const u of updates(this.realm, s.id, s.o ?? null, this.online())) this.send(ws, u);
       this.send(ws, { t: "xong", n: m.n });
     }
     this.settle();
@@ -136,15 +136,17 @@ export class World extends DurableObject<Env> {
       this.save(); // tài khoản mới thì ghi ngay, không chờ nhịp
     }
     this.enter(ws, { ...s, id: p.id }, m.n);
-    this.settle();
   }
 
   /** Gắn kết nối với người chơi rồi chào. */
   private enter(ws: WebSocket, s: Session, n: number): void {
     ws.serializeAttachment(s);
-    this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: this.online(), thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id) });
-    if (s.id !== undefined) this.send(ws, { t: "baoCao", bao: this.realm.reports.get(s.id) ?? [] });
+    if (s.id !== undefined) this.realm.seen(s.id, Date.now());
+    const online = this.online();
+    this.send(ws, { t: "chao", n, gioMayChu: Date.now(), phienBan: PROTOCOL_VERSION, online: online.size, thucTu: this.born, toi: s.id === undefined ? null : meView(this.realm, s.id) });
+    if (s.id !== undefined) for (const m of welcome(this.realm, s.id, online)) this.send(ws, m);
     this.castOnline(ws);
+    this.settle();
   }
 
   override async webSocketClose(ws: WebSocket): Promise<void> {
@@ -171,6 +173,10 @@ export class World extends DurableObject<Env> {
 
   /** Sau mỗi thay đổi: hẹn báo tin, hẹn ghi ổ đĩa, đặt lại báo thức. */
   private settle(): void {
+    if (this.realm.urgent) {
+      this.realm.urgent = false;
+      this.save();
+    }
     if (!this.realm.news.empty && !this.castTimer) {
       const wait = Math.max(0, this.lastCast + BROADCAST_MS - Date.now());
       if (wait) this.castTimer = setTimeout(() => this.cast(), wait);
@@ -221,29 +227,33 @@ export class World extends DurableObject<Env> {
     this.castTimer = undefined;
     if (this.realm.news.empty) return;
     this.lastCast = Date.now();
+    const online = this.online();
     for (const ws of this.ctx.getWebSockets()) {
       const s = ws.deserializeAttachment() as Session | null;
       if (s?.id === undefined) continue;
-      for (const m of updates(this.realm, s.id, s.o ?? null)) this.send(ws, m);
+      for (const m of updates(this.realm, s.id, s.o ?? null, online)) this.send(ws, m);
     }
     this.realm.news.clear();
   }
 
-  /** Số người chơi đang online. Một người mở nhiều cửa sổ chỉ tính một. */
-  private online(leaving?: WebSocket): number {
+  /** Những người chơi đang online. Một người mở nhiều cửa sổ chỉ tính một. */
+  private online(leaving?: WebSocket): Set<number> {
     const ids = new Set<number>();
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === leaving || ws.readyState !== WebSocket.OPEN) continue;
       const id = (ws.deserializeAttachment() as Session | null)?.id;
       if (id !== undefined) ids.add(id);
     }
-    return ids.size;
+    return ids;
   }
 
   private castOnline(except: WebSocket): void {
     // Người vừa vào vẫn được tính, người vừa rời thì không
     const online = this.online(except.readyState === WebSocket.OPEN ? undefined : except);
-    for (const ws of this.ctx.getWebSockets()) if (ws !== except) this.send(ws, { t: "online", online });
+    for (const ws of this.ctx.getWebSockets()) {
+      const id = (ws.deserializeAttachment() as Session | null)?.id;
+      if (ws !== except) this.send(ws, { t: "online", online: online.size, cungBang: id === undefined ? [] : guildmatesOnline(this.realm, id, online) });
+    }
   }
 
   private fail(ws: WebSocket, n: number | null, ma: ErrorCode): void {

@@ -1,8 +1,9 @@
-import { cancelUpgrade, claimQuest, heal, recruit, swapQuest, train, upgrade, type BuildingId, type HeroId, type Muster, type Realm } from "@giang-ho/core";
+import { answerInvite, answerRequest, cancelRequest, cancelUpgrade, claimQuest, createGuild, disbandGuild, heal, kickMember, leaveGuild, recruit, requestJoin, setRole, swapQuest, train, transferLeader, upgrade, type BuildingId, type HeroId, type Muster, type Realm } from "@giang-ho/core";
 import type { ErrorCode, OrderMessage } from "./index";
 
 /** Thi hành một lệnh. Dùng chung cho máy chủ thật và bản chơi thử, nên hai bên luôn cùng một luật. */
 export function applyOrder(r: Realm, me: number, m: OrderMessage, now: number): ErrorCode | null {
+  r.seen(me, now);
   switch (m.t) {
     case "hanhQuan": return r.march(me, m.doi, m.dich, now, m.quan as Muster | undefined);
     case "rutQuan": return r.recall(me, m.doi, now);
@@ -15,5 +16,23 @@ export function applyOrder(r: Realm, me: number, m: OrderMessage, now: number): 
     case "nhanThuong": return r.manage(me, now, (e) => claimQuest(e, now));
     case "doiViec": return r.manage(me, now, (e) => swapQuest(e, now));
     case "chieuMo": return r.manage(me, now, (e) => recruit(e, m.id as HeroId, now));
+    case "lapBang": return r.bang(now, (s) => createGuild(s, me, m.ten, m.tat, now));
+    case "xinBang": return r.bang(now, (s) => requestJoin(s, me, m.bang, now));
+    case "huyXin": return r.bang(now, (s) => cancelRequest(s, me, m.bang));
+    case "traLoiMoi": return r.bang(now, (s) => answerInvite(s, me, m.bang, m.nhan, now));
+    case "duyetDon": return r.bang(now, (s) => answerRequest(s, me, m.ai, m.nhan, now));
+    case "moiVao": return r.invite(me, m.ten, now);
+    case "datChuc": return r.bang(now, (s) => setRole(s, me, m.ai, m.chuc));
+    case "nhuongChuc": return r.bang(now, (s) => transferLeader(s, me, m.ai));
+    case "duoi": return r.bang(now, (s) => kickMember(s, me, m.ai));
+    case "roiBang": return r.bang(now, (s) => leaveGuild(s, me, now));
+    case "tanBang": return r.bang(now, (s) => disbandGuild(s, me));
+    case "nhoGiup": return r.askHelp(me, m.ct as BuildingId, now);
+    case "giup": return r.help(me, m.viec, now);
+    case "noi": return r.talk(me, m.kenh, m.chu, now);
+    case "hoiQuan": return r.gather(me, m.doi, m.muc, m.phut, now);
+    case "gopQuan": return r.joinRally(me, m.doi, m.id, now);
+    case "rutHoi": return r.quitRally(me, m.id, now);
+    case "mucThu": return r.setRate(me, m.diem, m.phan, now);
   }
 }

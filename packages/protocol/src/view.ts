@@ -1,4 +1,4 @@
-import { BASE_ID, armyInArea, countTroops, kindOf, pointInArea, troopsOf, type Area, type Army, type ArmyState, type Camp, type Economy, type HeroId, type Point, type Realm, type Report, type Scout, type SectId, type Tiers, type TroopId } from "@giang-ho/core";
+import { BASE_ID, armyInArea, chatFor, countTroops, guildList, guildOf, kindOf, memberOf, nightView, pointInArea, ralliesOf, roleCan, troopsOf, type Area, type Army, type ArmyState, type Camp, type ChatLine, type Economy, type Guild, type GuildBrief, type HelpJob, type HeroId, type NightView, type Point, type Rally, type Realm, type Report, type Scout, type SectId, type SitesState, type Tiers, type TroopId } from "@giang-ho/core";
 import type { ErrorCode } from "./index";
 
 /** Chọn ra đúng những gì một người được thấy. Dùng chung cho máy chủ thật và bản chơi thử. */
@@ -48,6 +48,23 @@ export interface ArmyView {
   /** Quân của mình: con số chính xác theo bậc, và người đồng hành */
   quan?: Tiers;
   dong?: HeroId | null;
+  /** Hội quân có phần của mình: ai góp đạo quân số mấy */
+  doi?: [owner: number, slot: number][];
+  /** Quân của mình đi lấy tàn quyển: 0 = đang trên đường, còn lại = giờ lấy xong */
+  lay?: number;
+}
+
+/** Danh bạ: tên, phái, chỗ ở và bang của mọi người. Chỉ gồm thứ ai phóng nhỏ bản đồ cũng thấy */
+export type PersonView = [id: number, name: string, sect: SectId, x: number, z: number, bang: number | null];
+
+/** Phần bang hội của riêng một người. bang = null là chưa vào bang nào */
+export interface GuildView {
+  /** Đơn xin và lời mời chỉ gửi cho người có quyền duyệt */
+  bang: Guild | null;
+  nho: HelpJob[];
+  hoi: Rally[];
+  /** Người cùng bang đang online. Người ngoài bang thì không cho biết */
+  online: number[];
 }
 
 export interface TrapView { id: number; x: number; z: number; het: number; cuaToi: boolean }
@@ -59,13 +76,22 @@ export type BattleView = [id: number, muc: number | null, con: number, noi: numb
 export type ServerMessage =
   /** thucTu = máy chủ thức dậy lúc nào, để biết nó có ngủ giữa chừng không */
   | { t: "chao"; n: number; gioMayChu: number; phienBan: number; online: number; thucTu: number; toi: Me | null }
-  | { t: "online"; online: number }
+  | { t: "online"; online: number; cungBang: number[] }
   /** Toàn bộ những gì có trong vùng đang nhìn, thay cho dữ liệu cũ. Đồ của mình thì luôn có */
   | { t: "khuVuc"; nha: BaseView[]; quan: ArmyView[]; trai: Camp[]; bay: TrapView[]; tran: BattleView[] }
   | { t: "thayDoi"; nha?: BaseView[]; quan?: ArmyView[]; trai?: Camp[]; bay?: TrapView[]; xoa?: number[]; tran?: BattleView[] }
   /** Kinh tế, bảo hộ của mình vừa đổi. Client tự chạy economy.ts để đếm giờ từ đây */
   | { t: "toi"; toi: Me }
   | { t: "baoCao"; bao: Report[] }
+  | ({ t: "bang" } & GuildView)
+  | { t: "dsBang"; ds: GuildBrief[] }
+  /** Người mới, người vừa dời nhà hoặc vừa đổi bang */
+  | { t: "nguoi"; ds: PersonView[] }
+  /** Tin chat mới. moi = true thì thay hết những kênh có trong tin này */
+  | { t: "tin"; theGioi?: readonly ChatLine[]; bang?: readonly ChatLine[]; moi?: true }
+  /** Danh sơn, cửa ải vừa đổi */
+  | { t: "diem"; diem: SitesState }
+  | { t: "dem"; dem: NightView }
   | { t: "xong"; n: number }
   | { t: "loi"; n: number | null; ma: ErrorCode };
 
@@ -89,13 +115,14 @@ export const roughly = (n: number): [number, number] => {
 function armyView(r: Realm, a: Army, me: number): ArmyView {
   const lead = a.phan[0]!, p = r.players.get(a.owner)!, mine = a.phan.some((x) => x.owner === me);
   const base = { id: a.id, owner: a.owner, slot: a.slot, name: p.name, sect: p.sect, state: a.state, path: a.path, t0: a.t0, speed: a.speed, he: lead.he, muc: a.muc, thua: a.thua, tuong: lead.tuong[0] };
-  if (mine) return { ...base, quan: a.phan.reduce<Tiers>((s, x) => [s[0] + x.quan[0], s[1] + x.quan[1], s[2] + x.quan[2]], [0, 0, 0]), dong: lead.tuong[1] };
+  if (mine) return { ...base, quan: a.phan.reduce<Tiers>((s, x) => [s[0] + x.quan[0], s[1] + x.quan[1], s[2] + x.quan[2]], [0, 0, 0]), dong: lead.tuong[1],
+    ...(a.phan.length > 1 && { doi: a.phan.map((x): [number, number] => [x.owner, x.slot]) }), ...(a.lay && { lay: r.night.grabs.find((g) => g.army === a.id)?.done ?? 0 }) };
   return { ...base, khoang: roughly(a.phan.reduce((s, x) => s + countTroops(troopsOf(x.he, x.quan)), 0)) };
 }
 
-/** Mục tiêu này là của mình: tổng đàn mình hoặc quân mình */
+/** Mục tiêu này là của mình: tổng đàn mình, quân có phần mình, hoặc danh sơn bang mình giữ */
 const isMine = (r: Realm, me: number, id: number | null): boolean =>
-  id !== null && (id === BASE_ID + me || (kindOf(id) === "quan" && r.armies.get(id)?.owner === me));
+  id !== null && (id === BASE_ID + me || (kindOf(id) === "quan" && !!r.armies.get(id)?.phan.some((p) => p.owner === me)) || r.holds(me, id));
 
 /** Thấy quân trong vùng nhìn, quân mình ở bất cứ đâu, và quân đang kéo tới đánh mình. */
 const seesArmy = (r: Realm, a: Army, me: number, area: Area | null): boolean =>
@@ -111,6 +138,35 @@ function battleViews(r: Realm, me: number, area: Area | null): BattleView[] {
     .map((b) => [b.id, b.muc, round(b.f.n / b.f.n0), round(Math.min(1, b.f.noi / 1000)), r.news.chieu.has(b.id) ? 1 : 0]);
 }
 
+export const personView = (r: Realm, id: number): PersonView => {
+  const p = r.players.get(id)!;
+  return [id, p.name, p.sect, p.base[0], p.base[1], r.guildId(id)];
+};
+
+export const guildmatesOnline = (r: Realm, me: number, online: ReadonlySet<number>): number[] => guildOf(r.guilds, me)?.members.filter((m) => online.has(m.id)).map((m) => m.id) ?? [];
+
+export function guildView(r: Realm, me: number, online: ReadonlySet<number>): ServerMessage & { t: "bang" } {
+  const g = guildOf(r.guilds, me), role = memberOf(r.guilds, me)?.role, open = !!role && roleCan(role, "duyet");
+  return {
+    t: "bang", bang: g && { ...g, requests: open ? g.requests : [], invites: open ? g.invites : [] },
+    nho: g ? r.guilds.help.filter((h) => h.guild === g.id) : [], hoi: g ? ralliesOf(r.rallies, g.id) : [], online: guildmatesOnline(r, me, online),
+  };
+}
+
+/** Mọi thứ không theo vùng nhìn, gửi một lần ngay sau lời chào. */
+export function welcome(r: Realm, me: number, online: ReadonlySet<number>): ServerMessage[] {
+  const guild = r.guildId(me);
+  return [
+    { t: "nguoi", ds: [...r.players.keys()].map((id) => personView(r, id)) },
+    guildView(r, me, online),
+    { t: "dsBang", ds: guildList(r.guilds, me) },
+    { t: "tin", moi: true, theGioi: chatFor(r.chat, null).the_gioi, bang: chatFor(r.chat, guild).bang },
+    { t: "diem", diem: r.sites },
+    { t: "dem", dem: nightView(r.night) },
+    { t: "baoCao", bao: r.reports.get(me) ?? [] },
+  ];
+}
+
 export function snapshot(r: Realm, me: number, area: Area | null): ServerMessage {
   return {
     t: "khuVuc",
@@ -123,7 +179,7 @@ export function snapshot(r: Realm, me: number, area: Area | null): ServerMessage
 }
 
 /** Những tin một người cần nhận sau lần thay đổi vừa rồi. Rỗng nếu không có gì liên quan tới họ. */
-export function updates(r: Realm, me: number, area: Area | null): ServerMessage[] {
+export function updates(r: Realm, me: number, area: Area | null, online: ReadonlySet<number> = new Set()): ServerMessage[] {
   const news = r.news, out: ServerMessage[] = [], quan: ArmyView[] = [], xoa: number[] = [];
   for (const id of news.quan) {
     const a = r.armies.get(id);
@@ -144,5 +200,16 @@ export function updates(r: Realm, me: number, area: Area | null): ServerMessage[
   if (news.toi.has(me)) out.push({ t: "toi", toi: meView(r, me) });
   const bao = news.baoCao.filter(([id]) => id === me).map(([, b]) => b);
   if (bao.length) out.push({ t: "baoCao", bao });
+  const people = new Set([...news.nha, ...news.doiBang]), guild = r.guildId(me);
+  if (people.size) out.push({ t: "nguoi", ds: [...people].map((id) => personView(r, id)) });
+  if (news.bang.has(me)) out.push(guildView(r, me, online));
+  if (news.dsBang.has(me)) out.push({ t: "dsBang", ds: guildList(r.guilds, me) });
+  // Vừa vào bang thì nhận cả kênh bang, vừa rời thì kênh bang trống
+  const joined = news.doiBang.has(me);
+  if (joined) out.push({ t: "tin", moi: true, bang: chatFor(r.chat, guild).bang });
+  const theGioi = news.tin.filter((x) => x.bang === null).map((x) => x.dong), bang = joined || guild === null ? [] : news.tin.filter((x) => x.bang === guild).map((x) => x.dong);
+  if (theGioi.length || bang.length) out.push({ t: "tin", ...(theGioi.length && { theGioi }), ...(bang.length && { bang }) });
+  if (news.diem.size) out.push({ t: "diem", diem: Object.fromEntries([...news.diem].map((id) => [id, r.sites[id]!])) });
+  if (news.dem) out.push({ t: "dem", dem: nightView(r.night) });
   return out;
 }
