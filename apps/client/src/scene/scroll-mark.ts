@@ -67,7 +67,7 @@ export class ScrollMark {
     this.book.rotation.set(rig.controls.getPolarAngle() - Math.PI / 2, 0, Math.sin(t * 0.9) * 0.12);
     this.top.set(x, this.group.position.y + lift + 1.5 * big, z);
     const place: Place = s.phase === "mang" ? { type: "army", id: s.army! } : s.phase === "giu" ? { type: "base", id: s.owner! } : { type: "ground", x, z };
-    this.labels.set("sach", { place, text: this.text(game), kind: "scroll", pos: this.top, levels: waiting ? ["near", "mid"] : ["near", "mid", "far"], rank: 0 });
+    this.labels.set("sach", { place, text: this.text(game), icon: "sk-bi-kip", kind: "scroll", pos: this.top, levels: waiting ? ["near", "mid"] : ["near", "mid", "far"], rank: 0 });
   }
 
   private text(game: Game): string {

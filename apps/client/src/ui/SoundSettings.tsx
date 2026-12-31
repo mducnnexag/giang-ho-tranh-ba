@@ -28,7 +28,7 @@ export function SoundSettings() {
       <h3>Âm thanh</h3>
       {slider("Nhạc nền", "music")}
       {slider("Hiệu ứng", "effects")}
-      <button type="button" class="ghost" onClick={() => change(() => sound.toggle())}>{now.on ? "Tắt âm thanh" : "Bật âm thanh"}</button>
+      <button type="button" class="nut" onClick={() => change(() => sound.toggle())}>{now.on ? "Tắt âm thanh" : "Bật âm thanh"}</button>
     </div>
   );
 }

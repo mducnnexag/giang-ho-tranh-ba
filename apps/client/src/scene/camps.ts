@@ -52,7 +52,7 @@ export class Camps {
     for (const c of live) {
       const key = `camp${c.id}`;
       keep.add(key);
-      this.labels.set(key, { place: { type: "camp", id: c.id }, text: `Trại cấp ${c.cap}`, kind: "camp", pos: new THREE.Vector3(c.x, this.ground.at(c.x, c.z) + campTop(c.cap), c.z), levels: ["near"], rank: 70 });
+      this.labels.set(key, { place: { type: "camp", id: c.id }, text: "", badge: { cap: c.cap, loai: "trai" }, kind: "camp", pos: new THREE.Vector3(c.x, this.ground.at(c.x, c.z) + campTop(c.cap), c.z), levels: ["near"], rank: 70 });
     }
     this.labels.prune("camp", keep);
     this.onMoved(live.map((c) => opening(c.x, c.z, campRadius(c.cap) + 1, 2.4)));

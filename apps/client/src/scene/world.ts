@@ -9,6 +9,7 @@ import { CameraRig, type ZoomLevel } from "./camera";
 import { Camps } from "./camps";
 import { Ground } from "./ground";
 import { GuildMarks } from "./guild-marks";
+import { campRadius, campTop, hallRing, hallTop, tierOf } from "./houses";
 import { Models } from "./models";
 import { Labels, type Place } from "./labels";
 import { createLandmarks } from "./landmarks";
@@ -56,6 +57,8 @@ export class World {
   onPick: (p: Place | null) => void = () => {};
   /** Vùng đang nhìn vừa đổi */
   onArea: (a: Area) => void = () => {};
+  /** Gọi sau mỗi khung hình, để giao diện bám theo bản đồ */
+  onFrame: () => void = () => {};
   private game: Game | null = null;
   private now: () => number = Date.now;
   private armies!: Armies;
@@ -135,6 +138,27 @@ export class World {
     return m && m.pos.y > -100 ? { x: m.pos.x, z: m.pos.z } : null;
   }
 
+  /** Nơi này ở đâu trên màn hình: chân, vòng tròn ôm quanh chân rộng bao nhiêu điểm ảnh, và đỉnh cao tới đâu. */
+  spot(p: Place): { x: number; y: number; r: number; top: number } | null {
+    const g = this.game, find = (list: readonly { id: number; x: number; z: number }[]) => list.find((k) => "id" in p && k.id === p.id), far = this.rig.level === "near" ? 1 : THREE.MathUtils.clamp(this.rig.distance / 170, 1, 2);
+    let at: { x: number; z: number } | null | undefined, reach = 0, high = 0;
+    switch (p.type) {
+      case "ground": at = p; reach = 1.1; break;
+      case "region": at = find(MAP.regions); break;
+      case "site": at = find(MAP.sites); reach = 4; high = 6; break;
+      case "pass": at = find(MAP.passes); reach = 4; high = 6; break;
+      case "army": at = this.armyPosition(p.id); reach = 1.9; high = 2.5; break;
+      case "camp": { const c = g?.camps.get(p.id); if (c) { at = c; reach = campRadius(c.cap) + 1.5; high = campTop(c.cap); } break; }
+      case "base": { const b = g?.bases.get(p.id); if (b) { at = b; reach = 3.6 * hallRing(tierOf(b.cap)) * far; high = hallTop(tierOf(b.cap)) * far; } break; }
+    }
+    if (!at) return null;
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, v = new THREE.Vector3(at.x, this.ground.at(at.x, at.z), at.z), up = v.clone().setY(v.y + high);
+    const away = this.rig.camera.position.distanceTo(v);
+    v.project(this.rig.camera);
+    up.project(this.rig.camera);
+    return { x: (v.x * 0.5 + 0.5) * w, y: (0.5 - v.y * 0.5) * h, r: (reach / away) * (h / 2) * this.rig.camera.projectionMatrix.elements[5]!, top: (0.5 - up.y * 0.5) * h };
+  }
+
   start(): void {
     this.last = performance.now();
     this.renderer.setAnimationLoop((now) => this.frame(now));
@@ -200,6 +224,7 @@ export class World {
     this.scatter.update(this.rig.distance < FULL_TREES ? "full" : "lite", near, this.frustum);
     this.renderer.render(this.scene, cam);
     this.labels.update(this.rig, this.canvas.clientWidth, this.canvas.clientHeight);
+    this.onFrame();
     this.report(ms);
   }
 
