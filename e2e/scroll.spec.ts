@@ -44,7 +44,8 @@ test("bí kíp: hiện ra, đứng yên thì nhặt được, và cả thế gi�
     await page.getByRole("button", { name: "Lập phái", exact: true }).click();
     await page.getByRole("button", { name: "Tôi đã ghi ra giấy" }).click();
     await page.getByRole("button", { name: "Vào giang hồ" }).click();
-    await page.locator(".scroll-head").click();
+    await page.getByRole("button", { name: /^Bí kíp, / }).click();
+    await expect(page.locator(".scroll-head")).toContainText("Bí kíp");
     await page.getByRole("button", { name: "Xem trên bản đồ" }).click();
     await expect(page.locator(".label.scroll.on")).toContainText("Bí kíp");
 
@@ -55,6 +56,7 @@ test("bí kíp: hiện ra, đứng yên thì nhặt được, và cả thế gi�
     await a.until((m) => m.t === "biKip" && m.sach.grab?.owner === hi.toi!.id, 0, 15_000);
     const got = (await a.until((m) => m.t === "biKip" && m.moi.some((e) => e.type === "nhat"), 0, 75_000)) as Book;
     expect(got).toMatchObject({ sach: { phase: "mang", army, owner: hi.toi!.id }, ten: { [hi.toi!.id]: hi.toi!.name } });
+    await page.getByRole("button", { name: /^Bí kíp, / }).click();
     await expect(page.locator(".scroll-status")).toContainText(`${hi.toi!.name} đang mang bí kíp`);
     await expect(page.locator(".label.scroll")).toContainText(`${hi.toi!.name} mang bí kíp`);
     // Người xem ở xa vẫn nhận được đạo quân đang mang sách

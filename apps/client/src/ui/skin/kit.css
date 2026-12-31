@@ -135,13 +135,14 @@
 .tn dd>i{height:1.5px;border-radius:1px;background:linear-gradient(90deg,var(--kim) calc(var(--n)*100%),rgba(255,255,255,.4) 0)}
 .kenh,.where b{color:#d6eaf7}
 .card.mo .chi-tiet{color:var(--lam-3);text-shadow:none}
-.link{color:var(--lam-3);text-decoration:underline;text-underline-offset:2px}
+/* chữ bấm được trong câu: màu lam và một mũi nhỏ, không gạch chân */
+.link{color:var(--lam-3)} .link::after{content:"";display:inline-block;width:5px;height:5px;margin:0 2px 2px 3px;border:solid currentcolor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
 .the :is(input:not([type=range]),select){border:1px solid var(--kim);border-radius:6px;background:var(--nga-1);color:var(--dem)}
 .the .ke{border-color:var(--nga-3)}
 /* dấu cộng, dấu trừ trên đĩa nhỏ */
-.cong,.tru{--net:linear-gradient(#fff,#fff) center 48%/13px 2.5px no-repeat;width:36px}
-.cong::after,.tru::after{content:"";position:absolute;inset:0;background:var(--net);filter:drop-shadow(0 1px 1px rgba(16,52,76,.75))}
-.cong::after{background:var(--net),linear-gradient(#fff,#fff) center 48%/2.5px 13px no-repeat}
+.dia-cong,.dia-tru{--net:linear-gradient(#fff,#fff) center 48%/13px 2.5px no-repeat;width:36px}
+.dia-cong::after,.dia-tru::after{content:"";position:absolute;inset:0;background:var(--net);filter:drop-shadow(0 1px 1px rgba(16,52,76,.75))}
+.dia-cong::after{background:var(--net),linear-gradient(#fff,#fff) center 48%/2.5px 13px no-repeat}
 /* bị đánh: viền màn hình đỏ nhịp nhàng và dải son */
 .bao-dong{box-shadow:inset 0 0 46px 6px var(--son);animation:goi 1.4s ease-in-out infinite}
 .alarm{background:linear-gradient(90deg,transparent,rgba(147,42,29,.94) 14%,rgba(147,42,29,.94) 86%,transparent)}

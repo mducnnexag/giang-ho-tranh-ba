@@ -21,8 +21,8 @@ export function MiniMap({ s, a }: { s: HudState; a: HudActions }) {
           </svg>
         </button>
         <span class="muc-phong">
-          <button type="button" aria-label="Phóng to" onClick={() => a.zoomBy(0.6)}><span class="tron cong" /></button>
-          <button type="button" aria-label="Thu nhỏ" onClick={() => a.zoomBy(1.65)}><span class="tron tru" /></button>
+          <button type="button" aria-label="Phóng to" onClick={() => a.zoomBy(0.6)}><span class="tron dia-cong" /></button>
+          <button type="button" aria-label="Thu nhỏ" onClick={() => a.zoomBy(1.65)}><span class="tron dia-tru" /></button>
         </span>
       </div>
       {v && (me ? (

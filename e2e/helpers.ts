@@ -87,3 +87,17 @@ export const spotNear = (page: Page, d: number, away?: { x: number; z: number })
       }
     throw new Error(`không có chỗ trống quanh ${bx},${bz}: ${JSON.stringify(why)}`);
   }, [d, away] as const);
+
+/** Dò từng ô 2 px xem chạm vào đó thì trúng nút nào. Vùng bị nút khác đè sẽ hụt đi. */
+export const touchZones = (page: Page) => page.evaluate(() => {
+  const hit = new Map<Element, { x0: number; x1: number; y0: number; y1: number; n: number }>();
+  for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) {
+    const e = document.elementFromPoint(x, y)?.closest("#hud button");
+    if (!e) continue;
+    const b = hit.get(e) ?? { x0: x, x1: x, y0: y, y1: y, n: 0 };
+    b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); b.n++;
+    hit.set(e, b);
+  }
+  const seen = [...document.querySelectorAll("#hud button")].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden");
+  return seen.map((e) => { const b = hit.get(e); return { name: (e.getAttribute("aria-label") ?? e.textContent ?? "").slice(0, 40), w: b ? b.x1 - b.x0 + 2 : 0, h: b ? b.y1 - b.y0 + 2 : 0, area: b ? b.n * 4 : 0, big: !!b && b.x1 - b.x0 >= 42 && b.y1 - b.y0 >= 42 && b.n * 4 >= 44 * 44 * 0.9 }; });
+});

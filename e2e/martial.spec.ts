@@ -7,7 +7,7 @@ test("mở Võ học từ tổng đàn, dồn điểm kinh mạch, tải lại v
   await open(page);
   const show = async () => {
     await page.getByRole("button", { name: "Tổng đàn", exact: true }).click();
-    await page.getByRole("button", { name: "Võ học", exact: true }).click();
+    await page.locator(".sect-panel").getByRole("button", { name: "Võ học", exact: true }).click();
   };
   await show();
   await expect(page.getByText("Chưa có hiệp khách nào")).toBeVisible();

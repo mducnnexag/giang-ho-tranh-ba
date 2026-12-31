@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { ground, level, open, view, visit } from "./helpers";
+import { ground, level, open, touchZones, view, visit } from "./helpers";
 
 test("ba mức zoom và mọi góc nhìn đều trong giới hạn vẽ", async ({ page }) => {
   let bytes = 0;
@@ -41,11 +41,24 @@ test("ba mức zoom và mọi góc nhìn đều trong giới hạn vẽ", async 
 
 test("nút Gần, Vừa, Xa đổi mức zoom", async ({ page }) => {
   await open(page);
+  await page.getByRole("button", { name: /Mở hồ sơ và cài đặt$/ }).click();
   for (const [name, want] of [["Vừa", "mid"], ["Xa", "far"], ["Gần", "near"]] as const) {
     await page.getByRole("button", { name, exact: true }).click();
     await expect.poll(() => level(page)).toBe(want);
     await expect(page.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
   }
+  await page.getByRole("button", { name: "Đóng" }).click();
+  // Ngoài màn chính: bản đồ nhỏ đổi qua lại xa gần, máy tính có thêm nút cộng trừ
+  await page.getByRole("button", { name: "Toàn cảnh" }).click();
+  await expect.poll(() => level(page)).toBe("far");
+  await page.getByRole("button", { name: "Lại gần" }).click();
+  await expect.poll(() => level(page)).toBe("near");
+  const far = () => page.evaluate(() => (window as any).world.rig.distance as number);
+  const before = await far();
+  await page.getByRole("button", { name: "Thu nhỏ" }).click();
+  await expect.poll(far).toBeGreaterThan(before * 1.3);
+  await page.getByRole("button", { name: "Phóng to" }).click();
+  await expect.poll(far).toBeLessThan(before * 1.1);
 });
 
 test("kéo thì mặt đất bám theo con trỏ", async ({ page }) => {
@@ -119,9 +132,10 @@ test.describe("điện thoại", () => {
 
   test("nút bấm đủ lớn và không tràn màn hình", async ({ page }) => {
     await open(page);
+    // Hình có thể nhỏ hơn 44 px nhưng vùng nhận chạm thì không. Dò từng điểm nên cũng bắt được nút đè lên nhau
+    for (const z of await touchZones(page)) expect(z, z.name).toMatchObject({ big: true });
     for (const b of await page.locator("#hud button:visible").all()) {
       const r = (await b.boundingBox())!;
-      expect(Math.round(r.height)).toBeGreaterThanOrEqual(44);
       expect(r.x >= 0 && r.y >= 0 && r.x + r.width <= 844 && r.y + r.height <= 390).toBe(true);
     }
   });

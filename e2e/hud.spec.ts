@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { open, view } from "./helpers";
+import { open, touchZones, view } from "./helpers";
 
 // Đo màn chính bằng máy: bản đồ phải thoáng, chữ đọc được trên mọi nền, nút bấm trúng bằng ngón tay.
 const SCREENS = [[844, 390], [390, 844], [1280, 720]] as const;
@@ -15,6 +15,7 @@ async function ready(page: Page): Promise<void> {
   });
   await view(page, x, z, 44);
   await expect(page.locator(".pill.army")).toHaveCount(1);
+  await page.waitForTimeout(1200); // nhãn bản đồ dò lại các khung che nó mỗi 15 khung hình
 }
 
 /** Dừng khung hình rồi thay cảnh 3D bằng ảnh đứng yên hoặc nền một màu, để hai lần chụp chỉ khác nhau phần đang đo. */
@@ -40,20 +41,6 @@ const covered = (page: Page, a: string, b: string) => page.evaluate(async ([a, b
   }
   return { all: (100 * all) / (w * h), mid: (100 * mid) / (w * h * 0.36) };
 }, [a, b]);
-
-/** Dò từng ô 2 px xem chạm vào đó thì trúng nút nào. Vùng bị nút khác đè sẽ hụt đi. */
-const touch = (page: Page) => page.evaluate(() => {
-  const hit = new Map<Element, { x0: number; x1: number; y0: number; y1: number; n: number }>();
-  for (let y = 1; y < innerHeight; y += 2) for (let x = 1; x < innerWidth; x += 2) {
-    const e = document.elementFromPoint(x, y)?.closest("#hud button");
-    if (!e) continue;
-    const b = hit.get(e) ?? { x0: x, x1: x, y0: y, y1: y, n: 0 };
-    b.x0 = Math.min(b.x0, x); b.x1 = Math.max(b.x1, x); b.y0 = Math.min(b.y0, y); b.y1 = Math.max(b.y1, y); b.n++;
-    hit.set(e, b);
-  }
-  const seen = [...document.querySelectorAll("#hud button")].filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== "hidden");
-  return seen.map((e) => { const b = hit.get(e); return { name: (e.getAttribute("aria-label") ?? e.textContent ?? "").slice(0, 40), w: b ? b.x1 - b.x0 + 2 : 0, h: b ? b.y1 - b.y0 + 2 : 0, area: b ? b.n * 4 : 0 }; });
-});
 
 /** Tương phản của từng dòng chữ với phần nằm ngay sau nó (kể cả quầng mực), khi bản đồ trắng tinh. */
 async function contrast(page: Page): Promise<{ text: string; ratio: number; size: number }[]> {
@@ -99,7 +86,7 @@ for (const [width, height] of SCREENS) {
       expect.soft(cover.all, "HUD che bản đồ").toBeLessThanOrEqual(15);
       expect.soft(cover.mid, "ô giữa 60% x 60% phải trống").toBe(0);
       expect.soft(icons, "tổng diện tích icon").toBeLessThanOrEqual(4);
-      expect.soft((await touch(page)).filter((b) => b.w < 44 || b.h < 44 || b.area < 44 * 44 * 0.9), "nút quá nhỏ hoặc bị nút khác đè").toEqual([]);
+      expect.soft((await touchZones(page)).filter((b) => !b.big), "nút quá nhỏ hoặc bị nút khác đè").toEqual([]);
       await hide.evaluate((e) => (e as Element).remove());
       const text = await contrast(page);
       expect(text.length).toBeGreaterThan(12);
@@ -128,7 +115,7 @@ for (const [width, height] of SCREENS) {
         expect.soft(bad, `bản đồ lệch ${dx}, ${dz}`).toEqual([]);
       }
       await view(page, x!, z!, 44);
-      expect.soft((await touch(page)).filter((b) => b.w < 44 || b.h < 44), "nút quá nhỏ hoặc bị nút khác đè").toEqual([]);
+      expect.soft((await touchZones(page)).filter((b) => !b.big), "nút quá nhỏ hoặc bị nút khác đè").toEqual([]);
       await page.locator(".card").getByRole("button", { name: "Đóng" }).click();
       await expect(page.locator(".card")).toHaveCount(0);
       await expect(page.locator(".viec")).toBeVisible();

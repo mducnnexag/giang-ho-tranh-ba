@@ -106,7 +106,7 @@ test("chơi bằng giao diện: dẹp trại, đọc báo cáo, nâng tổng đ�
     return c as { x: number; z: number };
   });
   await view(page, camp.x, camp.z, 44);
-  await expect(page.locator(".card")).toContainText("Dự đoán: thắng");
+  await expect(page.locator(".card")).toContainText(/Dự đoán: Thắng/);
   await page.getByRole("button", { name: /Dẹp trại này/ }).click();
   await expect(page.locator(".toast")).toContainText("lên đường");
 

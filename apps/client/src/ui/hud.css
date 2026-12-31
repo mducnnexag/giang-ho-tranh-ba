@@ -4,6 +4,7 @@
 .man-chinh :is(p, h1, h2, dl, dd) { margin: 0; }
 .man-chinh :is(h1, h2, small, b, strong) { font: inherit; }
 .man-chinh.co-bang > :not(.tai-nguyen) { visibility: hidden; }
+.co-bang .dock > div { transition: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* Vùng chạm 44 px trong suốt. --len = nới lên trên bao nhiêu */
 .man-chinh :is(.viec, .su-kien button, .where, .chat-pill, .armies button)::after { content: ""; position: absolute; left: 50%; top: calc(-1 * var(--len, 0px)); width: max(100%, 44px); height: max(100%, 44px); transform: translateX(-50%); }
@@ -38,11 +39,11 @@
 .res-more p > :last-child { padding-left: 8px; text-align: right; }
 
 /* Nằm cạnh chân dung, ngay dưới tên, để không thò vào phần giữa màn hình */
-.viec { --len: 0px; position: absolute; left: calc(var(--trai) + 56px); top: calc(var(--tren) + 46px); display: flex; align-items: center; gap: 4px; height: 26px; max-width: min(290px, calc(100vw - 130px)); text-align: left; white-space: nowrap; }
-.viec > .dai { --duoi: 40px; left: -30px; right: -22px; top: 3px; height: 20px; }
-.viec > :not(.dai, .quang) { position: relative; flex: none; }
-.viec > .chu { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; padding-block: 3px; }
-.viec .quang { left: -11px; top: -12px; }
+.man-chinh .viec { --len: 0px; position: absolute; left: calc(var(--trai) + 56px); top: calc(var(--tren) + 46px); display: flex; align-items: center; gap: 4px; height: 26px; max-width: min(290px, calc(100vw - 130px)); text-align: left; white-space: nowrap; }
+.man-chinh .viec > .dai { --duoi: 40px; left: -30px; right: -22px; top: 3px; height: 20px; }
+.man-chinh .viec > :not(.dai, .quang) { position: relative; flex: none; }
+.man-chinh .viec > .chu { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; padding-block: 3px; }
+.man-chinh .viec .quang { left: -11px; top: -12px; }
 
 .su-kien { position: absolute; right: var(--phai); top: calc(var(--tren) + 34px); display: flex; gap: 8px; }
 .su-kien button { --len: -4px; width: 40px; }
@@ -158,7 +159,7 @@
 @media (max-width: 560px) {
   .man-chinh { --phai: max(8px, env(safe-area-inset-right)); }
   .top { top: calc(var(--tren) + 32px); }
-  .viec { top: calc(var(--tren) + 78px); }
+  .man-chinh .viec { top: calc(var(--tren) + 78px); }
   .su-kien { top: calc(var(--tren) + 38px); }
   .armies { top: calc(var(--tren) + 94px); max-height: calc(100dvh - 300px); }
   .zoom { bottom: calc(var(--duoi) + 58px); }
