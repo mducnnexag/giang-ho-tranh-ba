@@ -1,4 +1,5 @@
-import { CODE_ALPHABET, CODE_LENGTH, PROTOCOL_VERSION, type ArmyView, type ServerMessage } from "@giang-ho/protocol";
+import type { Camp, Report } from "@giang-ho/core";
+import { CODE_ALPHABET, CODE_LENGTH, PROTOCOL_VERSION, type ArmyView, type ServerMessage, type TrapView } from "@giang-ho/protocol";
 import { INVITE, PORT } from "./server";
 
 type Hi = Extract<ServerMessage, { t: "chao" }>;
@@ -10,6 +11,9 @@ export const uniqueName = () => `T${process.pid.toString(36)}${Date.now().toStri
 export class Bot {
   readonly got: ServerMessage[] = [];
   readonly armies = new Map<number, ArmyView>();
+  /** Trại sơn tặc đang thấy */
+  camps: Camp[] = [];
+  traps: TrapView[] = [];
   private n = 0;
   private constructor(readonly ws: WebSocket) {
     ws.addEventListener("message", (e) => {
@@ -17,8 +21,8 @@ export class Bot {
       if (s === "pong") return void this.got.push({ t: "pong" } as never);
       const m = JSON.parse(s) as ServerMessage;
       this.got.push(m);
-      if (m.t === "khuVuc") { this.armies.clear(); m.quan.forEach((a) => this.armies.set(a.id, a)); }
-      if (m.t === "thayDoi") { m.quan?.forEach((a) => this.armies.set(a.id, a)); m.xoa?.forEach((id) => this.armies.delete(id)); }
+      if (m.t === "khuVuc") { this.armies.clear(); m.quan.forEach((a) => this.armies.set(a.id, a)); this.camps = m.trai; this.traps = m.bay; }
+      if (m.t === "thayDoi") { m.quan?.forEach((a) => this.armies.set(a.id, a)); m.xoa?.forEach((id) => this.armies.delete(id)); if (m.bay) this.traps = m.bay; }
     });
   }
   static async open(port = PORT): Promise<Bot> {
@@ -40,6 +44,11 @@ export class Bot {
       if (m) return m;
     }
     throw new Error(`không nhận được, chỉ có ${JSON.stringify(this.got.slice(from)).slice(0, 400)}`);
+  }
+  /** Báo cáo mới nhất, chờ tới khi có. */
+  async report(ok: (r: Report) => boolean, ms = 30_000): Promise<Report> {
+    const m = await this.until((m) => m.t === "baoCao" && m.bao.some(ok), 0, ms);
+    return (m as { bao: Report[] }).bao.find(ok)!;
   }
   hello(ma?: string, phien = "phienthu1"): Promise<ServerMessage> {
     return this.ask({ t: "hello", phienBan: PROTOCOL_VERSION, phien, ...(ma && { ma }) });

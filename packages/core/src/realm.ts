@@ -105,6 +105,8 @@ interface Event { t: number; kind: EventKind; trap?: number }
  * thì kết quả cũng giống như chưa từng ngủ.
  */
 export class Realm {
+  /** Người mới được bảo hộ bao lâu */
+  newbieMs: number = CONFIG.world.newbieMs;
   readonly players = new Map<number, Player>();
   readonly armies = new Map<number, Army>();
   readonly camps = new Map<number, Camp>();
@@ -217,7 +219,7 @@ export class Realm {
     if (this.names.has(name.toLocaleLowerCase("vi"))) return "trung_ten";
     const base = this.players.size < CONFIG.world.maxPlayers ? pickBase(this.bases(), seed) : null;
     if (!base) return "het_cho";
-    const p: Player = { id: Math.max(0, ...this.players.keys()) + 1, name, sect, base, key, created: now, eco: newEconomy(sect, now, seed), bao: 0, moi: now + CONFIG.world.newbieMs, trai: [0, 0], thay: [] };
+    const p: Player = { id: Math.max(0, ...this.players.keys()) + 1, name, sect, base, key, created: now, eco: newEconomy(sect, now, seed), bao: 0, moi: now + this.newbieMs, trai: [0, 0], thay: [] };
     this.index(p);
     this.touchPlayer(p);
     this.news.nha.add(p.id);
