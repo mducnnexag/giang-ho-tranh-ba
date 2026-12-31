@@ -5,7 +5,7 @@
 .moi{display:grid;grid-template-columns:minmax(0,190px) auto;gap:4px 8px;justify-content:center;margin:4px 0} .moi p{grid-column:1/-1}
 .cua-toi{display:grid;align-content:space-evenly;justify-items:center;gap:10px;text-align:center} .viec-xay{display:grid;grid-template-columns:84px 150px;justify-items:center;align-items:center;gap:4px 10px} .viec-xay>:last-child{grid-column:1/-1}
 .cua-ban{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:8px;justify-items:center;min-height:0} .cua-ban>ul{width:100%} .cua-ban>p{align-self:center} li.dong-tin{cursor:default}
-.ghe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%} .ghe li{display:grid;justify-items:center;gap:3px;min-width:0} .ghe li>span{display:grid;place-items:center;width:44px;height:46px;padding-bottom:3px} .ghe small{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ghe{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;width:100%} .ghe li{display:grid;align-content:start;justify-items:center;gap:3px;min-width:0} .ghe li>span{display:grid;place-items:center;width:44px;height:46px;padding-bottom:3px} .ghe small{width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;text-wrap:balance;line-height:14px}
 .son-mon{display:grid;grid-template-rows:minmax(0,1fr) 26px;gap:6px;min-height:0} .guild .chan{grid-column:1} .guild .chan .hang{gap:4px 10px;flex-wrap:wrap}
 .muc-thu{display:flex;align-items:center;gap:14px} .muc-thu small{display:block}
 .dao-kinh{padding-top:12px} .hang-nhat{display:grid;gap:4px;justify-content:center} .hang-nhat li{display:grid;grid-template-columns:20px minmax(90px,auto) auto auto;gap:10px;align-items:center;text-align:left}
