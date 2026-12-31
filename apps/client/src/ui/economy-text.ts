@@ -79,7 +79,7 @@ export function effectAt(e: Economy, ct: BuildingId, cap: number): string {
 
 export function questTitle(q: Quest): string {
   switch (q.loai) {
-    case "khoi_cong": return `Nâng ${BUILDINGS[q.ct].name} lên cấp ${q.cap}`;
+    case "khoi_cong": return `Cho thợ nâng ${BUILDINGS[q.ct].name} lên cấp ${q.cap}`;
     case "chieu_mo": return `Mời ${q.can} hiệp khách`;
     case "dep_trai": return `Dẹp ${q.can} trại sơn tặc${q.cap > 1 ? ` từ cấp ${q.cap}` : ""}`;
     case "luyen": return `Luyện ${num(q.can)} đệ tử`;
