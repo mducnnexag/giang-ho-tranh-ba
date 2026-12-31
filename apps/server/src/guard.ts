@@ -83,8 +83,8 @@ export function netOf(ip: string): string {
 export const isLocal = (ip: string): boolean => ["", "127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip);
 
 export const MAX_SOCKETS = 400;
-/** Số kết nối cùng lúc tối đa từ một mạng: đủ cho một nhà đông người, không đủ để chiếm hết chỗ */
-export const MAX_PER_NET = 16;
+/** Số kết nối cùng lúc tối đa từ một mạng: đủ cho cả nhóm bạn dùng chung mạng di động (chung một IPv4), không đủ để chiếm hết chỗ */
+export const MAX_PER_NET = 40;
 /** Nối vào mà chưa đăng nhập hay lập phái quá chừng này thì phải nhường chỗ khi hết chỗ */
 export const IDLE_MS = 2 * 60_000;
 

@@ -6,12 +6,12 @@ const closed = (b: Bot) => new Promise<number>((ok) => b.ws.addEventListener("cl
 const count = (b: Bot, t: string, from = 0) => b.got.slice(from).filter((m) => m.t === t);
 
 /** wrangler dev giữ nguyên địa chỉ gửi kèm nên giả làm máy ở mạng khác được. Trên Cloudflare thì địa chỉ do Cloudflare đặt. */
-test("một mạng mở tối đa 16 kết nối, cả dải IPv6 tính là một; mạng khác và máy mình không bị ảnh hưởng", async () => {
+test("một mạng mở tối đa 40 kết nối, cả dải IPv6 tính là một; mạng khác và máy mình không bị ảnh hưởng", async () => {
   const from = (ip: string) => Bot.open(undefined, { "CF-Connecting-IP": ip }), ip = (i: number) => `2001:db8:77:1::${i.toString(16)}`;
-  const house = await Promise.all(Array.from({ length: 16 }, (_, i) => from(ip(i + 1))));
+  const house = await Promise.all(Array.from({ length: 40 }, (_, i) => from(ip(i + 1))));
   expect(await house[0]!.hello()).toMatchObject({ t: "chao" });
   await expect(from(ip(99))).rejects.toThrow("không nối được");
-  const other = await from("2001:db8:77:2::1"), here = await Promise.all(Array.from({ length: 20 }, () => Bot.open()));
+  const other = await from("2001:db8:77:2::1"), here = await Promise.all(Array.from({ length: 45 }, () => Bot.open()));
   expect(await other.hello()).toMatchObject({ t: "chao" });
   // Một người ra thì người khác cùng mạng vào được
   const gone = closed(house[3]!);

@@ -26,7 +26,7 @@ describe("xếp chỗ cho kết nối mới", () => {
   const NOW = 10 * IDLE_MS;
   const seats = (n: number, ip: string | ((i: number) => string), more: Partial<Seat> = {}): Seat[] => Array.from({ length: n }, (_, i) => ({ ip: typeof ip === "string" ? ip : ip(i), luc: NOW, ...more }));
 
-  it("một mạng mở tối đa 16 kết nối, mạng khác không bị ảnh hưởng, máy mình thì không đếm", () => {
+  it("một mạng mở tối đa 40 kết nối, mạng khác không bị ảnh hưởng, máy mình thì không đếm", () => {
     expect(findSeat(seats(MAX_PER_NET - 1, "a"), "a", false, NOW)).toEqual({ nhuong: null });
     expect(findSeat(seats(MAX_PER_NET, "a"), "a", false, NOW)).toEqual({ tuChoi: 429 });
     expect(findSeat(seats(MAX_PER_NET, "a"), "b", false, NOW)).toEqual({ nhuong: null });
@@ -45,7 +45,7 @@ describe("xếp chỗ cho kết nối mới", () => {
     net[5] = { ip: "a", luc: old + 1 };
     expect(findSeat(net, "a", false, NOW)).toEqual({ tuChoi: 429 });
   });
-  it("mạng đã đủ 16 thì chỉ được đuổi người của chính mạng đó", () => {
+  it("mạng đã đủ 40 thì chỉ được đuổi người của chính mạng đó", () => {
     expect(findSeat([...seats(3, "b", { luc: 0 }), ...seats(MAX_PER_NET, "a", { id: 1 })], "a", false, NOW)).toEqual({ tuChoi: 429 });
   });
   it("cả máy chủ đầy thì báo đầy, có người treo lâu thì họ nhường chỗ cho người mới", () => {

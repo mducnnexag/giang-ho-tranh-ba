@@ -579,7 +579,7 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
     chưa do thám (chỉ gửi khoảng, ví dụ 1.000-5.000).
   - Giới hạn 5 lệnh/giây mỗi người, gửi dồn dập mãi (đều đều trên 30 lệnh/giây) thì ngắt kết nối.
   - Đếm theo mạng: IPv4 là một địa chỉ, IPv6 là cả dải /64. Mỗi mạng tối đa 5 tài khoản mới mỗi ngày và
-    16 kết nối cùng lúc. Chạy trên chính máy mình thì không đếm kết nối.
+    40 kết nối cùng lúc (bạn bè dùng chung mạng di động có thể chung một IPv4). Chạy trên chính máy mình thì không đếm kết nối.
   - Hết chỗ thì kết nối chưa đăng nhập treo lâu nhất (quá 2 phút) phải nhường. Không hẹn giờ đi dọn, vì
     kết nối treo không tốn gì khi máy chủ ngủ. Người đã vào chơi không bao giờ bị đuổi.
   - Chỉ báo số online khi con số đổi. Quân hay tổng đàn ở ngoài vùng nhìn có động thì không gửi gì cả.
