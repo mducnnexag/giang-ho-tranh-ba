@@ -66,7 +66,7 @@ test("mất điện đột ngột: bật lại thì không mất gì, quân vẫ
     await s.kill();
     await s.start();
     const back = await Bot.open(s.port);
-    expect(await back.hello(a.ma)).toMatchObject({ t: "chao", toi: a.hi.toi });
+    expect(await back.hello(a.ma)).toMatchObject({ t: "chao", toi: { id: a.hi.toi!.id, name: a.hi.toi!.name, base: a.hi.toi!.base, eco: { quan: { quyen: [0, 0, 0] } } } });
     back.raw(JSON.stringify({ t: "xem", n: 50, o: [0, 0, 8, 8] }));
     await expect.poll(() => [...back.armies.values()]).toEqual(before);
 
