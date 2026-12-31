@@ -1,103 +1,73 @@
+import { NO_MODS, addMods, type Mods } from "./combat";
 import type { SectId } from "./config";
-
-/** Phần cộng thêm của một đạo quân, dạng tỷ lệ: 0.05 là thêm 5%. Không có gì thì bằng 0. */
-export interface Mods {
-  cong: number;
-  thu: number;
-  mau: number;
-  /** Tốc độ hành quân */
-  toc: number;
-  /** Giảm sát thương nhận vào */
-  giam: number;
-  /** Nội lực đầy nhanh hơn */
-  noiLuc: number;
-  /** Sát thương tuyệt kỹ */
-  tuyetKy: number;
-}
-export const MOD_IDS = ["cong", "thu", "mau", "toc", "giam", "noiLuc", "tuyetKy"] as const satisfies readonly (keyof Mods)[];
-export const noMods = (): Mods => ({ cong: 0, thu: 0, mau: 0, toc: 0, giam: 0, noiLuc: 0, tuyetKy: 0 });
-
-/** Tuyệt kỹ của hiệp khách, tung cùng lúc với tuyệt kỹ của phái khi nội lực đầy. Số ghi ở đây là của cấp 30. */
-export interface HeroSkill {
-  ten: string;
-  moTa: string;
-  /** Gây ngay sát thương bằng chừng này giây đánh thường */
-  danh: number;
-  /** Kéo lại đội chừng này phần số quân đã mất trong trận */
-  hoi: number;
-  /** Cộng tạm cho quân mình, trừ tạm của quân địch, trong `giay` giây */
-  minh: Partial<Mods>;
-  dich: Partial<Mods>;
-  giay: number;
-}
-
-export interface Passive {
-  ten: string;
-  /** Mức ở cấp 30 */
-  mods: Partial<Mods>;
-}
 
 export type HeroId = "thach_tam" | "moc_an" | "duong_lac_vu" | "duong_tieu_mach" | "bach_lo" | "han_phong" | "a_tuu" | "to_diep";
 
-export interface HeroInfo {
-  ten: string;
-  /** null = khách tự do. Phái nào cũng mời được mọi người */
-  phai: SectId | null;
-  /** Hợp với việc gì, một câu */
-  so: string;
-  tuyetKy: HeroSkill;
-  biDong: readonly [Passive, Passive];
+/** Một tuyệt kỹ hay bị động. `mods` là mức ở cấp 30. */
+export interface HeroTrait {
+  name: string;
+  about: string;
+  mods: Readonly<Partial<Mods>>;
 }
 
-const skill = (ten: string, moTa: string, s: Partial<HeroSkill>): HeroSkill => ({ ten, moTa, danh: 0, hoi: 0, minh: {}, dich: {}, giay: 0, ...s });
+export interface HeroInfo {
+  name: string;
+  /** null = khách tự do. Phái nào cũng mời được mọi người */
+  sect: SectId | null;
+  /** Hợp với việc gì, một câu */
+  style: string;
+  /** Tung cùng lúc với tuyệt kỹ của phái. Đã quy ra mức trung bình cả trận, nên trận đánh chỉ cần cộng Mods */
+  skill: HeroTrait;
+  passives: readonly [HeroTrait, HeroTrait];
+}
 
 /** Tên tạm, tự đặt. Tra trùng lại trước khi công bố. */
 export const HEROES: Record<HeroId, HeroInfo> = {
   thach_tam: {
-    ten: "Thạch Tâm", phai: "thieu_lam", so: "Đứng mũi chịu sào, đánh lâu mới thấy lợi.",
-    tuyetKy: skill("Chuông Đồng Hộ Thể", "Đánh một đòn và giảm sát thương nhận vào", { danh: 0.8, minh: { giam: 0.06 }, giay: 10 }),
-    biDong: [{ ten: "Thân Đá", mods: { thu: 0.05 } }, { ten: "Tâm Lặng", mods: { giam: 0.03 } }],
+    name: "Thạch Tâm", sect: "thieu_lam", style: "Đứng mũi chịu sào, đánh càng lâu càng lợi.",
+    skill: { name: "Chuông Đồng Hộ Thể", about: "Vận công che cho cả đội.", mods: { giam: 0.035 } },
+    passives: [{ name: "Thân Đá", about: "Khó bị đánh lui.", mods: { thu: 0.04 } }, { name: "Tâm Lặng", about: "Gặp đòn hiểm không rối.", mods: { giam: 0.025 } }],
   },
   moc_an: {
-    ten: "Mộc An", phai: "thieu_lam", so: "Giữ người, hợp dẹp trại dài ngày.",
-    tuyetKy: skill("Trà Thiền Hồi Khí", "Kéo người vừa ngã trở lại đội hình", { hoi: 0.02 }),
-    biDong: [{ ten: "Gốc Rễ Bền", mods: { mau: 0.05 } }, { ten: "Hơi Thở Dài", mods: { noiLuc: 0.12 } }],
+    name: "Mộc An", sect: "thieu_lam", style: "Giữ người, hợp dẹp trại dài ngày.",
+    skill: { name: "Trà Thiền Hồi Khí", about: "Giúp cả đội lấy lại sức giữa trận.", mods: { mau: 0.035 } },
+    passives: [{ name: "Gốc Rễ Bền", about: "Dẻo dai hơn người thường.", mods: { mau: 0.04 } }, { name: "Hơi Thở Dài", about: "Nội lực đầy nhanh hơn.", mods: { noiLuc: 0.2 } }],
   },
   duong_lac_vu: {
-    ten: "Đường Lạc Vũ", phai: "duong_mon", so: "Dồn sát thương vào một đòn lớn.",
-    tuyetKy: skill("Mưa Kim Rơi", "Phóng một trận mưa ám khí", { danh: 2 }),
-    biDong: [{ ten: "Tay Không Run", mods: { cong: 0.045 } }, { ten: "Kim Tẩm Dược", mods: { tuyetKy: 0.15 } }],
+    name: "Đường Lạc Vũ", sect: "duong_mon", style: "Dồn sát thương vào một đòn lớn.",
+    skill: { name: "Mưa Kim Rơi", about: "Phóng thêm một trận mưa ám khí.", mods: { tuyetKy: 0.28 } },
+    passives: [{ name: "Tay Không Run", about: "Ra đòn chắc và chuẩn.", mods: { cong: 0.035 } }, { name: "Kim Tẩm Dược", about: "Tuyệt kỹ ngấm đau hơn.", mods: { tuyetKy: 0.2 } }],
   },
   duong_tieu_mach: {
-    ten: "Đường Tiểu Mạch", phai: "duong_mon", so: "Quấy rối, làm quân địch đánh trượt.",
-    tuyetKy: skill("Khói Mù Giăng Lối", "Tung khói, quân địch đánh yếu đi", { danh: 0.6, dich: { cong: -0.06 }, giay: 10 }),
-    biDong: [{ ten: "Túi Đồ Nghề", mods: { noiLuc: 0.12 } }, { ten: "Mắt Lanh", mods: { cong: 0.04 } }],
+    name: "Đường Tiểu Mạch", sect: "duong_mon", style: "Nhanh tay, tung tuyệt kỹ liên tục.",
+    skill: { name: "Khói Mù Giăng Lối", about: "Tung khói, quân địch đánh trượt nhiều hơn.", mods: { giam: 0.03 } },
+    passives: [{ name: "Túi Đồ Nghề", about: "Nội lực đầy nhanh hơn.", mods: { noiLuc: 0.22 } }, { name: "Mắt Lanh", about: "Tìm ra chỗ hở.", mods: { cong: 0.035 } }],
   },
   bach_lo: {
-    ten: "Bạch Lộ", phai: "con_lon", so: "Đi nhanh nhất, hợp chặn đường và rút lui.",
-    tuyetKy: skill("Cánh Cò Lướt Tuyết", "Lướt vào đánh nhanh rồi tản ra", { danh: 1.2, minh: { giam: 0.03 }, giay: 8 }),
-    biDong: [{ ten: "Chân Không Dấu", mods: { toc: 0.12 } }, { ten: "Đón Gió", mods: { cong: 0.045 } }],
+    name: "Bạch Lộ", sect: "con_lon", style: "Đi nhanh nhất, hợp chặn đường và rút lui.",
+    skill: { name: "Cánh Cò Lướt Tuyết", about: "Lướt vào đánh thêm một đòn rồi tản ra.", mods: { tuyetKy: 0.25 } },
+    passives: [{ name: "Chân Không Dấu", about: "Cả đội đi nhanh hơn.", mods: { toc: 0.12 } }, { name: "Đón Gió", about: "Mượn đà mà đánh.", mods: { cong: 0.04 } }],
   },
   han_phong: {
-    ten: "Hàn Phong", phai: "con_lon", so: "Phá giáp, mở đường cho cả đội.",
-    tuyetKy: skill("Gió Buốt Ngàn Non", "Đánh một đòn và làm quân địch thủ kém đi", { danh: 0.8, dich: { thu: -0.05 }, giay: 10 }),
-    biDong: [{ ten: "Lưỡi Băng", mods: { cong: 0.04 } }, { ten: "Áo Tuyết", mods: { thu: 0.03 } }],
+    name: "Hàn Phong", sect: "con_lon", style: "Phá thế thủ, mở đường cho cả đội.",
+    skill: { name: "Gió Buốt Ngàn Non", about: "Đánh thêm một đòn lạnh thấu xương.", mods: { tuyetKy: 0.25 } },
+    passives: [{ name: "Lưỡi Băng", about: "Đòn nào cũng sắc.", mods: { cong: 0.04 } }, { name: "Áo Tuyết", about: "Hơi lạnh cản bớt đòn đánh.", mods: { thu: 0.03 } }],
   },
   a_tuu: {
-    ten: "Lữ khách A Tửu", phai: null, so: "Dễ dùng, hợp với mọi đạo quân.",
-    tuyetKy: skill("Say Quyền Vô Định", "Đánh loạn một hồi, không ai đoán được", { danh: 1.5 }),
-    biDong: [{ ten: "Hơi Men", mods: { cong: 0.04 } }, { ten: "Đi Mãi Quen Chân", mods: { toc: 0.05, mau: 0.02 } }],
+    name: "Lữ khách A Tửu", sect: null, style: "Dễ dùng, hợp với mọi đạo quân.",
+    skill: { name: "Say Quyền Vô Định", about: "Đánh loạn thêm một hồi, không ai đoán được.", mods: { tuyetKy: 0.22 } },
+    passives: [{ name: "Hơi Men", about: "Càng say đánh càng mạnh.", mods: { cong: 0.035 } }, { name: "Đi Mãi Quen Chân", about: "Đi nhanh hơn và bền sức hơn.", mods: { toc: 0.05, mau: 0.02 } }],
   },
   to_diep: {
-    ten: "Nữ y Tô Diệp", phai: null, so: "Theo đội cứu người, đánh trận nào cũng đỡ hao.",
-    tuyetKy: skill("Kim Châm Độ Mệnh", "Châm cứu ngay giữa trận, kéo người ngã trở lại", { hoi: 0.025 }),
-    biDong: [{ ten: "Thuốc Lá Rừng", mods: { mau: 0.04 } }, { ten: "Băng Bó Sẵn", mods: { giam: 0.02 } }],
+    name: "Nữ y Tô Diệp", sect: null, style: "Theo đội cứu người, trận nào cũng đỡ hao.",
+    skill: { name: "Kim Châm Độ Mệnh", about: "Châm cứu ngay giữa trận, kéo người ngã đứng dậy.", mods: { mau: 0.04 } },
+    passives: [{ name: "Thuốc Lá Rừng", about: "Cả đội khỏe hơn.", mods: { mau: 0.035 } }, { name: "Băng Bó Sẵn", about: "Vết thương nhẹ đi.", mods: { giam: 0.02 } }],
   },
 };
 export const HERO_IDS = Object.keys(HEROES) as HeroId[];
 
 export const HERO_MAX_LEVEL = 30;
-/** Người đồng hành cho chừng này phần bị động, còn tuyệt kỹ thì cho đủ. */
+/** Người đồng hành cho đủ tuyệt kỹ, còn bị động thì chỉ chừng này. */
 export const COMPANION_SHARE = 0.5;
 /** Cấp 1 có chừng này phần sức của cấp 30, rồi tăng đều. */
 const FIRST_LEVEL = 0.4;
@@ -108,6 +78,8 @@ export interface OwnedHero {
   cap: number;
   kinhNghiem: number;
 }
+/** Người ra trận, chỉ cần biết là ai và cấp mấy. */
+export type Fielded = Pick<OwnedHero, "id" | "cap">;
 
 /** Phần sức so với cấp 30: cấp 1 là 0,4, cấp 30 là 1. */
 export const heroScale = (cap: number): number =>
@@ -123,38 +95,24 @@ export function addExp(h: OwnedHero, amount: number): void {
   if (h.cap >= HERO_MAX_LEVEL) h.kinhNghiem = 0;
 }
 
-const scaled = (m: Partial<Mods>, k: number): Mods => {
-  const out = noMods();
-  for (const id of MOD_IDS) out[id] = (m[id] ?? 0) * k;
+const traitMods = (t: HeroTrait, k: number): Mods => {
+  const out: Mods = { ...NO_MODS };
+  for (const id in t.mods) out[id as keyof Mods] = t.mods[id as keyof Mods]! * k;
   return out;
 };
 
-export const addMods = (a: Mods, b: Partial<Mods>): Mods => {
-  const out = noMods();
-  for (const id of MOD_IDS) out[id] = a[id] + (b[id] ?? 0);
-  return out;
-};
+/** Một tuyệt kỹ hay bị động ở cấp này cho bao nhiêu, dùng cho giao diện. */
+export const traitAt = (t: HeroTrait, cap: number): Mods => traitMods(t, heroScale(cap));
 
-type Fielded = Pick<OwnedHero, "id" | "cap">;
-
-/** Một bị động ở cấp hiện tại, cho giao diện. */
-export const passiveMods = (h: Fielded, which: 0 | 1): Mods => scaled(HEROES[h.id].biDong[which].mods, heroScale(h.cap));
-
-/** Bị động của cả đạo quân: chủ tướng cho đủ, người đồng hành cho một nửa. */
+/**
+ * Phần cộng thêm của cả đạo quân: chủ tướng cho đủ, người đồng hành cho đủ tuyệt kỹ và một nửa bị động.
+ * Một người không thể giữ cả hai vai: khi đó chỉ tính vai chủ tướng.
+ */
 export function heroMods(chuTuong: Fielded | null, dongHanh: Fielded | null): Mods {
-  let out = noMods();
-  for (const [h, share] of [[chuTuong, 1], [dongHanh, COMPANION_SHARE]] as const) {
-    if (h) for (const p of HEROES[h.id].biDong) out = addMods(out, scaled(p.mods, heroScale(h.cap) * share));
-  }
-  return out;
+  const of = (h: Fielded | null, share: number): Mods[] => {
+    if (!h) return [];
+    const { skill, passives } = HEROES[h.id], k = heroScale(h.cap);
+    return [traitMods(skill, k), ...passives.map((p) => traitMods(p, k * share))];
+  };
+  return addMods(...of(chuTuong, 1), ...of(dongHanh?.id === chuTuong?.id ? null : dongHanh, COMPANION_SHARE));
 }
-
-/** Tuyệt kỹ ở cấp hiện tại. */
-export function heroSkill(h: Fielded): HeroSkill {
-  const s = HEROES[h.id].tuyetKy, k = heroScale(h.cap);
-  return { ...s, danh: s.danh * k, hoi: s.hoi * k, minh: scaled(s.minh, k), dich: scaled(s.dich, k) };
-}
-
-/** Tuyệt kỹ của cả hai người, đều đủ 100%. Cùng một người thì chỉ tính một lần. */
-export const heroSkills = (chuTuong: Fielded | null, dongHanh: Fielded | null): HeroSkill[] =>
-  [chuTuong, dongHanh?.id === chuTuong?.id ? null : dongHanh].filter((h) => h !== null).map(heroSkill);

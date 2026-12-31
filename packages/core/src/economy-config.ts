@@ -1,4 +1,9 @@
-import type { TroopId } from "./config";
+/** Lũy thừa bằng phép nhân liên tiếp, để trình duyệt và máy chủ ra đúng một số tới chữ số cuối. */
+export function grow(base: number, times: number): number {
+  let x = 1;
+  for (let i = 0; i < times; i++) x *= base;
+  return x;
+}
 
 /** Mọi con số của phần phát triển: công trình, tài nguyên, luyện quân, chữa thương, việc Kỳ Nhân. */
 export const ECONOMY = {
@@ -30,14 +35,14 @@ export const ECONOMY = {
     /** Kho chứa bằng chừng này giờ sản lượng, cộng thêm một phần cố định */
     storageHours: 14,
     storageBase: 3000,
+    /** Phần kho cất kín, kẻ địch phá được tổng đàn cũng không lấy được */
+    safeShare: 0.25,
   },
   army: {
     /** Tổng Đàn đạt các cấp này thì có thêm một đạo quân */
     slotLevels: [1, 4, 8],
     /** Sức chứa một đạo quân = cấp Tổng Đàn x chừng này */
     perLevel: 600,
-    /** Côn Lôn vượt được núi, đổi lại chở ít quân hơn */
-    mountainPenalty: 0.08,
   },
   train: {
     /** Một lần luyện được nhiều nhất cấp Luyện Võ Trường x chừng này */
@@ -97,14 +102,19 @@ export const BUILDING_IDS = Object.keys(BUILDINGS) as BuildingId[];
 /** Tổng Đàn chỉ lên cấp khi các nhà này đã bằng cấp Tổng Đàn hiện tại. */
 export const HALL_NEEDS: readonly BuildingId[] = ["luyen_vo", "tang_kinh", "nong_trang"];
 
-/** Bậc đệ tử: 0 = Ngoại môn, 1 = Nội môn, 2 = Chân truyền. */
+/** Bậc đệ tử: 0 = Ngoại môn, 1 = Nội môn, 2 = Chân truyền. Tên ở TIER_NAMES. */
 export type Tier = 0 | 1 | 2;
-
-/** unlock: cấp Luyện Võ Trường cần có. cost, seconds: cho một đệ tử. */
-export const TIERS: readonly { name: string; unlock: number; cost: { luong: number; go: number; sat: number }; seconds: number }[] = [
-  { name: "Ngoại môn", unlock: 1, cost: { luong: 10, go: 5, sat: 7 }, seconds: 4 },
-  { name: "Nội môn", unlock: 4, cost: { luong: 18, go: 9, sat: 13 }, seconds: 7 },
-  { name: "Chân truyền", unlock: 8, cost: { luong: 32, go: 16, sat: 23 }, seconds: 12 },
+interface TierInfo {
+  /** Cấp Luyện Võ Trường cần có */
+  unlock: number;
+  /** Giá và số giây luyện cho một đệ tử. Hệ nào cũng như nhau */
+  cost: { luong: number; go: number; sat: number };
+  seconds: number;
+}
+export const TIERS: Readonly<Record<Tier, TierInfo>> = [
+  { unlock: 1, cost: { luong: 10, go: 5, sat: 7 }, seconds: 4 },
+  { unlock: 4, cost: { luong: 18, go: 9, sat: 13 }, seconds: 7 },
+  { unlock: 8, cost: { luong: 32, go: 16, sat: 23 }, seconds: 12 },
 ];
 
 /**
@@ -151,8 +161,6 @@ export const DAILY: readonly { loai: "dep_trai" | "luyen" | "xay" | "do_tham" | 
 
 /** Thưởng khi dẹp trại sơn tặc cấp 1-10. Mô phỏng tiến độ dùng bảng này. */
 export const banditReward = (cap: number) => {
-  const base = 60 * 1.36 ** (cap - 1);
+  const base = 60 * grow(1.36, cap - 1);
   return { luong: Math.round(base), go: Math.round(base), sat: Math.round(base * 0.6), danhVong: 1 + Math.floor(cap / 3), kinhNghiem: 20 + 10 * cap };
 };
-
-export const TROOP_IDS = ["quyen", "khinh", "am"] as const satisfies readonly TroopId[];
