@@ -40,7 +40,7 @@ export function barred(g: Game, p: Place, now: number): string | null {
 /** Người này đang bị truy nã. */
 function Bounty({ g, id, now }: { g: Game; id: number; now: number }) {
   const b = g.wanted(id);
-  return b ? <p class="bounty">{b.toi ? `Bạn đang bị truy nã. Ai hạ được bạn thì nhận ${num(b.thuong)} Danh Vọng, còn ${duration(b.den - now)}.` : `Đang bị truy nã. Hạ được thì nhận ${num(b.thuong)} Danh Vọng.`}</p> : null;
+  return b ? <p class="bounty">{b.toi ? `Bạn đang bị truy nã. Ai hạ được bạn thì nhận ${num(b.thuong)} Danh Vọng, còn ${duration(b.den - now)}.` : g.isMate(id) ? "Đang bị truy nã. Người cùng bang không lĩnh thưởng được." : `Đang bị truy nã. Hạ được thì nhận ${num(b.thuong)} Danh Vọng.`}</p> : null;
 }
 
 /** Quân của một lựa chọn, dạng để đánh thử. */

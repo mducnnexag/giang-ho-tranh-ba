@@ -5,7 +5,6 @@ import type { Armies } from "./armies";
 import { env, withAtmosphere } from "./atmosphere";
 import type { CameraRig } from "./camera";
 import type { Ground } from "./ground";
-import { hallTop, tierOf } from "./houses";
 import type { Labels } from "./labels";
 import { Pool } from "./pool";
 import { merge, paint } from "./shapes";
@@ -87,7 +86,8 @@ export class GuildMarks {
     if (n?.phase === "dien") {
       const book = (x: number, y: number, z: number, k = 1) => this.scrolls.add(x, y + Math.sin(time * 2.2 + x) * 0.12 * scale, z, Math.sin(time * 1.1 + z) * 0.35, scale * k, WHITE);
       for (const b of n.books) {
-        if (b.at === "gia") { const h = game.bases.get(b.id); if (h) book(h.x, this.ground.at(h.x, h.z) + (hallTop(tierOf(h.cap)) + 0.2) * Math.max(1, scale * 0.8), h.z); }
+        // Lơ lửng trước cổng, không khuất sau tên nhà
+        if (b.at === "gia") { const h = game.bases.get(b.id), k = Math.max(1, rig.distance / 170); if (h) book(h.x, this.ground.at(h.x, h.z) + 1.5 * k, h.z + 2.9 * k, 1.15); }
         if (b.fallen) {
           const y = this.ground.at(b.fallen.x, b.fallen.z);
           book(b.fallen.x, y + 0.8 * scale, b.fallen.z, 1.2);
