@@ -1,5 +1,5 @@
 import { ADMIN_PAGE } from "./admin-page";
-import { netOf } from "./guard";
+import { netOf, tooBig } from "./guard";
 
 /** Trang quản trị. Không biết gì về Durable Object: mọi việc đụng tới thế giới đều qua AdminHost. */
 
@@ -12,6 +12,10 @@ export interface AdminStats {
   hanMuc: number;
   /** Máy chủ thức dậy lần gần nhất lúc nào */
   thucTu: number;
+  /** Không mở được dữ liệu đang lưu: game tạm đóng cửa cho tới khi nạp một bản sao lưu dùng được */
+  hong: boolean;
+  /** Những dòng quá lớn nên chưa ghi xuống ổ đĩa được */
+  quaLon: number[];
   /** Chỉ những gì cần để tìm và khóa. Không kèm bản băm mã khôi phục */
   nguoi: { id: number; ten: string; khoa: boolean }[];
 }
@@ -33,8 +37,6 @@ export const isAdminPath = (path: string): boolean => path === ADMIN_PATH || pat
 export const CONFIRM_TEXT = "GHI ĐÈ";
 const FORMAT = "giang-ho-sao-luu", FORMAT_VERSION = 1;
 const MAX_BODY = 20_000_000, MAX_ROWS = 1000;
-/** SQLite của Durable Object chỉ nhận tối đa 2 MB mỗi dòng */
-const MAX_ROW_BYTES = 2_000_000;
 const MAX_ANNOUNCE = 200;
 
 /** Sai chừng này lần trong 15 phút thì IP đó phải chờ */
@@ -146,7 +148,7 @@ async function readBackup(raw: unknown): Promise<AdminRow[] | string> {
   const ids = new Set<number>(), rows: AdminRow[] = [];
   for (const r of b.dong as (Partial<AdminRow> | null)[]) {
     if (!Number.isSafeInteger(r?.id) || r!.id! < 0 || typeof r!.data !== "string" || ids.has(r!.id!)) return "Tệp sao lưu có dòng sai định dạng.";
-    if (new TextEncoder().encode(r!.data).length > MAX_ROW_BYTES) return `Dòng ${r!.id} quá lớn.`;
+    if (tooBig(r!.data)) return `Dòng ${r!.id} quá lớn.`;
     try {
       const v: unknown = JSON.parse(r!.data);
       if (typeof v !== "object" || v === null) throw new Error();

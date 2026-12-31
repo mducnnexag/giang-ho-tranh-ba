@@ -44,14 +44,40 @@ export function today(c: DayCount | undefined, now: number): DayCount {
   return c?.ngay === dayOf(now) ? c : { ngay: dayOf(now), tao: {}, sai: {} };
 }
 
-/** Hạn mức ghi mỗi ngày của gói miễn phí */
-export const FREE_WRITES = 100_000;
+/** Nhớ tối đa chừng này mạng mỗi ngày, để kẻ phá dùng nhiều mạng không làm phình dòng lưu trữ */
+export const MAX_COUNTED = 2000;
 
-/** Đã ghi nhiều trong ngày thì ghi thưa lại, để không bao giờ chạm hạn mức. */
-export function savePeriod(base: number, writtenToday: number): number {
-  if (writtenToday > FREE_WRITES * 0.9) return Math.max(base, 60);
-  if (writtenToday > FREE_WRITES * 0.7) return Math.max(base, 30);
-  return base;
+/** Đếm thêm một lần cho mạng này. Sổ đầy thì quên mạng ghi từ lâu nhất. */
+export function bump(c: Record<string, number>, ip: string): void {
+  if (c[ip] === undefined) {
+    const old = Object.keys(c);
+    if (old.length >= MAX_COUNTED) delete c[old[0]!];
+  }
+  c[ip] = (c[ip] ?? 0) + 1;
+}
+
+/** SQLite của Durable Object chỉ nhận tối đa 2 MB mỗi dòng */
+export const MAX_ROW_BYTES = 2_000_000;
+/** Mỗi đơn vị của chuỗi dài nhiều nhất 3 byte, nên chuỗi ngắn thì khỏi đếm. */
+export const tooBig = (data: string): boolean => data.length * 3 > MAX_ROW_BYTES && new TextEncoder().encode(data).length > MAX_ROW_BYTES;
+
+/** Hạn mức ghi mỗi ngày của gói miễn phí. Vượt quá thì Cloudflare từ chối mọi lần ghi tới nửa đêm UTC */
+export const FREE_WRITES = 100_000;
+/** Phần chừa lại cho những lần ghi không chờ được: danh sơn đổi chủ, tài khoản mới, khóa người */
+export const URGENT_WRITES = 5_000;
+/** Phần cuối cùng, chỉ để đặt báo thức sang ngày mới */
+export const LAST_WRITES = 100;
+
+export const midnight = (now: number): number => (dayOf(now) + 1) * 86_400_000;
+
+/**
+ * Bao nhiêu giây ghi một lần. `rows` là số dòng của mỗi lần ghi. Dùng chưa tới 30% hạn mức thì cứ nhịp thường,
+ * quá rồi thì lấy số dòng còn lại chia đều cho thời gian còn lại trong ngày. Hết phần thì đợi tới nửa đêm UTC.
+ */
+export function savePeriod(base: number, writtenToday: number, rows: number, now: number): number {
+  const left = FREE_WRITES - URGENT_WRITES - writtenToday, rest = Math.ceil((midnight(now) - now) / 1000);
+  if (left < rows) return rest + 1;
+  return writtenToday < FREE_WRITES * 0.3 ? base : Math.min(rest + 1, Math.max(base, Math.ceil((rows * rest) / left)));
 }
 
 /** Không ai online thì gom mọi việc lại, cứ chừng này mới thức một lần. Kết quả vẫn đúng vì Realm tính bù theo giờ. */

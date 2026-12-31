@@ -33,7 +33,9 @@ it("bộ đếm IP tự xóa khi sang ngày mới", () => {
 });
 
 it("gần hết hạn mức ghi thì ghi thưa lại", () => {
-  expect([0, 70_001, 90_001].map((w) => savePeriod(15, w))).toEqual([15, 30, 60]);
+  // Đầu ngày dùng ít thì nhịp thường, dùng nhiều thì chia đều phần còn lại, hết phần thì đợi nửa đêm UTC
+  expect([0, 29_999, 35_000, 95_000].map((w) => savePeriod(15, w, 40, 14_400_000))).toEqual([15, 15, 48, 72_001]);
+  expect(savePeriod(15, 60_000, 4, 14_400_000)).toBe(15); // ghi ít dòng thì vẫn nhịp thường
 });
 
 it("vắng người thì cứ 5 phút mới thức một lần, việc còn xa thì chờ đúng giờ", () => {

@@ -121,6 +121,8 @@ export interface Army {
   nhanh?: number;
   /** Đang đi lấy tàn quyển trong Đạo Kinh Đêm, không phải đi đánh. Tới nơi thì đứng chờ */
   lay?: boolean;
+  /** Đang bị đuổi: trước giờ này thì kẻ đuổi chưa tính lại đường. cho = đã đổi hướng thêm nên tới giờ đó phải tính bù */
+  ne?: { luc: number; cho: boolean };
 }
 
 /** Bên đứng yên trong một trận: trại sơn tặc, tổng đàn, danh sơn. Chỉ có trong lúc đang đánh. */

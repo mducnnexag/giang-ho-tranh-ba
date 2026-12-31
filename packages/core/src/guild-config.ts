@@ -24,7 +24,11 @@ export const GUILD = {
 
 export const CHAT = {
   keep: 50,
+  /** Mọi kênh bang cộng lại giữ chừng này câu. Cả phần chat nằm trong một dòng lưu trữ, phải luôn dưới 1 MB */
+  keepAll: 1000,
   maxChars: 200,
+  /** 200 chữ tiếng Việt có dấu nặng nhất vẫn vừa. Chỉ chặn tin toàn biểu tượng */
+  maxBytes: 600,
   /** Tối đa `burst` tin trong `burstMs` */
   burst: 5,
   burstMs: 20_000,

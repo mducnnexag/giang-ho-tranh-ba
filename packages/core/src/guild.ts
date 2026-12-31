@@ -1,6 +1,6 @@
 import { GUILD } from "./guild-config";
 import { nextVnHour } from "./hours";
-import { cleanName } from "./realm";
+import { cleanName, HIDDEN, nameKey } from "./realm";
 
 export const GUILD_ROLES = ["bang_chung", "duong_chu", "pho_bang", "bang_chu"] as const;
 /** Xếp từ thấp lên cao */
@@ -121,8 +121,8 @@ export const guildList = (s: GuildState, player: number): GuildBrief[] =>
 
 /** Tên tắt gồm 2-4 chữ hoặc số, có ít nhất một chữ, luôn viết hoa. */
 export function cleanTag(raw: string): string | null {
-  const t = raw.normalize("NFC").trim().toLocaleUpperCase("vi");
-  return /^[\p{L}\p{N}]{2,4}$/u.test(t) && /\p{L}/u.test(t) ? t : null;
+  const t = raw.normalize("NFKC").trim().toLocaleUpperCase("vi");
+  return !HIDDEN.test(raw) && /^[\p{L}\p{N}]{2,4}$/u.test(t) && /\p{L}/u.test(t) ? t : null;
 }
 
 function add(s: GuildState, g: Guild, player: number, role: GuildRole, now: number): void {
@@ -164,10 +164,10 @@ function above(s: GuildState, actor: number, target: number, power: GuildPower):
 
 export function createGuild(s: GuildState, player: number, rawName: string, rawTag: string, now: number): GuildError | null {
   if (guildOf(s, player)) return "da_co_bang";
-  const name = cleanName(rawName), tag = cleanTag(rawTag), low = (t: string) => t.toLocaleLowerCase("vi"), all = Object.values(s.guilds);
+  const name = cleanName(rawName), tag = cleanTag(rawTag), all = Object.values(s.guilds);
   if (!name) return "ten_khong_hop_le";
   if (!tag) return "ten_tat_khong_hop_le";
-  if (all.some((g) => low(g.name) === low(name))) return "trung_ten";
+  if (all.some((g) => nameKey(g.name) === nameKey(name))) return "trung_ten";
   if (all.some((g) => g.tag === tag)) return "trung_ten_tat";
   const g: Guild = { id: s.next++, name, tag, created: now, members: [], requests: [], invites: [], kho: { luong: 0, go: 0, sat: 0 }, chia: null };
   s.guilds[g.id] = g;
