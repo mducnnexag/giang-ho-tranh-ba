@@ -95,6 +95,7 @@
 @media (max-width: 560px) {
   .guild { height: calc(100dvh - 20px); }
   .guild header { padding-left: 14px; }
+  .guild h2 { font-size: 22px; }
   .guild .body { padding-inline: 14px; }
   :is(.guild, .chat) .tabs { padding: 0 4px; }
   .guild .tabs button:not(.close) { font-size: 13px; letter-spacing: -0.01em; }
