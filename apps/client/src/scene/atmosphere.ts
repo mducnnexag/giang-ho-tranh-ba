@@ -51,7 +51,7 @@ function regionTexture(): THREE.DataTexture {
 }
 
 /** Số khoảng trống cho quân mở được cùng lúc */
-export const GLADES = 24;
+export const GLADES = 16;
 
 /** Biến dùng chung cho mọi vật liệu trong cảnh. */
 export const env = {

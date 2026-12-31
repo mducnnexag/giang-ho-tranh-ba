@@ -64,6 +64,8 @@ export class Armies {
   private seen = -1;
   private plan: Plan | null = null;
   private readonly sphere = new THREE.Sphere(new THREE.Vector3(), 4);
+  /** Rộng hơn khung nhìn một quãng, để kéo bản đồ tới nơi thì rừng đã mở sẵn */
+  private readonly wide = new THREE.Sphere(new THREE.Vector3(), 14);
 
   constructor(private readonly ground: Ground, private readonly labels: Labels, private readonly models: Models, now: number) {
     // Giờ gốc để số trong shader đủ nhỏ, không mất độ chính xác
@@ -173,7 +175,8 @@ export class Armies {
       m.pos.set(p.x, home ? -999 : y + 2.7 * flagScale * size, p.z);
       const moving = a.path.length > 1 && now < arrivalTime(a), off = (p.x - o.x) ** 2 + (p.z - o.z) ** 2;
       // Đang đánh, đứng yên hoặc được chọn thì rừng quanh đó thấp xuống. Quân đi ngang qua thì thôi, kẻo rừng nhấp nhô theo
-      if (!home && !far && (a.state === "danh" || !moving || a.id === this.selected)) this.glades.want(a.id, p.x, p.z, off);
+      this.wide.center.set(p.x, y, p.z);
+      if (!home && !far && (a.state === "danh" || !moving || a.id === this.selected) && frustum.intersectsSphere(this.wide)) this.glades.want(a.id, p.x, p.z, off);
       this.sphere.center.set(p.x, y, p.z);
       if (home || !frustum.intersectsSphere(this.sphere)) continue;
       // Ra khỏi cổng thì hiện dần, về tới cổng thì ẩn dần, không giẫm lên nhà
