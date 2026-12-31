@@ -21,10 +21,16 @@ async function ready(page: Page): Promise<void> {
 /** Đợi theo khung hình chứ không theo giây: nhãn và thẻ dò lại các món ở mép mỗi 15 khung hình, máy chậm thì lâu hơn. */
 const frames = (page: Page, n = 34) => page.evaluate((n) => new Promise<void>((ok) => { let k = 0; const f = (): unknown => (++k > n ? ok() : requestAnimationFrame(f)); f(); }), n);
 
-/** Dừng khung hình rồi thay cảnh 3D bằng ảnh đứng yên hoặc nền một màu, để hai lần chụp chỉ khác nhau phần đang đo. */
+/** Dừng hẳn trò chơi. Phải dừng trước khi ẩn HUD để đo, không thì nhãn dò lại HUD đúng lúc đang ẩn rồi hiện ra bên dưới các nút. */
+const freeze = (page: Page) => page.evaluate(() => new Promise<void>((ok) => {
+  const real = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = () => 0;
+  real(() => real(() => ok())); // khung đã hẹn từ trước vẫn chạy nốt
+}));
+
+/** Thay cảnh 3D đã dừng bằng ảnh đứng yên hoặc nền một màu, để hai lần chụp chỉ khác nhau phần đang đo. */
 async function backdrop(page: Page, css: string): Promise<void> {
   await page.evaluate((css) => {
-    window.requestAnimationFrame = () => 0;
     const e = document.getElementById("nen-do") ?? document.getElementById("scene")!.insertAdjacentElement("afterend", Object.assign(document.createElement("div"), { id: "nen-do" }))! as HTMLElement;
     e.style.cssText = `position:fixed;inset:0;background:${css}`;
   }, css);
@@ -98,6 +104,7 @@ for (const [width, height] of SCREENS) {
     test("bản đồ thoáng, chữ rõ, nút vừa ngón tay", async ({ page }) => {
       await ready(page);
       expect.soft(await clashes(page), "các món ở bốn góc").toEqual([]);
+      await freeze(page);
       const hide = await page.addStyleTag({ content: "#labels, #hud > * { display: none !important; }" });
       await backdrop(page, `url(data:image/png;base64,${await png(page)}) 0 0 / 100% 100%`);
       const bare = await png(page);
@@ -173,6 +180,7 @@ for (const [width, height] of SCREENS) {
       await expect(page.locator(".alarm")).toContainText(/Quân Mười Sáu Chữ Cái đang tới đánh bạn, còn \d:\d\d/);
       await frames(page);
       expect.soft(await clashes(page), "dải báo động").toEqual([]);
+      await freeze(page);
       const text = (await contrast(page)).filter((t) => /Quân Mười|đang tới/.test(t.text));
       expect(text).toHaveLength(2);
       expect.soft(text.filter((t) => t.ratio < 4.5), "chữ khó đọc trên dải son").toEqual([]);
