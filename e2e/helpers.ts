@@ -61,7 +61,7 @@ export const drawn = (page: Page, id: number) =>
 export const level = (page: Page) => page.evaluate(() => (window as any).world.rig.level as string);
 export const base = (page: Page) => page.evaluate(() => (window as any).game.me.base as [number, number]);
 /**
- * Chỗ đất trống cách tổng đàn d ô mà người chơi chạm vào được: không bị nút, nhãn hay công trình che.
+ * Chỗ đất trống cách tổng đàn d ô mà người chơi chạm vào được: không bị nút, nhãn, công trình hay núi che.
  * Gọi sau khi đã đặt camera. away = tránh xa điểm này.
  */
 export const spotNear = (page: Page, d: number, away?: { x: number; z: number }) =>
@@ -73,6 +73,9 @@ export const spotNear = (page: Page, d: number, away?: { x: number; z: number })
       const v = world.rig.target.clone().set(p[0], world.ground.at(...p), p[1]).project(world.rig.camera);
       const sx = ((v.x + 1) / 2) * el.clientWidth, sy = ((1 - v.y) / 2) * el.clientHeight;
       if (document.elementFromPoint(sx, sy) !== el || world.labels.at(sx, sy) || world.find(...p)?.type !== "ground") continue;
+      // Núi đứng chắn phía trước thì cú chạm trúng sườn núi, quân sẽ tới chỗ khác
+      const hit = world.touch(sx, sy);
+      if (!hit || Math.hypot(hit.x - p[0], hit.z - p[1]) > 0.3) continue;
       const plan = game.plan(p, 0, net.now());
       // Đường thẳng, để thời gian đi biết trước được
       if (plan?.path.length === 2 && Math.hypot(plan.to[0] - p[0], plan.to[1] - p[1]) < 0.1) return p;

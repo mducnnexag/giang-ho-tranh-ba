@@ -262,11 +262,16 @@ export class World {
       const r = this.canvas.getBoundingClientRect();
       const label = this.labels.at(e.clientX - r.left, e.clientY - r.top);
       if (label) return this.pick(label);
-      const ray = new THREE.Raycaster();
-      ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.rig.camera);
-      const hit = this.ground.hit(ray.ray);
+      const hit = this.touch(e.clientX - r.left, e.clientY - r.top);
       if (hit) this.pick(this.find(hit.x, hit.z));
     });
+  }
+
+  /** Điểm trên mặt đất nằm dưới một điểm của khung vẽ. Núi che phía trước thì trúng sườn núi. */
+  touch(x: number, y: number): THREE.Vector3 | null {
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2), this.rig.camera);
+    return this.ground.hit(ray.ray);
   }
 
   private find(x: number, z: number): Place | null {
