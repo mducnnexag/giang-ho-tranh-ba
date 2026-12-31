@@ -177,7 +177,7 @@ export function Hud({ s, a }: { s: HudState; a: HudActions }) {
       {me && !busy && s.panel === "mon_phai" && <SectPanel economy={me.eco} now={s.now} tab={s.tab} sending={s.sending} a={a.sect} />}
       {me && !busy && s.panel === "bang" && <Guild s={s} a={a} />}
       {/* Chỉ giấu chứ không gỡ, để còn nhớ đã đọc tới đâu */}
-      {me && s.game.chat && <div class="chat-slot" hidden={busy || !!s.panel}><ChatBox me={me.id} lines={s.game.chat} hasGuild={!!s.game.guild.bang} onSay={a.say} /></div>}
+      {me && s.game.chat && <div class="chat-slot" hidden={busy || !!s.panel}><ChatBox me={me.id} lines={s.game.chat} hasGuild={!!s.game.guild.bang} onOpen={() => a.pick(null)} onSay={a.say} /></div>}
       {!busy && <Alarm s={s} a={a} />}
       {!busy && s.picked && !s.panel && <Card s={s} a={a} place={s.picked} />}
       {!busy && s.panel === "bao_cao" && <Reports list={s.game.reports} readUpTo={s.game.readUpTo} now={s.now} onClose={a.closePanel} onGo={a.goPoint} />}

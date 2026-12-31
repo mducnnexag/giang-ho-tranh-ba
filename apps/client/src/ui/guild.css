@@ -1,5 +1,5 @@
 /* Bang hội và trò chuyện. Dùng lại màu và lớp chung trong style.css */
-.guild { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 24px)); height: min(640px, calc(100dvh - 20px)); display: flex; flex-direction: column; background: var(--paper); border-radius: 12px; overflow: hidden; }
+.guild { position: absolute; z-index: 3; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 24px)); height: min(640px, calc(100dvh - 20px)); display: flex; flex-direction: column; background: var(--paper); border-radius: 12px; overflow: hidden; }
 .guild header { display: flex; align-items: center; gap: 10px; padding: 4px 4px 0 18px; }
 .guild h2 { font: 700 26px/1.2 "Charm", "Be Vietnam Pro", cursive; min-width: 0; overflow-wrap: anywhere; }
 .guild h3 { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
@@ -69,6 +69,8 @@
 .rally-start { margin-top: 10px; }
 .rally-start .row { margin-top: 4px; }
 
+.solid.book { background: #8a6414; }
+
 .chat-pill, .chat { position: absolute; left: var(--gap); bottom: max(12px, env(safe-area-inset-bottom)); }
 .chat { width: min(370px, calc(100vw - 24px)); height: min(340px, calc(100dvh - 20px)); display: flex; flex-direction: column; background: var(--paper); border-radius: 10px; overflow: hidden; z-index: 1; }
 .chat .tabs { padding: 0 0 0 10px; }
@@ -85,7 +87,10 @@
 /* Nút trò chuyện chiếm góc trái dưới, nên tên vùng dời sang phải và thẻ địa danh nhích lên */
 #hud:has(.chat-pill, .chat) .where { left: calc(var(--gap) + 142px); bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px)); }
 #hud:has(.chat-pill, .chat) .card { bottom: max(64px, calc(env(safe-area-inset-bottom) + 64px)); }
-#hud:has(.chat) .where { visibility: hidden; }
+#hud:has(.chat-pill) .quest-slot { bottom: max(66px, calc(env(safe-area-inset-bottom) + 66px)); }
+#hud:has(.chat) :is(.where, .quest-slot) { visibility: hidden; }
+/* Đang xem một nơi thì khung chat lánh đi, đóng thẻ lại thì hiện ra như cũ */
+.chat-slot[hidden], #hud:has(.card) .chat { display: none; }
 
 @media (max-width: 560px) {
   .guild { height: calc(100dvh - 20px); }
@@ -100,6 +105,7 @@
   .chat { height: min(380px, 55dvh); }
   #hud:has(.chat-pill, .chat) .where { bottom: max(70px, calc(env(safe-area-inset-bottom) + 70px)); }
   #hud:has(.chat-pill, .chat) .card { bottom: max(116px, calc(env(safe-area-inset-bottom) + 116px)); }
+  #hud:has(.chat-pill) .quest-slot { bottom: max(118px, calc(env(safe-area-inset-bottom) + 118px)); }
 }
 @media (max-height: 420px) {
   .guild h2 { font-size: 22px; }

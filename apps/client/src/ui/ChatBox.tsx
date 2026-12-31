@@ -7,6 +7,8 @@ export interface ChatBoxProps {
   /** Tin hai kênh, từ chatFor */
   lines: Record<ChatChannel, readonly ChatLine[]>;
   hasGuild: boolean;
+  /** Vừa mở ra: khung chat chiếm chỗ của thẻ mục tiêu */
+  onOpen: () => void;
   /** Gửi một tin. Trả về câu lỗi để hiện, hoặc null nếu xong */
   onSay: (channel: ChatChannel, text: string) => Promise<string | null>;
 }
@@ -17,7 +19,7 @@ const clock = (at: number) => { const t = vnTime(at); return `${two(t.hour)}:${t
 const newest = (l: readonly ChatLine[]) => l.at(-1)?.id ?? 0;
 
 /** Khung trò chuyện thu gọn ở góc trái dưới. Tin luôn hiện như chữ thuần. */
-export function ChatBox({ me, lines, hasGuild, onSay }: ChatBoxProps) {
+export function ChatBox({ me, lines, hasGuild, onOpen, onSay }: ChatBoxProps) {
   const [open, setOpen] = useState(false), [tab, setTab] = useState<ChatChannel>("the_gioi");
   const [text, setText] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState<string | null>(null);
   // Tin có sẵn lúc mới vào thì không tính là tin mới
@@ -33,7 +35,7 @@ export function ChatBox({ me, lines, hasGuild, onSay }: ChatBoxProps) {
   useLayoutEffect(() => { if (open && stick.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [open, channel, last]);
 
   if (!open) return (
-    <button type="button" class="pill chat-pill" aria-expanded={false} onClick={() => setOpen(true)}>
+    <button type="button" class="pill chat-pill" aria-expanded={false} onClick={() => { setOpen(true); onOpen(); }}>
       Trò chuyện{total > 0 && <b class="dot" aria-label={`${total} tin mới`}>{total}</b>}
     </button>
   );
