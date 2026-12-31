@@ -106,9 +106,9 @@ export function production(e: Economy): Resources {
   return { luong: p.luong * k, go: p.go * k, sat: p.sat * k };
 }
 
-/** Kho chứa được bao nhiêu. Không tính thưởng sản lượng, để mất danh sơn thì kho không co lại. */
+/** Kho chứa được bao nhiêu. Không tính phần thưởng của bang, để mất danh sơn thì kho không co lại. */
 export function storage(e: Economy): Resources {
-  const p = baseOutput(e), { storageHours: h, storageBase: b } = ECONOMY.produce;
+  const p = baseOutput(e, e.luat?.sanLuong), { storageHours: h, storageBase: b } = ECONOMY.produce;
   return { luong: p.luong * h + b, go: p.go * h + b, sat: p.sat * h + b };
 }
 

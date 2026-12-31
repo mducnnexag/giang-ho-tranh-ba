@@ -29,6 +29,8 @@ export interface GuildPanelProps {
   /** Đạo quân của mình đang rảnh ở nhà, để góp vào hội quân */
   freeSlots: readonly number[];
   sites: SitesState;
+  /** Tuần này của mùa giải đã mở tranh danh sơn chưa */
+  sitesOpen: boolean;
   night: NightView;
   on: GuildActions;
 }
@@ -313,7 +315,7 @@ export function RallyStart({ disabled, onStart }: { disabled: boolean; onStart: 
 /* ---------- Danh sơn ---------- */
 
 function Sites({ p, g, mine }: { p: P; g: Guild; mine: GuildMember }) {
-  const open = inWarHours(p.now), boss = roleCan(mine.role, "muc_thu");
+  const open = p.sitesOpen && inWarHours(p.now), boss = roleCan(mine.role, "muc_thu");
   const status = (id: number) => {
     const h = p.sites[id];
     return !h || h.guild === null ? "Lính gác trung lập" : h.guild === g.id ? "Bang ta đang giữ" : `${guildName(p, h.guild)} đang giữ`;
@@ -321,7 +323,7 @@ function Sites({ p, g, mine }: { p: P; g: Guild; mine: GuildMember }) {
   const passes = SITE_LIST.filter((s) => s.kind === "cua_ai" && p.sites[s.id]?.guild === g.id);
   return (
     <div class="body">
-      <p class={`banner${open ? " live" : ""}`}>{open ? `Đang tranh đoạt, còn ${duration(nextWarEnd(p.now) - p.now)}` : `Mở tranh đoạt lúc 20:00, còn ${duration(nextWarStart(p.now) - p.now)}`}</p>
+      <p class={`banner${open ? " live" : ""}`}>{!p.sitesOpen ? "Tuần này chưa tranh danh sơn. Xem lịch ở bảng Mùa giải." : open ? `Đang tranh đoạt, còn ${duration(nextWarEnd(p.now) - p.now)}` : `Mở tranh đoạt lúc 20:00, còn ${duration(nextWarStart(p.now) - p.now)}`}</p>
       <p><strong>Kho bang:</strong> {haul(g.kho)}. <span class="note">Chia đều lúc {GUILD.payHour}:00 cho người đã ở trong bang đủ một ngày.</span></p>
       <ul>{SITE_LIST.filter((s) => s.kind === "danh_son").map((s) => {
         const h = p.sites[s.id], ours = h?.guild === g.id;
