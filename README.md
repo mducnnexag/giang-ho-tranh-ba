@@ -112,7 +112,7 @@ Các biến này đều có sẵn giá trị mặc định, chỉ đặt khi c�
 | `GIOI_HAN_IP` | Mỗi mạng lập được bao nhiêu tài khoản mới một ngày | 5 |
 | `NHIP_LUU` | Bao nhiêu giây ghi ổ đĩa một lần | 15 |
 | `BOT` | `0` là tắt mười môn phái máy | bật |
-| `BI_KIP_NGAY` | `1` là bí kíp hiện sau 5 giây và khung tranh đoạt mở cả ngày, chỉ để thử | tắt |
+| `BI_KIP_NGAY` | `1` là bí kíp hiện sau 5 giây và khung tranh đoạt mở cả ngày, chỉ để thử. Không đặt `MUA_TOC_DO` thì mở luôn mọi thứ | tắt |
 | `MUA_TOC_DO` | Tốc độ mùa giải. `0` là mở hết mọi thứ ngay, bắt đầu từ tuần 3. `672` là 4 tuần nén còn 1 giờ | 1 |
 
 ## Thư mục

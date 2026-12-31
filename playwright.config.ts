@@ -15,6 +15,7 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     viewport: { width: 960, height: 540 },
+    screenshot: "only-on-failure",
     launchOptions: {
       executablePath: existsSync(local) ? local : undefined,
       args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],

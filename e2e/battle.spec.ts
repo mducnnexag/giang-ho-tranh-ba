@@ -98,12 +98,15 @@ test("đặt bẫy thì không ai khác nhận được dấu hiệu gì, tới 
 });
 
 test("chơi bằng giao diện: dẹp trại, đọc báo cáo, nâng tổng đàn, luyện quân", async ({ page }) => {
+  test.setTimeout(240_000);
   await open(page);
   const camp = await page.evaluate(() => {
-    const { game, world } = window as any, [x, z] = game.me.base;
-    const c = [...game.camps.values()].filter((c: any) => c.cap === 1 && c.tu < Date.now()).sort((a: any, b: any) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    const { game, net, world } = window as any;
+    // Gần theo đường đi thật: trại ngay bên kia núi thì đi vòng có khi mất mấy phút
+    const far = (c: any): number => game.plan([c.x, c.z], 0, net.now())?.ms ?? Infinity;
+    const [ms, c] = [...game.camps.values()].filter((c: any) => c.cap === 1 && c.tu < Date.now()).map((c: any): [number, any] => [far(c), c]).sort((a, b) => a[0] - b[0])[0]!;
     world.pick({ type: "camp", id: c.id });
-    return c as { x: number; z: number };
+    return { x: c.x as number, z: c.z as number, ms };
   });
   await view(page, camp.x, camp.z, 44);
   await expect(page.locator(".card")).toContainText(/Dự đoán: Thắng/);
@@ -125,7 +128,7 @@ test("chơi bằng giao diện: dẹp trại, đọc báo cáo, nâng tổng đ�
     new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => (n as Element).closest?.(".bay > img") && seen.add(n)))).observe(document.body, { childList: true, subtree: true });
   });
 
-  await expect(page.getByRole("button", { name: /Báo cáo/ })).toContainText("1", { timeout: 90_000 });
+  await expect(page.getByRole("button", { name: /Báo cáo/ })).toContainText("1", { timeout: camp.ms + 60_000 });
   // Thắng trận thì thưởng bay về thanh tài nguyên rồi tự dọn
   await expect.poll(() => page.evaluate(() => (window as any).bay.size)).toBe(8);
   await expect(page.locator(".bay img")).toHaveCount(0);

@@ -93,6 +93,8 @@ test("không kéo ra ngoài bản đồ được", async ({ page }) => {
 
 test("chạm danh sơn thì hiện thẻ, bấm tên vùng thì sang vùng đó", async ({ page }) => {
   await open(page);
+  // Chỗ bí kíp sắp ra là ngẫu nhiên, có hôm rơi đúng chân núi này: tên núi vẫn phải đọc được và chạm được
+  await page.evaluate(() => Object.assign((window as any).game.scroll.sach, { phase: "cho", place: [128, 130] }));
   await view(page, 128, 128, 120);
   const box = (await page.locator(".label.site.on", { hasText: "Thiên Trụ Phong" }).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

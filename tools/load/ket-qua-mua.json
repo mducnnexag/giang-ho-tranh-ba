@@ -1,0 +1,41 @@
+{
+  "nguoi": 20,
+  "giaoThuc": 5,
+  "phut": 2,
+  "online": 20,
+  "tinMoiGiayMoiNguoi": 0.66,
+  "kbMoiGiayMoiNguoi": 0.22,
+  "tre": {
+    "p50": 4,
+    "p95": 6,
+    "p99": 9,
+    "caoNhat": 10
+  },
+  "ping": {
+    "p50": 1,
+    "p95": 2
+  },
+  "cpuPhanTram": 1.7,
+  "boNhoMb": 311,
+  "dongGhiMoiGio": 3976,
+  "lenh": 150,
+  "rot": 0,
+  "loi": {
+    "tuan_dau": 10,
+    "khong_co_thuong_binh": 10,
+    "viec_chua_xong": 9,
+    "vung_dong": 12,
+    "khong_co_quan": 5
+  },
+  "tinTranDanh": 24,
+  "viecLoi": [],
+  "hong": false,
+  "quaLon": [],
+  "mua": {
+    "1.1": 0
+  },
+  "boNhoDauCuoi": [
+    307,
+    311
+  ]
+}

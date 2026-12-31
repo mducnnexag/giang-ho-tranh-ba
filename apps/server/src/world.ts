@@ -179,7 +179,7 @@ export class World extends DurableObject<Env> {
   }
 
   private blank(): Realm {
-    const r = new Realm(seasonOptions(this.env.BI_KIP_NGAY === "1" ? "0" : this.env.MUA_TOC_DO));
+    const r = new Realm(seasonOptions(this.env.MUA_TOC_DO || (this.env.BI_KIP_NGAY === "1" ? "0" : "")));
     if (this.env.BAO_HO_GIO) r.newbieMs = Number(this.env.BAO_HO_GIO) * 3_600_000;
     r.botsOn = this.env.BOT !== "0";
     if (this.env.BI_KIP_NGAY === "1") { r.scrollNow = true; Object.assign(WAR_HOURS, { from: 0, to: 24 }); }

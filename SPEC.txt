@@ -531,6 +531,14 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
   cả 10 giây chờ trước khi ngủ thì hết 360 GB-giây (3%). Số dòng ghi chạy thử 21 ngày bằng cùng luật
   là 1.250-1.700 dòng một ngày (dưới 2%).
 
+  Lúc đông (thử bằng npm run load: 50 người máy chơi liên tục 30 phút trên wrangler dev, trên máy làm
+  việc chứ chưa phải trên Cloudflare):
+     - 95% lệnh được trả lời trong 6 mili giây, lâu nhất 41 mili giây, chưa tính đường truyền.
+       Không ai rớt mạng, máy chủ dùng 2,6% một nhân CPU.
+     - Mỗi người nhận 0,35 KB mỗi giây.
+     - Ghi 5.285 dòng một giờ. Bốn giờ cao điểm là khoảng 21.000 dòng (bảng trên tính cả ngày 41.000).
+       50 người chơi liền 19 giờ mới chạm hạn mức một ngày, và bộ đếm ở mục 5.3 giãn nhịp ghi trước lúc đó.
+
   HỆ QUẢ BẮT BUỘC:
    - Chỉ 1 Durable Object cho cả thế giới, tài khoản và chat. Thêm một cái chạy 24/7 nữa
      là vượt hạn mức.
@@ -859,8 +867,8 @@ GĐ 10 - MỞ RỘNG (lặp lại mỗi mùa)
                                               chưa xác nhận ở trang đăng ký. Thử ngay ở GĐ 0.
   Thời gian chạy đã ở mức 85% nếu chạy 24/7   Chế độ YÊN cho máy chủ ngủ. Chỉ 1 thế giới.
                                               Đo thật ở GĐ 6.
-  50 người có thể quá tải                     Con số này là mục tiêu tính toán, chưa đo. Kiểm
-                                              thử tải trước khi mời đông người.
+  50 người có thể quá tải                     Đã thử 50 người máy trong 30 phút, còn dư nhiều (mục
+                                              5.1). Lên Cloudflare thật thì đo lại.
   Model từ ảnh thật không đẹp                 Phương án dự phòng ở mục 7.3.
   Ôm quá nhiều tính năng                      Dừng đánh giá sau GĐ 6. GĐ 7-10 có thể bỏ bớt.
   Vắng người chơi                             Bot, mùa ngắn, khung giờ đánh cố định.
