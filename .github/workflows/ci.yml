@@ -43,8 +43,20 @@ jobs:
           python tools/art/map/build_map.py
           git diff --exit-code -- packages/core/data/map.json
 
+  # Chỉ đo ảnh, chấm điểm và soi các tệp model đã có trong kho. Không dựng lại bằng Blender vì bpy quá nặng
+  character:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.13" }
+      - run: pip install -r tools/art/requirements.txt
+      - run: python -m unittest
+        working-directory: tools/art/character
+
   deploy:
-    needs: [test, map]
+    needs: [test, map, character]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 10
