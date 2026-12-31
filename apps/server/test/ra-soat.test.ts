@@ -287,6 +287,16 @@ describe("hạn mức và ổ đĩa", () => {
     }
   });
 
+  it("việc còn xa thì đặt báo thức đúng giờ và không hẹn giờ gì trong bộ nhớ, để máy chủ ngủ được", async () => {
+    const w = await boot({ BOT: "0" }), { ws, p } = await enroll(w, "An", "203.0.113.1");
+    await say(w, ws, { t: "hanhQuan", n: 5, doi: 0, dich: near(p.base, 14) });
+    vi.advanceTimersByTime(16 * SEC); // ghi ổ đĩa xong
+    const next = w.realm.nextEvent()!;
+    expect(next - Date.now()).toBeGreaterThan(5 * SEC);
+    expect(disk.alarm).toBe(next);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("M8 hạn mức ghi có trần cứng: 16 tài khoản cố làm bẩn gần hết các dòng cả ngày vẫn không vượt 100.000", async () => {
     const w = await boot(), us: { ws: Socket; p: Player }[] = [];
     for (let i = 0; i < 16; i++) us.push(await enroll(w, `Phái ${letters(i)}`, `203.0.113.${i}`));

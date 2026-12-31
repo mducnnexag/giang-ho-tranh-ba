@@ -526,8 +526,9 @@ Số trong ngoặc vuông trỏ tới mục 13. Dòng ghi (HB) là hiểu biết
 
   Ba chế độ:
    YÊN    Không có trận nào. Đặt báo thức (alarm) cho sự kiện gần nhất rồi ngủ. Người chơi
-          vẫn giữ kết nối, máy chủ gần như không tốn gì. Sự kiện gần hơn 30 giây thì hẹn giờ trong bộ nhớ,
-          báo thức chỉ để phòng, vì mỗi lần đặt báo thức tốn một dòng ghi.
+          vẫn giữ kết nối, máy chủ gần như không tốn gì. Mỗi lần đặt báo thức tốn một dòng ghi, nên sự
+          kiện gần hơn 10 giây, hoặc khi báo thức bị dời quá nhiều lần (hơn 10 lần liền, rồi 20 giây một
+          lần), thì hẹn giờ trong bộ nhớ, báo thức 30 giây chỉ để phòng.
    VẮNG   Không ai online. Mọi việc gom lại, cứ 5 phút mới thức một lần rồi tính bù. Có người vào
           thì tính bù ngay trước khi chào.
    CHIẾN  Có trận hoặc có quân đang đuổi nhau. Chạy 1 nhịp mỗi giây.

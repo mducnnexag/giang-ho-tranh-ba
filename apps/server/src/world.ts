@@ -26,11 +26,12 @@ interface Meta {
 const MAX_WRONG_INVITES = 20;
 /** Gửi thay đổi cho mọi người tối đa mỗi giây một lần */
 const BROADCAST_MS = 1000;
-/**
- * Đang có người chơi thì hẹn giờ trong bộ nhớ lo cho đúng từng giây, còn báo thức chỉ để phòng khi bị đẩy khỏi bộ nhớ.
- * Mỗi lần đặt báo thức tốn một dòng ghi, nên không đặt gần hơn mức này và chỉ dời sớm lên khi chênh quá mức này.
- */
+/** Việc gần hơn mức này thì máy chủ cũng chưa kịp ngủ, nên hẹn giờ trong bộ nhớ, còn báo thức chỉ để phòng khi bị đẩy khỏi bộ nhớ */
+const AWAKE_MS = 10_000;
+/** Báo thức để phòng thì đặt xa chừng này, và chỉ dời sớm lên khi chênh quá mức này */
 const ALARM_MS = 30_000;
+/** Báo thức đúng giờ chỉ dời sớm lên khi chênh hơn mức này. Chênh ít hơn thì hẹn giờ trong bộ nhớ lo */
+const ALARM_SLACK_MS = 2_000;
 /** Máy chủ tắt lâu quá thì chỉ tính bù cho bot chừng này, để lúc bật lại không phải tính cả tuần */
 const BOT_CATCH_UP_MS = 6 * 3_600_000;
 
@@ -57,6 +58,8 @@ export class World extends DurableObject<Env> {
   private castTimer: ReturnType<typeof setTimeout> | undefined;
   private beatTimer: ReturnType<typeof setTimeout> | undefined;
   private beatAt = 0;
+  /** Mỗi lần đặt báo thức tốn một dòng ghi. Hết lượt đặt đúng giờ thì chuyển sang báo thức để phòng, máy chủ chịu khó thức */
+  private readonly alarmBucket = new Bucket(1 / 20, 10, Date.now());
   private lastCast = 0;
   /** Lần ghi gần nhất tốn bao nhiêu dòng, để chia hạn mức còn lại */
   private lastRows = 0;
@@ -332,11 +335,15 @@ export class World extends DurableObject<Env> {
     if (arena !== null) next = Math.min(next ?? Infinity, arena);
     if (next === null) return;
     // Đặt báo thức cũng tính là một dòng ghi. Sắp hết hạn mức thì reo thưa, kết quả vẫn đúng vì tính theo giờ
-    let at = watched ? Math.max(next, now + ALARM_MS) : quietAlarm(next, now);
+    let at = watched ? Math.max(next, now + ALARM_MS) : quietAlarm(next, now), slack = ALARM_MS;
+    if (watched && period <= this.period && next - now >= AWAKE_MS && (this.alarmAt ?? Infinity) - next > ALARM_SLACK_MS && this.alarmBucket.take(now)) {
+      at = next;
+      slack = ALARM_SLACK_MS;
+    }
     if (period > this.period) at = Math.max(at, now + period * 1000);
     if (this.written().dong >= FREE_WRITES - LAST_WRITES) at = Math.max(at, midnight(now) + 1000);
     // Báo thức đặt sớm hơn thì cứ để nó reo, thức dậy không có gì làm cũng rẻ hơn một lần ghi
-    if (this.alarmAt === null || this.alarmAt - at > ALARM_MS) {
+    if (this.alarmAt === null || this.alarmAt - at > slack) {
       this.alarmAt = at;
       this.written().dong++;
       void this.ctx.storage.setAlarm(at);
