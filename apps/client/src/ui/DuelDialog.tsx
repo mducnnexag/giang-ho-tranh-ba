@@ -1,7 +1,9 @@
 import { DUEL, STANCES, STANCE_IDS, type DuelView, type StanceId, type Stances } from "@giang-ho/core";
 import { useEffect, useState } from "preact/hooks";
-import "./martial.css";
+import { Bang, Thanh } from "./Bang";
 import { plus } from "./martial-text";
+import "./panels.css";
+import "./martial.css";
 
 export interface DuelDialogProps {
   /** Từ duelView: bên đầu là mình */
@@ -14,14 +16,13 @@ export interface DuelDialogProps {
   onClose: () => void;
 }
 
-/** Vuông là cứng, tròn là mềm, tam giác là lắt léo: nhìn hình cũng phân biệt được, không cần màu. */
-function Shape({ the }: { the: StanceId }) {
-  return (
-    <svg class={`the ${the}`} viewBox="0 0 24 24" aria-hidden="true">
-      {the === "cuong" ? <rect x="4" y="4" width="16" height="16" /> : the === "nhu" ? <circle cx="12" cy="12" r="9" /> : <path d="M12 3 22 21H2z" />}
-    </svg>
-  );
-}
+/** Hình của ba thế: vuông, tròn, tam giác. */
+const Shape = ({ the, co }: { the: StanceId; co: number }) => (
+  <svg viewBox="0 0 24 24" width={co} height={co} aria-hidden="true">
+    {the === "cuong" ? <rect x="4" y="4" width="16" height="16" rx="1.5" /> : the === "nhu" ? <circle cx="12" cy="12" r="9" /> : <path d="M12 3 21.5 20.5h-19z" />}
+  </svg>
+);
+const Dish = ({ the, on }: { the: StanceId | null; on?: boolean }) => <span class={`dia${on ? " co-the-vo" : ""}${the ? "" : " cho"}`}>{the && <Shape the={the} co={26} />}</span>;
 
 const WORD = { 1: "Thắng", 0: "Hòa", [-1]: "Thua" } as const;
 
@@ -36,41 +37,37 @@ export function DuelDialog({ view, tenDich, now, busy, onPick, onClose }: DuelDi
   }, [!ket]);
 
   if (ket) return <Result view={view} tenDich={tenDich} onClose={onClose} />;
-  const con = Math.max(0, Math.min(DUEL.pickMs, view.han - now())), chot = toi.the !== null, the = toi.the ?? chon, du = chon.every((t) => t !== null);
+  const con = Math.max(0, Math.min(DUEL.pickMs, view.han - now())), chot = toi.the !== null, the = toi.the ?? chon, du = chon.every((t) => t !== null), giay = Math.ceil(con / 1000);
   const put = (t: StanceId) => { const i = chon.indexOf(null); if (i >= 0) setChon(chon.map((c, k) => (k === i ? t : c))); };
   return (
-    <section class="join luan" aria-label={`Luận võ với ${tenDich}`}>
-      <header>
-        <h2>Luận võ với {tenDich}</h2>
-        <p class={`gio${con < 5000 ? " gap" : ""}`} role="timer">{Math.ceil(con / 1000)} giây</p>
-        <button type="button" class="close" aria-label="Bỏ qua" onClick={onClose}>×</button>
-      </header>
-      {!chot && <p>{thach ? "Quân bạn yếu hơn nên được thách đấu. Chốt ba thế là thách." : `Quân ${tenDich} yếu hơn nên được thách đấu. Hãy chọn sẵn ba thế để đón.`}</p>}
-      <div class="cat" aria-hidden="true"><i style={{ transform: `scaleX(${con / DUEL.pickMs})` }} /></div>
-      <ol class="hiep3">
-        {the.map((t, i) => (
-          <li key={i}>
-            <button type="button" class={t ? "co" : ""} disabled={chot || !t} aria-label={t ? `Hiệp ${i + 1}: ${STANCES[t].ten}${chot ? "" : ", chạm để bỏ"}` : `Hiệp ${i + 1}: chưa chọn`} onClick={() => setChon(chon.map((c, k) => (k === i ? null : c)))}>
-              <small>Hiệp {i + 1}</small>
-              {t ? <><Shape the={t} /><strong>{STANCES[t].ten}</strong></> : <strong class="cho">Chưa chọn</strong>}
-            </button>
-          </li>
-        ))}
-      </ol>
-      {chot ? <p role="status">Đã chốt. {dich.daChon ? "Sắp có kết quả…" : thach ? `Đang chờ ${tenDich} chọn. Hết giờ thì hệ thống chọn thay.` : `Đang chờ ${tenDich}. Họ không thách thì thôi.`}</p> : (
-        <>
-          <div class="ba" role="group" aria-label="Chọn thế">
-            {STANCE_IDS.map((t) => (
-              <button type="button" key={t} disabled={du} onClick={() => put(t)}>
-                <Shape the={t} /><strong>{STANCES[t].ten}</strong><small>thắng {STANCES[STANCES[t].khac].ten}</small>
-              </button>
+    <Bang ten="Luận võ" nhan={`Luận võ với ${tenDich}`} lop="luan vua" dongTen="Bỏ qua" phu={<>với <b>{tenDich}</b></>} onClose={onClose}>
+      <div class="luan-vo">
+        <div class="dem-gio"><Thanh value={con / 1000} max={DUEL.pickMs / 1000} nhan="Thời gian chọn" kim /><b class={`so-to${con < 5000 ? " sap-het" : ""}`} role="timer">{giay}<span class="sr"> giây</span></b></div>
+        {!chot && <p class="canh-giua">{thach ? "Quân bạn yếu hơn nên được thách đấu. Không thách cũng được." : `Quân ${tenDich} được thách đấu. Hãy chọn sẵn thế để đón.`}</p>}
+        <div class="hai-ben">
+          <ol class="hiep3" aria-label="Ba thế của bạn">
+            {the.map((t, i) => (
+              <li key={i}>
+                <button type="button" disabled={chot || !t} aria-label={t ? `Hiệp ${i + 1}: ${STANCES[t].ten}${chot ? "" : ", chạm để bỏ"}` : `Hiệp ${i + 1}: chưa chọn`} onClick={() => setChon(chon.map((c, k) => (k === i ? null : c)))}>
+                  <Dish the={t} on={!!t} /><b>{t ? STANCES[t].ten : ""}</b><small class="nhat">Hiệp {i + 1}</small>
+                </button>
+              </li>
             ))}
-          </div>
-          <button type="button" class="solid" disabled={!du || busy} onClick={() => onPick(chon as Stances)}>{du ? "Chốt ba thế" : `Chọn thêm ${chon.filter((c) => !c).length} thế`}</button>
-          <p class="note">Ai thắng nhiều hiệp hơn thì được {plus(DUEL.attack)} công tới hết trận. Trận vẫn đang đánh, {thach ? "không thách cũng không sao." : "không chọn thì hệ thống chọn thay."}</p>
-        </>
-      )}
-    </section>
+          </ol>
+          {!chot && (
+            <div class="ba" role="group" aria-label="Chọn thế">
+              {STANCE_IDS.map((t) => (
+                <button type="button" key={t} disabled={du} onClick={() => put(t)}>
+                  <Dish the={t} /><b>{STANCES[t].ten}</b><small class="khac hang nhat">thắng <Shape the={STANCES[t].khac} co={13} /><span class="sr">{STANCES[STANCES[t].khac].ten}</span></small>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {chot ? <p class="to canh-giua" role="status">{dich.daChon ? "Sắp có kết quả…" : `Đang chờ ${tenDich} chọn`}</p> : <button type="button" class="nut giua" disabled={!du || busy} onClick={() => onPick(chon as Stances)}>{du ? "Chốt ba thế" : `Chọn thêm ${chon.filter((c) => !c).length} thế`}</button>}
+        <p class="nhat canh-giua nho-chu">{chot ? (thach ? "Hết giờ thì hệ thống chọn thay." : "Họ không thách thì thôi.") : <>Thắng nhiều hiệp hơn thì được {plus(DUEL.attack)} công tới hết trận.{!thach && " Không chọn thì hệ thống chọn thay."}</>}</p>
+      </div>
+    </Bang>
   );
 }
 
@@ -78,26 +75,27 @@ export function DuelDialog({ view, tenDich, now, busy, onPick, onClose }: DuelDi
 function Result({ view: { ben: [toi, dich], ket }, tenDich, onClose }: { view: DuelView; tenDich: string; onClose: () => void }) {
   const thang = ket!.thang === toi.id, hoa = ket!.thang === null;
   return (
-    <section class="join luan ket" aria-label="Kết quả luận võ">
-      <header><h2>Luận võ với {tenDich}</h2></header>
-      <div class="ten"><b>Bạn{toi.may && <small>hệ thống chọn thay</small>}</b><b>{tenDich}{dich.may && <small>hệ thống chọn thay</small>}</b></div>
-      <ol class="tran">
-        {ket!.hiep.map((h, i) => {
-          const a = toi.the![i]!, b = dich.the![i]!;
-          return (
-            <li key={i} class={h > 0 ? "thang" : h < 0 ? "thua" : "hoa"} style={{ "--i": i }}>
-              <span class="trai"><strong>{STANCES[a].ten}</strong><Shape the={a} /></span>
-              <em>{WORD[h]}</em>
-              <span class="phai"><Shape the={b} /><strong>{STANCES[b].ten}</strong></span>
-            </li>
-          );
-        })}
-      </ol>
-      <p class={`chung ${thang ? "thang" : hoa ? "hoa" : "thua"}`} role="status">
-        <strong>{thang ? "Bạn thắng" : hoa ? "Hòa" : `${tenDich} thắng`} {Math.max(...ket!.diem)}-{Math.min(...ket!.diem)}</strong>
-        {thang ? `Quân bạn ${plus(DUEL.attack)} công tới hết trận.` : hoa ? "Không ai được thưởng." : `Quân ${tenDich} ${plus(DUEL.attack)} công tới hết trận.`}
-      </p>
-      <button type="button" class="solid" onClick={onClose}>Xem trận đánh</button>
-    </section>
+    <Bang ten="Luận võ" nhan="Kết quả luận võ" lop="luan vua ket-luan" onClose={onClose}>
+      <div class="luan-vo">
+        <div class="doi-mat"><p><b>Bạn</b>{toi.may && <small class="nhat">hệ thống chọn thay</small>}</p><p><b>{tenDich}</b>{dich.may && <small class="nhat">hệ thống chọn thay</small>}</p></div>
+        <ol class="tran">
+          {ket!.hiep.map((h, i) => {
+            const a = toi.the![i]!, b = dich.the![i]!;
+            return (
+              <li key={i} class={h > 0 ? "thang" : h < 0 ? "thua" : "hoa"} style={{ "--i": i }}>
+                <span class={`trai${h < 0 ? " kem" : ""}`}><b>{STANCES[a].ten}</b><Dish the={a} on={h >= 0} /></span>
+                <em>{WORD[h]}</em>
+                <span class={`phai${h > 0 ? " kem" : ""}`}><Dish the={b} on={h <= 0} /><b>{STANCES[b].ten}</b></span>
+              </li>
+            );
+          })}
+        </ol>
+        <div class={`chung canh-giua ${thang ? "thang" : hoa ? "hoa" : "thua"}`} role="status">
+          <p class="to">{thang ? "Bạn thắng" : hoa ? "Hòa" : `${tenDich} thắng`} {Math.max(...ket!.diem)}-{Math.min(...ket!.diem)}</p>
+          <p class="nhat">{thang ? `Quân bạn ${plus(DUEL.attack)} công tới hết trận` : hoa ? "Không ai được thưởng" : `Quân ${tenDich} ${plus(DUEL.attack)} công tới hết trận`}</p>
+        </div>
+        <button type="button" class="nut giua" onClick={onClose}>Xem trận đánh</button>
+      </div>
+    </Bang>
   );
 }

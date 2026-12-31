@@ -105,12 +105,12 @@ export const Dong = ({ icon, ten, phu, cuoi, mo, lop, onClick }: { icon?: string
 /** Việc khó hoàn lại thì hỏi thêm một lần. */
 export function Hoi({ label, ask, yes, onYes }: { label: string; ask: string; yes: string; onYes: () => void }) {
   const [open, setOpen] = useState(false);
-  if (!open) return <button type="button" class="chu-nut son" onClick={() => setOpen(true)}>{label}</button>;
+  if (!open) return <button type="button" class="chu-nut" onClick={() => setOpen(true)}>{label}</button>;
   return (
     <div class="hoi" role="group" aria-label={ask}>
       <p>{ask}</p>
       <div class="hang giua">
-        <button type="button" class="nut son" onClick={() => { setOpen(false); onYes(); }}>{yes}</button>
+        <button type="button" class="nut" onClick={() => { setOpen(false); onYes(); }}>{yes}</button>
         <button type="button" class="nut kim" onClick={() => setOpen(false)}>Thôi</button>
       </div>
     </div>

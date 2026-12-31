@@ -1,7 +1,9 @@
-import { SCROLL, SCROLL_BOOKS, inWarHours, nextWarEnd, scrollPoints, vnDay, type Point, type ScrollView } from "@giang-ho/core";
-import { useState } from "preact/hooks";
+import { SCROLL, SCROLL_BOOKS, inWarHours, nextWarEnd, scrollPoints, type Point, type ScrollView } from "@giang-ho/core";
+import { Bang, De, Thanh } from "./Bang";
 import { useClock } from "./economy-text";
 import { duration, num, timeOf, where } from "./text";
+import { appoint } from "./time";
+import "./panels.css";
 import "./scroll.css";
 
 export interface ScrollPanelProps {
@@ -17,6 +19,7 @@ export interface ScrollPanelProps {
   at: Point | null;
   /** Đưa máy quay tới chỗ có sách */
   onGo: (at: Point) => void;
+  onClose?: () => void;
 }
 
 const slow = `${SCROLL.slow * 100}%`, strong = `${SCROLL.attack * 100}%`;
@@ -25,10 +28,8 @@ const slow = `${SCROLL.slow * 100}%`, strong = `${SCROLL.attack * 100}%`;
 function story({ scroll: s, me, side, nameOf, at }: ScrollPanelProps, t: number): [title: string, detail: string, tip: string] {
   const mine = s.owner === me, mate = !mine && s.side === side, who = s.owner === null ? "" : mine ? "Bạn" : nameOf(s.owner), place = at ? where(...at) : "đâu đó", left = duration(s.when - t);
   switch (s.phase) {
-    case "cho": {
-      const days = vnDay(s.when) - vnDay(t), day = days === 0 ? "tối nay" : days === 1 ? "tối mai" : `sau ${days} ngày`;
-      return [`Bí kíp ra lúc ${timeOf(s.when)} ${day}`, `ở ${place}, còn ${left}`, `Đem quân tới đó chờ sẵn. Đứng yên cạnh sách ${SCROLL.grabMs / 1000} giây thì nhặt được.`];
-    }
+    case "cho":
+      return [`Bí kíp ra lúc ${appoint(s.when, t)}`, `ở ${place}, còn ${left}`, `Đem quân tới đó chờ sẵn. Đứng yên cạnh sách ${SCROLL.grabMs / 1000} giây thì nhặt được.`];
     case "dat":
       return [`Bí kíp ${s.fallen ? "rơi " : ""}ở ${place}`, s.grab ? `${s.grab.owner === me ? "Bạn" : nameOf(s.grab.owner)} nhặt xong sau ${duration(s.grab.done - t)}` : `chưa ai nhặt, còn ${left}`,
         s.grab?.owner === me ? "Đứng yên tại chỗ. Đi đâu hay đánh nhau thì phải đếm lại từ đầu." : `Đứng yên cạnh sách ${(s.fallen ? SCROLL.fallenGrabMs : SCROLL.grabMs) / 1000} giây thì nhặt được. Có người đang đứng nhặt thì đánh họ trước.`];
@@ -45,43 +46,38 @@ function story({ scroll: s, me, side, nameOf, at }: ScrollPanelProps, t: number)
   }
 }
 
-const Book = () => (
-  <svg class="scroll-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <rect x="5" y="3" width="14" height="18" rx="1.5" fill="#24507a" /><rect x="8" y="3" width="1.4" height="18" fill="#f3f1e3" opacity="0.55" />
-    <rect x="12" y="6" width="4.5" height="9" rx="0.6" fill="#f6ecc8" /><path d="M14.25 7.6v5.8" stroke="#a92b20" stroke-width="1.3" stroke-linecap="round" />
-  </svg>
-);
-
-/** Thanh trạng thái bí kíp ở giữa phía trên. Chạm thì mở phần chỉ dẫn và bảng điểm. Nằm trong .notices, ngay sau Alarm. */
+/** Bảng bí kíp: sách đang ở đâu, nên làm gì, và phe nào sắp đủ điểm. */
 export function ScrollPanel(p: ScrollPanelProps) {
-  const [open, setOpen] = useState(false), t = useClock(p.now), { scroll: s, side, at } = p, book = SCROLL_BOOKS[s.book]!;
+  const t = useClock(p.now), { scroll: s, side, at } = p, book = SCROLL_BOOKS[s.book]!;
   const [title, detail, tip] = story(p, t);
   const all = [...new Set([...Object.keys(s.points).map(Number), ...(s.side === null ? [] : [s.side])])].map((id) => ({ id, n: scrollPoints(s, id, t) })).filter((x) => x.n > 0 || x.id === s.side).sort((a, b) => b.n - a.n || a.id - b.id);
   const rows = all.slice(0, 3), mine = all.find((x) => x.id === side), known = SCROLL_BOOKS.filter((_, i) => s.learned.some((l) => (l.side === side || l.side === -p.me) && l.book === i));
   if (mine && !rows.includes(mine)) rows.push(mine);
   return (
-    <section class={`scroll-status ${s.owner === p.me ? "mine" : s.phase === "mang" ? "hot-now" : ""}`} aria-label="Bí kíp">
-      <button type="button" class="scroll-head" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <Book /><span>{title}<small>{detail}</small></span>
-      </button>
-      {open && (
-        <div class="scroll-more">
-          <p>{tip}</p>
-          {at && <button type="button" class="solid" onClick={() => { setOpen(false); p.onGo(at); }}>Xem trên bản đồ</button>}
-          <p class="note">{side > 0 ? "Bang nào" : "Ai"} đủ {num(s.goal)} điểm trước thì {side > 0 && "cả bang "}học được {book.name}: {book.text.toLowerCase()}, tới hết mùa.{side < 0 && " Vào bang thì cả bang góp chung điểm, đủ nhanh hơn nhiều."}{known.includes(book) && " Bạn đã học quyển này rồi, giữ sách chỉ để người khác không học được."}</p>
+    <Bang ten="Bí kíp" lop="scroll-status vua" onClose={p.onClose}>
+      <div class="hai-cot">
+        <div class="cot-hinh">
+          <De ten="sk-bi-kip" co={112} />
+          <h3 class="to">{book.name}</h3>
+          <p class="tot"><b>{book.text}</b></p>
+          <p class="nhat nho-chu">{known.includes(book) ? "Bạn đã học quyển này. Giữ sách để người khác không học được." : `${side > 0 ? "Bang nào" : "Ai"} đủ ${num(s.goal)} điểm trước thì học được, tới hết mùa.${side < 0 ? " Vào bang thì cả bang góp chung điểm." : ""}`}</p>
+        </div>
+        <div class="cot-viec sach">
+          <div class="scroll-head canh-giua"><h3 class="to">{title}</h3><p class="nhat">{detail}</p></div>
           {rows.length > 0 && (
             <ol>
               {rows.map((r) => (
-                <li key={r.id} class={r.id === side ? "me" : undefined}>
-                  <span>{all.indexOf(r) + 1}. {r.id === side ? (side > 0 ? "Bang bạn" : "Bạn") : p.sideName(r.id)}</span><b>{num(r.n)}</b>
-                  <i style={{ width: `${Math.min(100, (100 * r.n) / s.goal)}%` }} />
+                <li key={r.id} class={r.id === side ? "minh" : ""}>
+                  <span class="cap">{all.indexOf(r) + 1}</span><b>{r.id === side ? (side > 0 ? "Bang bạn" : "Bạn") : p.sideName(r.id)}</b><Thanh value={Math.min(r.n, s.goal)} max={s.goal} nhan="Điểm" kim={r.id === side} /><b>{num(r.n)}</b>
                 </li>
               ))}
             </ol>
           )}
-          {known.length > 0 && <p class="note">Đã học: {known.map((b) => b.name).join(", ")}.</p>}
+          <p class="canh-giua">{tip}</p>
+          {at && <button type="button" class="nut giua" onClick={() => { p.onClose?.(); p.onGo(at); }}>Xem trên bản đồ</button>}
+          {known.length > 0 && <p class="nhat canh-giua nho-chu">Đã học: {known.map((b) => b.name).join(", ")}</p>}
         </div>
-      )}
-    </section>
+      </div>
+    </Bang>
   );
 }

@@ -55,15 +55,16 @@
 #hud .khung .res-hang{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px}
 
 /* Nút */
-.bang .nut{height:44px;flex:none}
+/* Hoa văn hai đầu nút ăn vào 19 px, chữ đứng cách đó thêm 10 px. Nút hẹp thì hoa văn cũng thu lại */
+.bang .nut{height:44px;flex:none;padding-inline:29px}
 .bang .nut:disabled{cursor:default;color:var(--dem-2);text-shadow:0 1px 0 rgba(255,255,255,.6)}
 .bang .nut:disabled::before{border-image-source:url(./hinh/nut-tat.webp)}
 .bang .nut:disabled:active{transform:none;filter:none}
-.bang .nut.hep{min-width:74px;padding-inline:15px} .bang .nut.hep::before{border-width:0 20px;border-image-width:0 20px}
+.bang .nut.hep{min-width:74px;padding-inline:23px} .bang .nut.hep::before{border-width:0 16px;border-image-width:0 16px}
 .bang .nut:not(:disabled):active::after,.the-bai:active::after{content:"";position:absolute;inset:-16px -18px;z-index:-2;border-style:solid;border-width:0 42px;border-image:url(./hinh/quang-nut.webp) 0 84 fill/0 42px stretch}
 /* Nút giấy: việc ít dùng. Hình cao 34, vùng chạm vẫn 44 */
-#hud .khung .chu-nut{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 17px 3px;color:var(--lam-3);font-weight:800;font-size:14px;line-height:18px;white-space:nowrap;isolation:isolate}
-.chu-nut::before{content:"";position:absolute;inset:5px 0;z-index:-1;border-style:solid;border-width:0 18px;border-image:url(./hinh/nut-tat.webp) 0 48 fill/0 18px stretch;filter:brightness(1.07)}
+#hud .khung .chu-nut{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 23px 3px;color:var(--lam-3);font-weight:800;font-size:14px;line-height:18px;white-space:nowrap;isolation:isolate}
+.chu-nut::before{content:"";position:absolute;inset:5px 0;z-index:-1;border-style:solid;border-width:0 16px;border-image:url(./hinh/nut-tat.webp) 0 48 fill/0 16px stretch;filter:brightness(1.07)}
 .chu-nut:active{transform:translateY(2px)}
 #hud .khung .chu-nut.son{color:var(--son-3)}
 #hud .khung .chu-nut:disabled{color:var(--dem-2);cursor:default} .chu-nut:disabled::before{opacity:.6}
@@ -148,7 +149,7 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
 /* Dòng trong danh sách: dòng đang mở mang cờ lam */
 #hud .khung .dong-tin.co-cuoi{grid-template-columns:28px minmax(0,1fr) auto} .dong-tin .cuoi{color:var(--dem-2);font-size:13px;display:grid;justify-items:center;min-width:20px} .dong-tin.chon .cuoi{color:#fff}
 .cham-lam{width:10px;height:10px;border-radius:50%;background:var(--lam);box-shadow:0 0 0 2px var(--lam-1)}
-#hud .khung .dong-tin{display:grid;grid-template-columns:28px minmax(0,1fr) 20px;align-items:center;gap:10px;width:100%;min-height:54px;padding:3px 22px 8px 12px;text-align:left;font-weight:700;isolation:isolate} .dong-tin small{color:var(--dem-2)}
+#hud .khung .dong-tin{position:relative;display:grid;grid-template-columns:28px minmax(0,1fr) 20px;align-items:center;gap:10px;width:100%;min-height:54px;padding:3px 22px 8px 12px;text-align:left;font-weight:700;isolation:isolate} .dong-tin small{color:var(--dem-2)}
 .dong-tin.chon{color:#fff;text-shadow:0 1px 2px rgba(16,52,76,.75)} .dong-tin.chon small{color:#fff}
 .dong-tin.chon::before{content:"";position:absolute;inset:0;z-index:-1;border-style:solid;border-width:0 24px 0 6px;border-image:url(./hinh/the-chon.webp) 0 48 0 12 fill/0 24px 0 6px stretch}
 .dong-tin.chon :is(.dau-dung,.dau-x){filter:brightness(0) invert(1)}
@@ -174,3 +175,28 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
 #hud .khung .tron-nut{width:44px;height:46px;padding-bottom:4px;font:800 22px/40px var(--chu);color:var(--lam-3)} #hud .khung .tron-nut:disabled{filter:grayscale(.6) opacity(.55)}
 .dai-ten-nhap.ngan input{text-transform:uppercase} .dai-ten-nhap.ngan input::placeholder{text-transform:none}
 .hoa-dau::first-letter{text-transform:uppercase}
+
+/* Mùa giải: hạt tuần, cửa chưa mở thì mờ, cân danh tiếng Tà Chính */
+.hat{background:url(./hinh/tron-nga.webp) center top/100% auto no-repeat;font-family:var(--chu);font-weight:800;color:var(--dem-2)} :is(.qua,.nay)>.hat{background-image:url(./hinh/tron-lam.webp);color:#fff;text-shadow:0 1px 2px rgba(16,52,76,.75)}
+.tuan li{isolation:isolate;position:relative} .tuan .nay::before{content:"";position:absolute;left:50%;top:-13px;width:72px;height:72px;margin-left:-36px;z-index:-1;background:url(./hinh/hao-quang.webp) center/100% 100% no-repeat;filter:saturate(1.6) brightness(.86)}
+.dong-cua>img{filter:grayscale(1) opacity(.45)}
+.can{border-style:solid;border-width:0 7px;border-image:url(./hinh/thanh-nen.webp) 0 14 fill/0 7px stretch} .can u{background:var(--kim-3)} .can i{background:url(./hinh/tron-lam.webp) center top/100% auto no-repeat}
+.bang-diem th{color:var(--dem-2)} .bang-diem .toi td{color:var(--lam-3);font-weight:800;background:rgba(147,196,227,.28)} .bang-diem td{font-size:14px}
+/* Chiến trường: Nam tam giác son, Bắc vuông lam, chưa ai giữ là vòng rỗng. Màu luôn đi kèm hình */
+.arena{background:#d5dccb}
+.smark.nam{background:var(--son)} .smark.bac{background:var(--lam)} .smark.none{border:2px solid var(--kim-1);border-radius:50%} .smark.nam,.atag.nam span::before{clip-path:polygon(0 0,100% 50%,0 100%)}
+.troi .smark.nam,.atag.nam span::before{background:#ff7a5e} .troi .smark.bac,.atag.bac span::before{background:var(--lam-1)}
+.atag{color:#fff;text-shadow:0 0 2px rgba(10,34,46,.6),0 1px 3px rgba(10,34,46,.85),0 0 6px rgba(10,34,46,.55)} .atag.me{color:var(--kim-1);font-size:15px}
+.atag i{border-radius:2px;box-shadow:0 0 0 1px rgba(10,34,46,.55);background:linear-gradient(90deg,var(--kim-1) calc(var(--n)*100%),rgba(10,34,46,.6) 0)}
+.atag.point:not(.nam,.bac) span::before{border:2px solid var(--kim-1);border-radius:50%} .atag.point i{background:linear-gradient(90deg,#ff7a5e calc(var(--n)*100%),rgba(10,34,46,.6) 0)} .atag.point.tobac i{background:linear-gradient(90deg,var(--lam-1) calc(var(--n)*100%),rgba(10,34,46,.6) 0)}
+.aclose{background:url(./hinh/dau-x.webp) 8px 8px/20px 20px no-repeat,url(./hinh/tron-nga.webp) center top/100% auto no-repeat}
+.chon-he{border-radius:50%;opacity:.7} .chon-he[aria-pressed="true"]{opacity:1;background:url(./hinh/hao-quang.webp) center/52px 52px no-repeat}
+
+/* Đang mở bảng thì lời báo đứng ở mép dưới bảng, không đè lên tên bảng */
+#hud:has(.khung) .toast.toast{top:auto;bottom:max(6px,env(safe-area-inset-bottom))}
+/* Luận võ: vuông là cứng, tròn là mềm, tam giác là lắt léo. Nhìn hình cũng phân biệt được, không cần màu */
+.dia{background:url(./hinh/tron-nga.webp) center top/100% auto no-repeat;filter:drop-shadow(0 1px 2px rgba(39,95,139,.35))} .dia svg{fill:var(--lam)} .dia.co-the-vo{background-image:url(./hinh/tron-lam.webp)} .dia.co-the-vo svg{fill:var(--nga)}
+.dia.cho{filter:none;opacity:.55} .khac svg{fill:var(--dem-2)}
+.kem .dia{filter:grayscale(1);opacity:.55} .kem b{color:var(--dem-2)}
+.tran em{font:700 16px/20px var(--ten)} .tran .thang em,.chung.thang .to{color:var(--lam-3)} .tran .thua em,.chung.thua .to{color:var(--son-3)}
+.sap-het{color:var(--son-3)}

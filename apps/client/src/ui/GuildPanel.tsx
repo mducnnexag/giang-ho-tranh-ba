@@ -1,11 +1,12 @@
 import {
-  CONFIG, GUILD, GUILD_ROLES, NIGHT, RALLY, ROLE_NAMES, SITE, SITE_BONUS, SITE_LIST, inWarHours, kindOf, nextWarEnd, nextWarStart, nightEnd, rallyLeader, roleCan, roleRank, vnTime,
+  CONFIG, GUILD, GUILD_ROLES, NIGHT, RALLY, ROLE_NAMES, SITE, SITE_BONUS, SITE_LIST, inWarHours, kindOf, nextWarEnd, nextWarStart, nightEnd, rallyLeader, roleCan, roleRank,
   SECTS, type Guild, type GuildBrief, type GuildMember, type GuildRole, type HelpJob, type NightView, type Point, type Rally, type SectId, type SitesState,
 } from "@giang-ho/core";
 import { useState } from "preact/hooks";
 import { Bang, De, Dong, HE, Hoi, ResRow, Thanh, type The } from "./Bang";
 import { Icon } from "./Icon";
 import { duration } from "./text";
+import { appoint } from "./time";
 import "./panels.css";
 import "./guild.css";
 
@@ -67,9 +68,6 @@ export interface GuildActions {
 }
 
 type P = GuildPanelProps;
-const DAYS = ["chủ nhật", "thứ hai", "thứ ba", "thứ tư", "thứ năm", "thứ sáu", "thứ bảy"];
-const two = (n: number) => String(n).padStart(2, "0");
-const clock = (t: number) => { const v = vnTime(t); return `${two(v.hour)}:${two(v.minute)}`; };
 const nameOf = (p: P, id: number) => p.player(id)?.name ?? `Người chơi ${id}`;
 const guildName = (p: P, id: number) => p.list.find((g) => g.id === id)?.name ?? "Bang đã tan";
 /** Dấu hệ của một người, 28 px */
@@ -319,7 +317,7 @@ function Night({ p, g }: { p: P; g: Guild | null }) {
   const last = n.last;
   return (
     <div class="hai-cot dao-kinh">
-      <div class="cot-hinh"><De ten="sk-dao-kinh" co={112} /><p class="to">{clock(n.start)} {n.phase === "bao" ? "tối nay" : DAYS[vnTime(n.start).weekday]}</p><p class={n.phase === "bao" ? "thieu" : "nhat"}>còn {left}</p></div>
+      <div class="cot-hinh"><De ten="sk-dao-kinh" co={112} /><p class="to">{appoint(n.start, p.now)}</p><p class={n.phase === "bao" ? "thieu" : "nhat"}>còn {left}</p></div>
       <div class="cot-viec canh-giua">
         {last && <div class="bac-hang"><button type="button" class="co" aria-pressed={view === "luat"} onClick={() => setView("luat")}>Cách chơi</button><button type="button" class="co" aria-pressed={view === "qua"} onClick={() => setView("qua")}>Đêm vừa rồi</button></div>}
         {last && view === "qua" ? (
