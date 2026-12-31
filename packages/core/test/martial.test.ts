@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  MARTIALS, MARTIAL_IDS, MARTIAL_TIERS, NO_MODS, SECT_IDS, addFragments, addMods, armyMartial, dropFragments, endMartialSeason, equipMartial, learnMartial, martialEffect,
+  MARTIAL, MARTIALS, MARTIAL_IDS, MARTIAL_TIERS, NO_MODS, SECT_IDS, addFragments, addMods, armyMartial, dropFragments, endMartialSeason, equipMartial, learnMartial, martialEffect,
   martialHolder, martialMods, meridianEffect, newMartialState, previewSlots, seasonBook, slotsOf, unequipMartial, type MartialId, type MartialSlots, type MartialState,
 } from "../src";
 import { allBuilds, allMeridians, powerOf, relative } from "../../../tools/sim/martial-lab";
@@ -27,7 +27,7 @@ describe("luật ghép", () => {
     for (const s of [ba, bon]) {
       const e = martialEffect(s);
       expect(e.congHuong).toBe("thieu_lam");
-      expect(e.mods.tuyetKy).toBeCloseTo(sum(s).tuyetKy + 0.1, 10);
+      expect(e.mods.tuyetKy).toBeCloseTo(sum(s).tuyetKy + MARTIAL.resonance, 10);
       expect(e.ghiChu[0]).toContain("Cộng hưởng Thiếu Lâm");
     }
   });
@@ -50,7 +50,7 @@ describe("luật ghép", () => {
       const e = martialEffect(s);
       expect([e.thuanTinh, e.tauHoa]).toEqual([false, true]);
       expect(e.mods).toEqual(sum(s));
-      expect(e.ghiChu.join()).toContain("15% khả năng tự mất 3% quân");
+      expect(e.ghiChu.join()).toContain("15% khả năng tự mất 3% số quân lúc vào trận");
     }
   });
   it("chỉ một chiêu trái tính, có chiêu Hòa, hay còn ô trống thì không sao", () => {

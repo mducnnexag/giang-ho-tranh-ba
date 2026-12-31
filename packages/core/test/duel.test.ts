@@ -8,9 +8,9 @@ const start = (a: Partial<Challenger> = {}, b: Partial<Challenger> = {}, hat = 4
 const CCC: Stances = ["cuong", "cuong", "cuong"], NNN: Stances = ["nhu", "nhu", "nhu"], XNC: Stances = ["xao", "nhu", "cuong"];
 
 describe("thách đấu", () => {
-  it("chỉ bên yếu hơn được thách", () => {
+  it("bên mạnh hơn không được thách, ngang sức thì ai cũng được", () => {
     expect(startDuel({ id: 1, suc: 20 }, { id: 2, suc: 10 }, T, 1)).toBe("khong_yeu_hon");
-    expect(startDuel({ id: 1, suc: 10 }, { id: 2, suc: 10 }, T, 1)).toBe("khong_yeu_hon");
+    expect(startDuel({ id: 1, suc: 10 }, { id: 2, suc: 10 }, T, 1)).toMatchObject({ xong: null });
     expect(startDuel({ id: 1, suc: 10 }, { id: 1, suc: 20 }, T, 1)).toBe("tu_thach_minh");
     expect(start()).toEqual({ ben: [{ id: 1, the: null, may: false }, { id: 2, the: null, may: false }], han: T + 15_000, hat: 42, xong: null });
   });
@@ -63,7 +63,7 @@ describe("chọn thế và phân thắng bại", () => {
   });
 });
 
-describe("hết giờ, offline, ngủ rồi thức", () => {
+describe("hết giờ, không thách, ngủ rồi thức", () => {
   it("ngủ bao lâu rồi thức cũng ra một kết quả", () => {
     const run = (times: number[]) => {
       const d = start();
@@ -84,27 +84,28 @@ describe("hết giờ, offline, ngủ rồi thức", () => {
     advanceDuel(b, T + 90_000);
     expect(b).toEqual(a);
   });
-  it("người offline được chọn thay ngay, cả hai cùng offline thì xong luôn", () => {
-    const d = start({}, { vang: true });
-    expect([d.ben[1].may, d.xong]).toEqual([true, null]);
-    expect(pickStances(d, 2, CCC, T + 1)).toBe("het_gio");
-    pickStances(d, 1, CCC, T + 1);
-    expect(d.xong).toBe(T + 1);
-    const dead = start();
-    advanceDuel(dead, T + 15_000);
-    const both = start({ vang: true }, { vang: true });
-    expect(both.xong).toBe(T);
-    expect(both.ben).toEqual(dead.ben);
+  it("bên yếu không thách thì bỏ qua: không ai được thưởng, bên kia chọn sẵn cũng vậy", () => {
+    for (const san of [false, true]) {
+      const d = start();
+      if (san) pickStances(d, 2, CCC, T + 1);
+      expect(advanceDuel(d, T + 60_000)).toBe(true);
+      expect([d.xong, duelResult(d), d.ben[0].the, d.ben[1].may]).toEqual([T + 15_000, null, null, false]);
+      expect([duelMods(d, 1), duelMods(d, 2)]).toEqual([NO_MODS, NO_MODS]);
+      expect(pickStances(d, 1, NNN, T + 15_001)).toBe("het_gio");
+      expect(duelView(d, 1)).toMatchObject({ thach: 1, ket: null, xong: T + 15_000 });
+    }
   });
   it("chọn thay chia đều ba thế, hạt giống khác thì chọn khác", () => {
     const dem = { cuong: 0, nhu: 0, xao: 0 };
     let hoa = 0;
     for (let hat = 0; hat < 3000; hat++) {
-      const d = start({ vang: true }, { vang: true }, hat);
-      for (const b of d.ben) for (const t of b.the!) dem[t]++;
+      const d = start({}, {}, hat);
+      pickStances(d, 1, XNC, T);
+      advanceDuel(d, T + 15_000);
+      for (const t of d.ben[1].the!) dem[t]++;
       if (duelResult(d)!.thang === null) hoa++;
     }
-    for (const t of STANCE_IDS) expect(Math.abs(dem[t] / 18_000 - 1 / 3)).toBeLessThan(0.02);
+    for (const t of STANCE_IDS) expect(Math.abs(dem[t] / 9000 - 1 / 3)).toBeLessThan(0.02);
     expect(Math.abs(hoa / 3000 - 7 / 27)).toBeLessThan(0.03);
   });
 });
@@ -116,9 +117,6 @@ describe("không lộ lựa chọn", () => {
       expect(new Set(STANCE_IDS.flatMap((a) => STANCE_IDS.map((b) => seen([a, b, "nhu"], viewer)))).size).toBe(1);
       expect(seen(CCC, viewer)).not.toContain("hat");
     }
-    const vang = [1, 2, 3, 4, 5].map((hat) => JSON.stringify(duelView(start({}, { vang: true }, hat), 1)));
-    expect(new Set(vang).size).toBe(1);
-    expect(vang[0]).toBe(seen(CCC, 1));
   });
   it("người trong cuộc thấy thế của mình và luôn đứng bên đầu", () => {
     const d = start();

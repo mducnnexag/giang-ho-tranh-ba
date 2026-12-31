@@ -27,14 +27,17 @@ export interface DuelSide {
   may: boolean;
 }
 
-/** Một lần luận võ. Bên đầu là người thách, luôn là bên yếu hơn. */
+/**
+ * Một lần luận võ, mở ra lúc hai quân bắt đầu đánh nhau. Trận không chờ: quân vẫn đánh trong lúc hai bên chọn thế.
+ * Bên đầu là bên yếu hơn, được mời thách đấu: chốt ba thế là thách, hết giờ mà không chốt thì bỏ qua.
+ */
 export interface Duel {
   ben: [DuelSide, DuelSide];
-  /** Tới giờ này mà chưa chọn thì hệ thống chọn thay */
+  /** Hạn chọn thế. Đã có lời thách mà bên kia chưa chọn thì hệ thống chọn thay */
   han: number;
   /** Hạt giống của máy chủ. Lộ ra thì đoán được lựa chọn thay, nên không bao giờ gửi cho ai */
   hat: number;
-  /** Giờ phân thắng bại, null = đang chọn */
+  /** Giờ kết thúc, null = đang chọn. Kết thúc mà bên yếu chưa có thế nào tức là không thách */
   xong: number | null;
 }
 
@@ -44,8 +47,6 @@ export interface Challenger {
   id: number;
   /** Sức quân, lấy từ duelPower */
   suc: number;
-  /** Đang offline: hệ thống chọn thay ngay, người kia khỏi chờ hết giờ */
-  vang?: boolean;
 }
 
 /** Sức một đạo quân, để so ai yếu hơn. Suy từ công thức trận đánh: hai bên bằng số này thì đánh nhau gần như hòa. */
@@ -54,25 +55,19 @@ export const duelPower = (f: Fighter): number =>
 
 export function startDuel(thach: Challenger, nhan: Challenger, now: number, hat: number): Duel | DuelError {
   if (thach.id === nhan.id) return "tu_thach_minh";
-  if (!(thach.suc < nhan.suc)) return "khong_yeu_hon";
-  const d: Duel = { ben: [{ id: thach.id, the: null, may: false }, { id: nhan.id, the: null, may: false }], han: now + DUEL.pickMs, hat, xong: null };
-  if (thach.vang) autoPick(d, 0);
-  if (nhan.vang) autoPick(d, 1);
-  if (thach.vang && nhan.vang) d.xong = now;
-  return d;
+  if (!(thach.suc <= nhan.suc)) return "khong_yeu_hon";
+  return { ben: [{ id: thach.id, the: null, may: false }, { id: nhan.id, the: null, may: false }], han: now + DUEL.pickMs, hat, xong: null };
 }
 
-/** Mỗi bên một dãy số riêng, nên chọn thay lúc nào, theo thứ tự nào cũng ra một kết quả. */
-function autoPick(d: Duel, i: 0 | 1): void {
-  const rng = createRng(d.hat + i * 0x9e3779b9), the = () => STANCE_IDS[Math.floor(rng() * 3)]!;
-  d.ben[i].the = [the(), the(), the()];
-  d.ben[i].may = true;
-}
-
-/** Chạy tới giờ now. Trả về true nếu vừa phân thắng bại. Ngủ bao lâu rồi thức dậy kết quả cũng như nhau. */
+/** Chạy tới giờ now. Trả về true nếu vừa kết thúc, có luận võ hay bỏ qua thì xem duelResult. Ngủ bao lâu rồi thức dậy kết quả cũng như nhau. */
 export function advanceDuel(d: Duel, now: number): boolean {
   if (d.xong !== null || now < d.han) return false;
-  for (const i of [0, 1] as const) if (!d.ben[i].the) autoPick(d, i);
+  const [thach, nhan] = d.ben;
+  if (thach.the && !nhan.the) {
+    const rng = createRng(d.hat), the = () => STANCE_IDS[Math.floor(rng() * 3)]!;
+    nhan.the = [the(), the(), the()];
+    nhan.may = true;
+  }
   d.xong = d.han;
   return true;
 }
@@ -88,7 +83,8 @@ export function pickStances(d: Duel, id: number, the: unknown, now: number): Due
   if (!b) return "khong_trong_luan_vo";
   if (!isStances(the)) return "sai_the";
   advanceDuel(d, now);
-  if (b.the) return b.may ? "het_gio" : "da_chon";
+  if (b.the && !b.may) return "da_chon";
+  if (d.xong !== null) return "het_gio";
   b.the = [...the];
   if (d.ben.every((s) => s.the)) d.xong = now;
   return null;
@@ -113,8 +109,8 @@ function judge([a, b]: Duel["ben"]): DuelResult {
   return { hiep, diem, thang: diem[0] === diem[1] ? null : diem[0] > diem[1] ? a.id : b.id };
 }
 
-/** Kết quả, null nếu chưa xong. */
-export const duelResult = (d: Duel): DuelResult | null => (d.xong === null ? null : judge(d.ben));
+/** Kết quả, null nếu chưa xong hoặc không ai thách. */
+export const duelResult = (d: Duel): DuelResult | null => (d.xong === null || !d.ben[0].the ? null : judge(d.ben));
 
 /** Phần thưởng của người này cho trận đang đánh. */
 export const duelMods = (d: Duel, id: number): Mods => ({ ...NO_MODS, cong: duelResult(d)?.thang === id ? DUEL.attack : 0 });
@@ -128,6 +124,8 @@ export interface DuelSideView {
 }
 /** Phần được gửi cho một người. Người trong cuộc luôn thấy mình ở bên đầu. */
 export interface DuelView {
+  /** Bên được mời thách đấu */
+  thach: number;
   ben: [DuelSideView, DuelSideView];
   han: number;
   xong: number | null;
@@ -141,5 +139,5 @@ export function duelView(d: Duel, viewerId: number): DuelView {
     const lo = d.xong !== null || b.id === viewerId;
     return { id: b.id, daChon: !!b.the, the: lo && b.the ? [...b.the] : null, may: lo && b.may };
   };
-  return { ben: [view(ben[0]), view(ben[1])], han: d.han, xong: d.xong, ket: d.xong === null ? null : judge(ben) };
+  return { thach: d.ben[0].id, ben: [view(ben[0]), view(ben[1])], han: d.han, xong: d.xong, ket: duelResult(d) && judge(ben) };
 }

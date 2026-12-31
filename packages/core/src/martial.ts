@@ -20,7 +20,7 @@ export const MARTIAL_TIERS: Record<MartialTier, { ten: string; manh: number; tan
 export const MARTIAL = {
   /** Số món cùng phái để cộng hưởng, và phần sát thương tuyệt kỹ được thêm */
   resonanceCount: 3,
-  resonance: 0.1,
+  resonance: 0.3,
   /** Nội công Âm hoặc Dương đi với hai chiêu cùng tính */
   harmony: 0.08,
   /** Người đồng hành cho chừng này phần võ học, giống bị động của hiệp khách */
@@ -120,7 +120,7 @@ export function martialEffect(slots: Readonly<MartialSlots>): MartialEffect {
   const ghiChu: string[] = [];
   if (tauHoa) {
     const b = CONFIG.combat.backfire;
-    ghiChu.push(`Tẩu hỏa nhập ma: nội công ${NATURE_NAMES[lech]} trái với cả hai chiêu ${NATURE_NAMES[trai]}. Mỗi lần tung tuyệt kỹ có ${pct(b.chance)} khả năng tự mất ${pct(b.loss)} quân.`);
+    ghiChu.push(`Tẩu hỏa nhập ma: nội công ${NATURE_NAMES[lech]} trái với cả hai chiêu ${NATURE_NAMES[trai]}. Mỗi lần tung tuyệt kỹ có ${pct(b.chance)} khả năng tự mất ${pct(b.loss)} số quân lúc vào trận.`);
   }
   if (congHuong) {
     mods.tuyetKy += MARTIAL.resonance;
