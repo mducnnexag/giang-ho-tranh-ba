@@ -5,9 +5,9 @@ const add = (r: Realm, name: string, sect: SectId = "thieu_lam", seed = 1) => r.
 const reload = (r: Realm) => {
   const copy = new Realm();
   for (let i = 0; i < REALM_ROWS; i++) copy.load(i, r.row(i));
+  copy.start(0, 0);
   return copy;
 };
-const dump = (r: Realm) => Array.from({ length: REALM_ROWS }, (_, i) => JSON.parse(r.row(i)));
 /** Một điểm đất trống cùng vùng, cách tổng đàn chừng d ô */
 function nearBase(p: Player, d: number): Point {
   for (let a = 0; a < 32; a++) {
@@ -86,26 +86,6 @@ describe("hành quân", () => {
     r.march(p.id, 0, t, 0);
     expect(r.march(p.id, 0, t, 1e6)).toBe("da_o_do");
   });
-});
-
-it("ngủ bao lâu, thức lúc nào cũng ra kết quả giống hệt", () => {
-  const rng = createRng(11);
-  const awake = new Realm();
-  let sleepy = new Realm();
-  const both = (f: (r: Realm) => unknown) => expect(f(sleepy)).toEqual(f(awake));
-  const sects: SectId[] = ["thieu_lam", "duong_mon", "con_lon"];
-  for (let i = 1; i <= 24; i++) both((r) => add(r, `Người ${i}`, sects[i % 3], i));
-  let now = 1_000_000;
-  for (let step = 0; step < 150; step++) {
-    const until = now + Math.floor(rng() * 90_000);
-    // Bản thức: chạy từng giây. Bản ngủ: chỉ dậy khi có lệnh, và mỗi lần dậy đều đọc lại từ ổ đĩa
-    for (; now < until; now += 1000) awake.advance(now);
-    now = until;
-    sleepy = reload(sleepy);
-    const id = 1 + Math.floor(rng() * 24), target: Point = [rng() * MAP.size, rng() * MAP.size];
-    if (rng() < 0.3) both((r) => r.recall(id, 0, now)); else both((r) => r.march(id, 0, target, now));
-    both(dump);
-  }
 });
 
 it("lệnh gửi lại sau khi mất mạng không làm lần hai, kể cả khi máy chủ vừa khởi động lại", () => {

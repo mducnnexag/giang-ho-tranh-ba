@@ -77,7 +77,7 @@ function armyText(a: ArmyView, now: number): string {
 function MarchTo({ s, a }: { s: HudState; a: HudActions }) {
   if (!s.game.me) return null;
   if (!s.plan) return <p class="bad">Quân đang ở đó rồi, hoặc không có đường tới.</p>;
-  const out = s.game.mine(s.now);
+  const out = s.game.myArmies(s.now)[0];
   return (
     <button type="button" class="solid" disabled={s.sending} onClick={a.march}>
       {out ? "Đổi hướng tới đây" : "Điều quân tới đây"}
@@ -176,7 +176,7 @@ function Perf({ s, a }: { s: HudState; a: HudActions }) {
 }
 
 function ArmyPill({ s, a }: { s: HudState; a: HudActions }) {
-  const q = s.game.mine(s.now);
+  const q = s.game.myArmies(s.now)[0];
   const left = q ? arrivalTime(q) - s.now : 0;
   const state = !q ? "Đang ở tổng đàn" : q.state === "dung" || left <= 0 ? "Đang đóng quân" : `${q.state === "ve" ? "Đang về" : "Đang đi"}, ${duration(left)}`;
   return <button type="button" class="pill army" onClick={a.goArmy}>Đạo quân<small>{state}</small></button>;

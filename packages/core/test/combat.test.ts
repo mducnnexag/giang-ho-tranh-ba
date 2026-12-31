@@ -63,6 +63,31 @@ describe("đánh hội đồng và phần cộng thêm", () => {
   });
 });
 
+describe("tuyệt kỹ hiệp khách", () => {
+  const none = { danh: 0, hoi: 0, minh: {}, dich: {}, giay: 0 };
+  const withSpell = (chieu: object, tauHoa = false) => makeFighter([{ sect: null, quan: troopsOf("quyen", [5000, 0, 0]), mods: NO_MODS, chieu: [{ ...none, ...chieu }], tauHoa }]);
+  it.each([["đánh thêm", { danh: 2 }], ["hồi quân", { hoi: 0.05 }], ["tăng thủ mình", { minh: { giam: 0.1 }, giay: 10 }], ["giảm công địch", { dich: { cong: -0.1 }, giay: 10 }]])("%s thì có lợi hơn", (_, chieu) => {
+    const f = withSpell(chieu), r = fight(f, army(5000, "quyen"));
+    expect(r.a).toBeGreaterThan(0.05); // không có tuyệt kỹ thì hai bên cùng gần về 0
+    expect(f.mat[0] + f.mat[1] + f.mat[2]).toBeCloseTo(f.n0 - f.n, 6);
+  });
+  it("hiệu ứng hết đúng số nhịp", () => {
+    const a = withSpell({ minh: { cong: 0.1 }, giay: 5 }), b = army(5000, "quyen"), all = new Map([[1, a], [2, b]]);
+    a.noi = 990;
+    const seen = Array.from({ length: 8 }, () => { tick(all, [{ from: 1, to: 2, ground: 1 }]); return a.hieu.length; });
+    expect(seen).toEqual([1, 1, 1, 1, 1, 0, 0, 0]);
+  });
+  it("tẩu hỏa nhập ma chỉ mất quân khi xui", () => {
+    const run = (roll: number) => {
+      const a = withSpell({}, true);
+      a.noi = 990;
+      tick(new Map([[1, a], [2, army(5000, "quyen")]]), [{ from: 1, to: 2, ground: 1 }], () => roll);
+      return a.n;
+    };
+    expect([run(0.2), run(0.1)]).toEqual([5000, 4850]);
+  });
+});
+
 describe("thương vong", () => {
   it("không ai biến mất, và đúng tỷ lệ theo nơi đánh", () => {
     const rng = createRng(3);
