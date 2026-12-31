@@ -5,6 +5,7 @@ import { env, initAtmosphere, MIST } from "../../../../apps/client/src/scene/atm
 import { Ground } from "../../../../apps/client/src/scene/ground";
 import { createLandmarks } from "../../../../apps/client/src/scene/landmarks";
 import { Crowd, footShadows, manMaterial, Models, SOLDIERS, type Clip, type Soldier } from "../../../../apps/client/src/scene/models";
+import { Pool } from "../../../../apps/client/src/scene/pool";
 import { Scatter } from "../../../../apps/client/src/scene/scatter";
 import { Terrain } from "../../../../apps/client/src/scene/terrain";
 import { createWater } from "../../../../apps/client/src/scene/water";
@@ -28,6 +29,10 @@ export interface Shot {
   sharp?: number;
   /** turn: độ, -90 là quay mặt về camera */
   heroes?: { id: string; x?: number; z?: number; turn?: number; clip: Clip; t: number; scale?: number }[];
+  /** Nhà cửa: hình học, vật liệu, màu nhuộm */
+  houses?: { geo: THREE.BufferGeometry; mat: THREE.Material; color: number; x: number; z: number; scale?: number }[];
+  /** Bán kính dọn cây quanh tâm cảnh */
+  clear?: number;
   men?: { kind?: Soldier; blow?: number; x: number; z: number; turn?: number; phase?: number; stride?: number; scale?: number; lite?: boolean; color?: number }[];
 }
 
@@ -71,12 +76,19 @@ export async function shot(s: Shot): Promise<string> {
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     scene.add(land.group, createWater(data), trees.group, createLandmarks(data));
     land.update(true, frustum);
-    trees.clear([{ x: ox, z: oz, r: 7.5 }]);
+    trees.clear([{ x: ox, z: oz, r: s.clear ?? 7.5 }]);
     trees.update("full", true, frustum);
   } else {
     const g = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: MEADOW }));
     g.position.set(ox, 0, oz);
     scene.add(g);
+  }
+  for (const b of s.houses ?? []) {
+    const p = new Pool(b.geo, b.mat, 1), x = ox + b.x, z = oz + b.z;
+    p.begin();
+    p.add(x, height(x, z), z, 0, b.scale ?? 1, b.color);
+    p.end();
+    scene.add(p.mesh);
   }
   const shadows = footShadows(300);
   shadows.begin();

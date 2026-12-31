@@ -8,6 +8,7 @@ import { Bases } from "./bases";
 import { CameraRig, type ZoomLevel } from "./camera";
 import { Camps } from "./camps";
 import { Ground } from "./ground";
+import { Models } from "./models";
 import { Labels, type Place } from "./labels";
 import { createLandmarks } from "./landmarks";
 import { Scatter, type Clearing } from "./scatter";
@@ -66,6 +67,7 @@ export class World {
   private scatter!: Scatter;
   private labels!: Labels;
   private data!: TerrainData;
+  private models!: Models;
   private readonly frustum = new THREE.Frustum();
   private readonly mat = new THREE.Matrix4();
   private last = 0;
@@ -83,7 +85,7 @@ export class World {
 
   async load(): Promise<void> {
     initAtmosphere();
-    this.data = await loadTerrain();
+    [this.data, this.models] = await Promise.all([loadTerrain(), Models.load()]);
     this.terrain = new Terrain(this.data);
     this.scatter = new Scatter(this.data);
     this.scene.add(this.terrain.group, createWater(this.data), this.scatter.group, createLandmarks(this.data));
@@ -109,7 +111,7 @@ export class World {
     const clear = (k: keyof typeof open) => (points: Clearing[]) => { open[k] = points; this.scatter.clear([...open.nha, ...open.trai]); };
     this.bases = new Bases(this.ground, this.labels, clear("nha"));
     this.camps = new Camps(this.ground, this.labels, clear("trai"));
-    this.armies = new Armies(this.ground, this.labels, now());
+    this.armies = new Armies(this.ground, this.labels, this.models, now());
     this.scene.add(this.bases.group, this.camps.group, this.armies.group);
   }
 
