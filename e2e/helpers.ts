@@ -61,24 +61,29 @@ export const drawn = (page: Page, id: number) =>
 export const level = (page: Page) => page.evaluate(() => (window as any).world.rig.level as string);
 export const base = (page: Page) => page.evaluate(() => (window as any).game.me.base as [number, number]);
 /**
- * Chỗ đất trống cách tổng đàn d ô mà người chơi chạm vào được: không bị nút, nhãn, công trình hay núi che.
+ * Chỗ đất trống cách tổng đàn chừng d ô mà người chơi chạm vào được: không bị nút, nhãn, công trình hay núi che.
  * Gọi sau khi đã đặt camera. away = tránh xa điểm này.
  */
 export const spotNear = (page: Page, d: number, away?: { x: number; z: number }) =>
   page.evaluate(([d, away]) => {
     const { game, net, world } = window as any, [bx, bz] = game.me.base, el = world.canvas as HTMLCanvasElement;
-    for (let a = 0; a < 40; a++) {
-      const p: [number, number] = [bx + Math.cos(a) * d, bz + Math.sin(a) * d];
-      if (away && Math.hypot(p[0] - away.x, p[1] - away.z) < d) continue;
-      const v = world.rig.target.clone().set(p[0], world.ground.at(...p), p[1]).project(world.rig.camera);
-      const sx = ((v.x + 1) / 2) * el.clientWidth, sy = ((1 - v.y) / 2) * el.clientHeight;
-      if (document.elementFromPoint(sx, sy) !== el || world.labels.at(sx, sy) || world.find(...p)?.type !== "ground") continue;
-      // Núi đứng chắn phía trước thì cú chạm trúng sườn núi, quân sẽ tới chỗ khác
-      const hit = world.touch(sx, sy);
-      if (!hit || Math.hypot(hit.x - p[0], hit.z - p[1]) > 0.3) continue;
-      const plan = game.plan(p, 0, net.now());
-      // Đường thẳng, để thời gian đi biết trước được
-      if (plan?.path.length === 2 && Math.hypot(plan.to[0] - p[0], plan.to[1] - p[1]) < 0.1) return p;
-    }
-    throw new Error("không có chỗ trống");
+    const why: Record<string, number> = {}, skip = (ly: string) => void (why[ly] = (why[ly] ?? 0) + 1);
+    // Vòng đầu kín chỗ thì tìm ra xa hơn, rồi mới tìm gần lại
+    for (const r of [d, d + 2, d + 4, d - 2])
+      for (let a = 0; a < 40; a++) {
+        const p: [number, number] = [bx + Math.cos(a) * r, bz + Math.sin(a) * r];
+        if (away && Math.hypot(p[0] - away.x, p[1] - away.z) < d) { skip("gần quân"); continue; }
+        const v = world.rig.target.clone().set(p[0], world.ground.at(...p), p[1]).project(world.rig.camera);
+        const sx = ((v.x + 1) / 2) * el.clientWidth, sy = ((1 - v.y) / 2) * el.clientHeight;
+        if (document.elementFromPoint(sx, sy) !== el || world.labels.at(sx, sy)) { skip("nút hoặc nhãn che"); continue; }
+        // Núi đứng chắn phía trước thì cú chạm trúng sườn núi, quân sẽ tới chỗ khác
+        const hit = world.touch(sx, sy);
+        if (!hit || Math.hypot(hit.x - p[0], hit.z - p[1]) > 0.3) { skip("núi che"); continue; }
+        if (world.find(hit.x, hit.z)?.type !== "ground") { skip("có công trình hoặc quân"); continue; }
+        const plan = game.plan(p, 0, net.now());
+        // Đường thẳng, để thời gian đi biết trước được
+        if (plan?.path.length === 2 && Math.hypot(plan.to[0] - p[0], plan.to[1] - p[1]) < 0.1) return p;
+        skip("đường không thẳng");
+      }
+    throw new Error(`không có chỗ trống quanh ${bx},${bz}: ${JSON.stringify(why)}`);
   }, [d, away] as const);
