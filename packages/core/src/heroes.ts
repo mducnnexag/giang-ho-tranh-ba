@@ -92,7 +92,7 @@ export const heroScale = (cap: number): number =>
   FIRST_LEVEL + ((1 - FIRST_LEVEL) * (Math.min(HERO_MAX_LEVEL, Math.max(1, cap)) - 1)) / (HERO_MAX_LEVEL - 1);
 
 /** Kinh nghiệm cần để từ cấp này lên cấp sau. */
-export const expToNext = (cap: number): number => cap * (25 + cap);
+export const expToNext = (cap: number): number => cap * (40 + 4 * cap);
 
 /** Cộng kinh nghiệm, lên cấp nếu đủ. Tới cấp 30 thì phần dư bỏ đi. */
 export function addExp(h: OwnedHero, amount: number): void {
