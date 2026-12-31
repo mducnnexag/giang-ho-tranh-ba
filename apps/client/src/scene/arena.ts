@@ -127,7 +127,7 @@ export class ArenaScene {
     this.pools = {
       nam: new Pool(banner(0), cloth, max + 8), bac: new Pool(banner(1), cloth, max + 8),
       shrine: new Pool(shrine(), solid, ARENA.points.length),
-      shadow: new Pool(disc(1, 14), flat(0.2), max + 4),
+      shadow: new Pool(disc(1, 14), flat(0.42), max + 4),
       ring: new Pool(paint(new THREE.RingGeometry(0.87, 1, 36).rotateX(-Math.PI / 2), WHITE), flat(0.95), 60),
       dot: new Pool(disc(0.22, 8), flat(0.9), 60),
       spark: new Pool(paint(new THREE.OctahedronGeometry(0.2).scale(2.4, 0.7, 0.7), WHITE), cloth, 90),
@@ -323,7 +323,8 @@ export class ArenaScene {
       const face = other ? Math.atan2(other.z - u.z, other.x - u.x) : moving ? Math.atan2(u.tz - u.fz, u.tx - u.fx) : u.turn;
       u.turn += Math.atan2(Math.sin(face - u.turn), Math.cos(face - u.turn)) * Math.min(1, dt * 7);
       const cos = Math.cos(u.turn), sin = Math.sin(u.turn), men = Math.max(1, Math.ceil((q.n / ARENA.troops) * SQUAD)), me = m.toi?.id === i;
-      P.shadow.add(u.x, 0.27, u.z, 0, size * 1.2, 0x16211f);
+      // Nhìn từ trên chỉ thấy đầu người, nên nền dưới chân mang màu phe
+      P.shadow.add(u.x, 0.27, u.z, 0, size * 1.2, color);
       for (let j = 0; j < men; j++) {
         const [arm, lunge] = other ? blow((time * 1.1 + i * 0.31 + j * 0.377) % 1) : [0, 0], phase = time * 8 + j * 1.9;
         const a = (1 - Math.floor(j / 3)) * 0.72 + lunge * 0.4, b = ((j % 3) - 1) * 0.68;
