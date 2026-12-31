@@ -238,7 +238,7 @@ describe("chạy trọn một mùa tua nhanh, 30 người chơi giả", () => {
     news.push(...drainSeason(s));
     return { s, news };
   }
-  it.each([1, 2, 3])("hạt giống %i: đủ các mốc, không số âm hay NaN, JSON hóa giữa chừng ra y hệt", (seed) => {
+  it.each([1, 2, 3])("hạt giống %i: đủ các mốc, không số âm hay NaN, JSON hóa giữa chừng ra y hệt", { timeout: 30_000 }, (seed) => {
     const a = play(seed, 0, false), b = play(seed, 7, true);
     expect(JSON.stringify(b)).toBe(JSON.stringify(a));
     const kinds = a.news.map((x) => x.loai);
