@@ -62,6 +62,10 @@ export type NightEvent =
   | { type: "ve_gia"; at: number; book: number }
   | { type: "ket_thuc"; at: number; result: NightResult };
 
+/** Phần gửi cho người chơi. Không gửi hạt giống, và không lộ ai đang lấy sách ở đâu. */
+export type NightView = Pick<NightState, "phase" | "start" | "targets" | "books" | "points" | "last">;
+export const nightView = ({ phase, start, targets, books, points, last }: NightState): NightView => ({ phase, start, targets, books, points, last });
+
 /** Đêm kế tiếp mở màn lúc nào, luôn sau `now`. */
 export function nextNightStart(now: number): number {
   let t = nextVnHour(now, NIGHT.hour);
@@ -87,7 +91,7 @@ function pickTargets(s: NightState, guilds: GuildState): number[] {
   return chosen;
 }
 
-export const nightEnd = (s: NightState): number => s.start + NIGHT.lengthMs;
+export const nightEnd = (s: Pick<NightState, "start">): number => s.start + NIGHT.lengthMs;
 export const isNightTarget = (s: NightState, player: number): boolean => s.phase === "dien" && s.defenders[player] !== undefined;
 /** Sách mà đạo quân này đang mang. */
 export const bookOf = (s: NightState, army: number): NightBook | null => s.books.find((b) => b.at === "mang" && b.army === army) ?? null;

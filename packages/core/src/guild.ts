@@ -91,7 +91,27 @@ export const memberOf = (s: GuildState, player: number): GuildMember | null => g
 export const leaderOf = (g: Guild): GuildMember => g.members.find((m) => m.role === "bang_chu")!;
 /** Cùng bang thì không đánh nhau. Chính mình cũng tính là cùng bang. */
 export const sameGuild = (s: GuildState, a: number, b: number): boolean => a === b || (s.of[a] !== undefined && s.of[a] === s.of[b]);
-export const guildInvites = (s: GuildState, player: number): Guild[] => Object.values(s.guilds).filter((g) => g.invites.some((i) => i.id === player));
+
+/** Một dòng trong danh sách bang, theo mắt một người chơi. */
+export interface GuildBrief {
+  id: number;
+  name: string;
+  tag: string;
+  leader: number;
+  count: number;
+  /** Đã gửi đơn xin vào */
+  asked: boolean;
+  /** Bang này đang mời mình */
+  invited: boolean;
+}
+/** Mọi bang, đông người xếp trước. */
+export const guildList = (s: GuildState, player: number): GuildBrief[] =>
+  Object.values(s.guilds)
+    .map((g) => ({
+      id: g.id, name: g.name, tag: g.tag, leader: leaderOf(g).id, count: g.members.length,
+      asked: g.requests.some((r) => r.id === player), invited: g.invites.some((r) => r.id === player),
+    }))
+    .sort((a, b) => b.count - a.count || a.id - b.id);
 
 /** Tên tắt gồm 2-4 chữ hoặc số, có ít nhất một chữ, luôn viết hoa. */
 export function cleanTag(raw: string): string | null {

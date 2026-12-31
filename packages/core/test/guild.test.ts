@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  DAY_MS, GUILD, advanceGuilds, answerInvite, answerRequest, askHelp, cancelRequest, cleanTag, createGuild, depositGuild, disbandGuild, dropHelp, giveHelp, guildInvites, guildOf,
+  DAY_MS, GUILD, advanceGuilds, answerInvite, answerRequest, askHelp, cancelRequest, cleanTag, createGuild, depositGuild, disbandGuild, dropHelp, giveHelp, guildList, guildOf,
   guildSeen, helpAll, helpable, invitePlayer, kickMember, leaderOf, leaveGuild, memberOf, newGuilds, nextGuildEvent, requestJoin, roleCan, sameGuild, setRole, transferLeader,
   type GuildEvent, type GuildPower, type GuildRole, type GuildState,
 } from "../src";
@@ -64,7 +64,7 @@ describe("vào bang", () => {
     expect(invitePlayer(s, 1, 2, T0)).toBe("da_co_bang");
     expect(invitePlayer(s, 1, 9, T0)).toBeNull();
     expect(invitePlayer(s, 1, 9, T0)).toBe("da_moi");
-    expect(guildInvites(s, 9).map((g) => g.id)).toEqual([1]);
+    expect(guildList(s, 9)).toEqual([{ id: 1, name: "Thiên Long", tag: "TL", leader: 1, count: 2, asked: false, invited: true }]);
     expect(answerInvite(s, 9, 1, false, T0)).toBeNull();
     expect(answerInvite(s, 9, 1, true, T0)).toBe("khong_co_loi_moi");
     invitePlayer(s, 1, 9, T0);

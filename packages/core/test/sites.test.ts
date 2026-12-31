@@ -66,12 +66,11 @@ describe("đổi chủ", () => {
     expect(attackProblem(s, 101, 1, T)).toBe("dang_giu");
     expect(attackProblem(s, 102, 1, at("2027-01-05T22:00:00"))).toBe("ngoai_gio");
   });
-  it("bỏ một nơi, hay bang tan thì trả hết", () => {
+  it("bang tan thì trả hết, bang khác không ảnh hưởng", () => {
     const s = newSites(0);
     for (const id of [101, 201, 202]) captured(s, id, 1, T);
     captured(s, 203, 2, T);
-    releaseSites(s, 1, T, 201);
-    expect(sitesOf(s, 1)).toEqual([202, 101]);
+    expect(sitesOf(s, 1)).toEqual([201, 202, 101]);
     releaseSites(s, 1, T);
     expect(sitesOf(s, 1)).toEqual([]);
     expect(sitesOf(s, 2)).toEqual([203]);

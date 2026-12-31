@@ -1,0 +1,108 @@
+/* Bang hội và trò chuyện. Dùng lại màu và lớp chung trong style.css */
+.guild { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 24px)); height: min(640px, calc(100dvh - 20px)); display: flex; flex-direction: column; background: var(--paper); border-radius: 12px; overflow: hidden; }
+.guild header { display: flex; align-items: center; gap: 10px; padding: 4px 4px 0 18px; }
+.guild h2 { font: 700 26px/1.2 "Charm", "Be Vietnam Pro", cursive; min-width: 0; overflow-wrap: anywhere; }
+.guild h3 { margin: 6px 0 0; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+.guild header .note { flex: 1; white-space: nowrap; }
+.guild .close { flex: none; margin: 0 0 0 auto; }
+.guild .tag { flex: none; min-width: 44px; padding: 2px 7px; border-radius: 4px; background: var(--seal); color: #fff6e6; font-weight: 600; font-size: 13px; text-align: center; }
+
+:is(.guild, .chat) .tabs { flex: none; display: flex; border-bottom: 1.5px solid var(--line); padding: 0 10px; }
+:is(.guild, .chat) .tabs button:not(.close) { position: relative; flex: 1; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--ink-soft); font-weight: 600; font-size: 14px; white-space: nowrap; }
+:is(.guild, .chat) .tabs button:not(.close)[aria-pressed="true"] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--jade); }
+:is(.guild, .chat) .tabs button:not(.close):disabled { opacity: 0.55; cursor: default; }
+:is(.guild, .chat, .chat-pill) .dot { display: inline-grid; place-items: center; min-width: 20px; height: 20px; margin-left: 5px; padding: 0 5px; border-radius: 10px; background: var(--seal); color: #fff; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; }
+
+.guild .body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 10px; padding: 12px 18px max(16px, env(safe-area-inset-bottom)); }
+.guild .body > * { flex: none; }
+.guild ul, .guild ol { list-style: none; margin: 0; padding: 0; }
+.guild ul:empty { display: none; }
+.guild li + li { border-top: 1px solid var(--line); }
+.guild .line { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 4px 0; border: 0; background: none; text-align: left; }
+.guild li + li.line { border-top: 1px solid var(--line); }
+.guild button.line::after { content: ""; flex: none; width: 8px; height: 8px; margin: 0 4px 4px; border: solid var(--ink-soft); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.guild button.line[aria-expanded="true"]::after { margin: 4px 4px 0; transform: rotate(225deg); }
+.guild .who { flex: 1; min-width: 0; line-height: 1.3; }
+.guild .who strong { font-weight: 600; overflow-wrap: anywhere; }
+.guild .who small, .guild .rate small { display: block; font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.guild small.good { color: var(--jade); font-weight: 600; }
+.guild .seen { flex: none; max-width: 45%; font-size: 13px; color: var(--ink-soft); text-align: right; font-variant-numeric: tabular-nums; }
+.guild .seen.on { color: var(--jade); font-weight: 600; }
+.guild .seen.hot { color: var(--seal); font-weight: 600; }
+.guild .mark.unknown { background: #77806f; }
+.guild .rank { flex: none; width: 24px; font-weight: 600; text-align: center; color: var(--seal); }
+
+:is(.guild, .chat) .small { flex: none; min-width: 44px; min-height: 44px; padding: 0 12px; border: 1.5px solid var(--jade); border-radius: 8px; background: none; color: var(--jade); font-weight: 600; font-size: 14px; }
+:is(.guild, .chat) .small.main { background: var(--jade); color: #fff; }
+:is(.guild, .chat) .small:disabled { border-color: #65756f; color: #56635e; cursor: default; }
+:is(.guild, .chat) .small.main:disabled { background: #65756f; color: #fff; }
+.guild .ghost.danger { border-color: var(--seal); color: var(--seal); }
+.guild .ghost { flex: 1 1 auto; }
+.guild .solid { margin-top: 0; }
+.guild .acts { display: grid; gap: 8px; padding: 2px 0 12px; }
+.guild .foot { margin-top: 6px; }
+.guild .ask { flex: 1 1 100%; display: grid; gap: 8px; padding: 10px 12px; border-radius: 8px; background: #fffdf4; border: 1.5px solid var(--seal); }
+
+.guild input, .chat input { font: inherit; font-size: 16px; min-height: 44px; min-width: 0; width: 100%; padding: 0 12px; border: 1.5px solid #7d8a7c; border-radius: 8px; background: #fffdf4; color: var(--ink); }
+.guild input:focus-visible, .chat input:focus-visible { outline: 3px solid var(--jade); outline-offset: 1px; }
+:is(.guild, .chat) .inline { display: grid; grid-template-columns: 1fr auto; gap: 6px 8px; }
+:is(.guild, .chat) .inline p { grid-column: 1 / -1; }
+.guild .find { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+.guild .find h3 { margin: 0; }
+.guild .make { display: grid; gap: 10px; padding-top: 10px; border-top: 1.5px solid var(--line); }
+.guild .two { display: grid; grid-template-columns: 1fr 96px; gap: 10px; }
+.guild .two label { display: grid; gap: 4px; font-weight: 600; font-size: 14px; }
+.guild .tag-in { text-transform: uppercase; }
+.guild .tag-in::placeholder { text-transform: none; }
+
+.guild .banner { padding: 9px 12px; border-radius: 8px; background: #e3e4d1; font-weight: 600; font-variant-numeric: tabular-nums; }
+.guild .banner.hot { background: var(--seal); color: #fff; }
+.guild .block { padding: 4px 0 8px; }
+.guild .block .line { min-height: 48px; }
+.guild .rate { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.guild .rate span { flex: 1; line-height: 1.3; }
+.guild .rate small { font-weight: 400; }
+.guild .rate .small { font-size: 20px; padding: 0; }
+.guild .seats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.guild .seat { padding: 5px 4px; border: 1.5px dashed #8d9885; border-radius: 6px; font-size: 12.5px; line-height: 1.25; text-align: center; color: var(--ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guild .seat.full { border: 1.5px solid var(--jade); background: #fffdf4; color: var(--ink); font-weight: 600; }
+.rally-start { margin-top: 10px; }
+.rally-start .row { margin-top: 4px; }
+
+.chat-pill, .chat { position: absolute; left: var(--gap); bottom: max(12px, env(safe-area-inset-bottom)); }
+.chat { width: min(370px, calc(100vw - 24px)); height: min(340px, calc(100dvh - 20px)); display: flex; flex-direction: column; background: var(--paper); border-radius: 10px; overflow: hidden; z-index: 1; }
+.chat .tabs { padding: 0 0 0 10px; }
+.chat .close { flex: none; margin: 0; }
+.chat .log { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 8px 14px; font-size: 14.5px; line-height: 1.45; }
+.chat .log p { overflow-wrap: anywhere; }
+.chat .log p + p { padding-top: 3px; }
+.chat time { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.chat strong { font-weight: 600; color: var(--jade); }
+.chat .own strong { color: var(--seal); }
+.chat > .bad { padding: 4px 14px 0; font-size: 13.5px; }
+.chat .inline { padding: 8px 10px 10px; }
+
+/* Nút trò chuyện chiếm góc trái dưới, nên tên vùng dời sang phải và thẻ địa danh nhích lên */
+#hud:has(.chat-pill, .chat) .where { left: calc(var(--gap) + 142px); bottom: max(18px, calc(env(safe-area-inset-bottom) + 6px)); }
+#hud:has(.chat-pill, .chat) .card { bottom: max(64px, calc(env(safe-area-inset-bottom) + 64px)); }
+#hud:has(.chat) .where { visibility: hidden; }
+
+@media (max-width: 560px) {
+  .guild { height: calc(100dvh - 20px); }
+  .guild header { padding-left: 14px; }
+  .guild .body { padding-inline: 14px; }
+  :is(.guild, .chat) .tabs { padding: 0 4px; }
+  .guild .tabs button:not(.close) { font-size: 13px; letter-spacing: -0.01em; }
+  .guild .tabs button:not(.close) { padding-top: 12px; }
+  .guild .tabs .dot { position: absolute; top: 0; right: 4px; margin: 0; min-width: 17px; height: 17px; padding: 0 4px; font-size: 11px; }
+  .guild .seats { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
+  .chat-pill, .chat { bottom: max(64px, calc(env(safe-area-inset-bottom) + 64px)); }
+  .chat { height: min(380px, 55dvh); }
+  #hud:has(.chat-pill, .chat) .where { bottom: max(70px, calc(env(safe-area-inset-bottom) + 70px)); }
+  #hud:has(.chat-pill, .chat) .card { bottom: max(116px, calc(env(safe-area-inset-bottom) + 116px)); }
+}
+@media (max-height: 420px) {
+  .guild h2 { font-size: 22px; }
+  .guild .body { padding-block: 8px 12px; gap: 8px; }
+  .chat { height: calc(100dvh - 96px); }
+}

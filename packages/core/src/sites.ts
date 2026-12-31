@@ -83,9 +83,9 @@ export function captured(s: SitesState, siteId: number, guildId: number, now: nu
   return null;
 }
 
-/** Bang bỏ một nơi, hoặc bang tan (không nêu siteId): trả về lính gác trung lập. */
-export function releaseSites(s: SitesState, guildId: number, now: number, siteId?: number): void {
-  for (const id of sitesOf(s, guildId)) if (siteId === undefined || siteId === id) s[id] = neutral(now);
+/** Bang tan: mọi nơi bang đang giữ trở lại cho lính gác trung lập. */
+export function releaseSites(s: SitesState, guildId: number, now: number): void {
+  for (const id of sitesOf(s, guildId)) s[id] = neutral(now);
 }
 
 export const sitesOf = (s: SitesState, guildId: number): number[] => SITE_LIST.filter((i) => s[i.id]?.guild === guildId).map((i) => i.id);
