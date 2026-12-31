@@ -2,9 +2,8 @@ import { useState } from "preact/hooks";
 import { sound } from "../audio/sound";
 import "./sound-settings.css";
 
-/** Nút Âm thanh ở cột phải, bấm vào thì mở bảng bật tắt và hai thanh trượt. */
+/** Bật tắt âm thanh và hai thanh trượt. Nằm trong bảng Cài đặt. */
 export function SoundSettings() {
-  const [open, setOpen] = useState(false);
   const [now, setNow] = useState({ ...sound.settings });
   const change = (act: () => void) => {
     act();
@@ -25,15 +24,11 @@ export function SoundSettings() {
     </label>
   );
   return (
-    <div class="sound">
-      <button type="button" class="pill" aria-expanded={open} aria-pressed={open} onClick={() => setOpen(!open)}>Âm thanh</button>
-      {open && (
-        <section class="sound-panel" aria-label="Âm thanh">
-          <button type="button" class="ghost" onClick={() => change(() => sound.toggle())}>{now.on ? "Tắt âm thanh" : "Bật âm thanh"}</button>
-          {slider("Nhạc nền", "music")}
-          {slider("Hiệu ứng", "effects")}
-        </section>
-      )}
+    <div class="sound-panel">
+      <h3>Âm thanh</h3>
+      {slider("Nhạc nền", "music")}
+      {slider("Hiệu ứng", "effects")}
+      <button type="button" class="ghost" onClick={() => change(() => sound.toggle())}>{now.on ? "Tắt âm thanh" : "Bật âm thanh"}</button>
     </div>
   );
 }

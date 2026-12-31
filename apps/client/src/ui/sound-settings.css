@@ -1,6 +1,3 @@
-.sound { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
-/* Mở sang bên trái cột nút, để không đẩy nút khác xuống đè lên cụm phóng to thu nhỏ */
-.sound-panel { position: absolute; right: calc(100% + 8px); top: 0; background: var(--paper); border-radius: 10px; padding: 14px 16px 8px; width: min(260px, calc(100vw - 24px)); display: grid; gap: 8px; }
 .sound-panel label span { display: flex; justify-content: space-between; font-weight: 600; font-size: 14px; }
 .sound-panel b { font-weight: 400; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 /* Thanh mảnh nhưng vùng chạm cao đủ 44 px */
@@ -9,5 +6,3 @@
 .sound-panel input::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--jade); border: 3px solid var(--paper); box-shadow: 0 0 0 1.5px var(--jade); }
 .sound-panel input:focus-visible { outline: 3px solid var(--seal); outline-offset: -4px; border-radius: 8px; }
 .sound-panel input:disabled { opacity: 0.45; cursor: default; }
-/* Cầm dọc điện thoại thì không còn chỗ bên trái, nhưng phía dưới lại rộng */
-@media (max-width: 560px) { .sound-panel { position: static; } }
