@@ -151,6 +151,9 @@ export const upgradeNeeds = (e: Economy, ct: BuildingId): QueuedBuild[] =>
 const isReady = (e: Economy, j: QueuedBuild): boolean =>
   e.cap[j.ct] === j.cap - 1 && needsFor(j.ct, j.cap).every((n) => e.cap[n.ct] >= n.cap);
 
+/** Đặt lệnh nâng bây giờ thì khởi công ngay, hay phải vào hàng chờ. */
+export const startsNow = (e: Economy, ct: BuildingId): boolean => e.xay.length < ECONOMY.build.builders && isReady(e, { ct, cap: plannedLevel(e, ct) + 1 });
+
 /** Số đạo quân được ra ngoài cùng lúc. */
 export const armySlots = (e: Economy): number => ECONOMY.army.slotLevels.filter((l) => e.cap.tong_dan >= l).length;
 
@@ -340,8 +343,7 @@ export function checkUpgrade(e: Economy, ct: BuildingId, now: number): EconomyEr
   const cap = plannedLevel(e, ct) + 1;
   if (cap > ECONOMY.build.maxLevel) return "cap_toi_da";
   if (upgradeNeeds(e, ct).length) return "thieu_dieu_kien";
-  const startsNow = e.xay.length < ECONOMY.build.builders && isReady(e, { ct, cap });
-  if (!startsNow && e.cho.length >= ECONOMY.build.queue) return "hang_cho_day";
+  if (!startsNow(e, ct) && e.cho.length >= ECONOMY.build.queue) return "hang_cho_day";
   return canAfford(resourcesAt(e, now), upgradeCost(ct, cap)) ? null : "thieu_tai_nguyen";
 }
 
