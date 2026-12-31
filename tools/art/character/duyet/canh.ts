@@ -71,7 +71,7 @@ export async function shot(s: Shot): Promise<string> {
     const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     scene.add(land.group, createWater(data), trees.group, createLandmarks(data));
     land.update(true, frustum);
-    trees.clear([{ x: ox, z: oz }], 5.5);
+    trees.clear([{ x: ox, z: oz, r: 7.5 }]);
     trees.update("full", true, frustum);
   } else {
     const g = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: MEADOW }));

@@ -142,7 +142,7 @@ def face(b, skull, fine):
     for x, z, w, h in d["ma"]:
         decal(k, skull, oval2d(x, z, w, h, 10 * fine), b.cheek * .55 + b.skin * .45, "dau", .003)
     if who["rau"]:
-        pk.beard(b, skull, put, 9 * fine if who["rau"] == "ram" else 6 * fine + 1, 3 * fine if who["rau"] == "ram" else 4 * fine)
+        pk.beard(b, skull, put, 9 * fine if who["rau"] == "ram" else 6 * fine + 1, 3 * fine if who["rau"] == "ram" else 4 * fine, .018 if who["rau"] == "ram" else .026)
     if d["mieng"] and who["rau"] != "dai":
         x, z, w, h = d["mieng"]
         front = b.bvh() if who["rau"] else skull
@@ -277,7 +277,7 @@ def cross_collar(b, tree, soft=True, limb=None, steps=7):
     """Cổ áo chéo hai vạt."""
     top, low = min(b.d["co"] - .006, .526), b.d["dai"][1] - .004
     for s in (1, -1):
-        x0, x1, w = s * .052, -s * .016, .019
+        x0, x1, w = s * min(.052, b.at(b.torso, top)[0] * .92 - .022), -s * .016, .019
         zs = np.linspace(top, low, steps)
         A = b.kit.verts([put(tree, x0 + (x1 - x0) * t - w, z, .009 + .004 * (s > 0))[0] for t, z in zip(np.linspace(0, 1, steps), zs)], "nguc", limb)
         B = b.kit.verts([put(tree, x0 + (x1 - x0) * t + w, z, .009 + .004 * (s > 0))[0] for t, z in zip(np.linspace(0, 1, steps), zs)], "nguc", limb)

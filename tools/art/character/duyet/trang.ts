@@ -1,83 +1,63 @@
-/** Dàn trang ảnh duyệt. Mọi hình 3D chụp bằng code của game, không chỉnh sửa sau khi chụp. */
-import "@fontsource/be-vietnam-pro/400.css";
-import "@fontsource/be-vietnam-pro/600.css";
-import "@fontsource/charm/700.css";
-import type { Clip } from "../../../../apps/client/src/scene/models";
-import { shot, squad, type Shot } from "./canh";
+/** Bảng duyệt một phái. Mọi hình 3D chụp bằng code của game, không chỉnh sửa sau khi chụp. */
+import type { HeroId } from "@giang-ho/core";
+import { HEROES, SECTS } from "@giang-ho/core";
+import type { Clip, Soldier } from "../../../../apps/client/src/scene/models";
+import { squad } from "./canh";
+import { info, num, pct, pic, row, show, still } from "./khung";
 
-interface Result { iou: [number, number]; tam_giac: Record<string, number>; kb: number }
-const info = (window as unknown as { info: { ketQua: Record<string, Result>; art: string } }).info;
+const PAGES: Record<string, { title: string; man: Soldier; manName: string; heroes: [HeroId, HeroId]; at: [number, number] }> = {
+  "thieu-lam": { title: "Phái Thiếu Lâm", man: "thieu_lam", manName: "Đệ tử", heroes: ["thach_tam", "moc_an"], at: [133, 227] },
+  "duong-mon": { title: "Đường Môn", man: "duong_mon", manName: "Đệ tử", heroes: ["duong_lac_vu", "duong_tieu_mach"], at: [133, 227] },
+  "con-lon": { title: "Phái Côn Lôn", man: "con_lon", manName: "Đệ tử", heroes: ["bach_lo", "han_phong"], at: [133, 227] },
+  "giang-ho": { title: "Sơn tặc và khách tự do", man: "son_tac", manName: "Sơn tặc", heroes: ["a_tuu", "to_diep"], at: [133, 227] },
+};
+/** Lúc đẹp nhất của từng động tác: [đánh, tuyệt kỹ, hai khung giữa tuyệt kỹ] */
+const PEAK: Record<HeroId, [number, number, number, number]> = {
+  thach_tam: [0.5, 1.3, 0.5, 0.84], moc_an: [0.5, 1.2, 0.8, 1.56], duong_lac_vu: [0.46, 0.55, 0.9, 1.45], duong_tieu_mach: [0.3, 1.02, 0.6, 1.24],
+  bach_lo: [0.42, 1.06, 0.7, 1.28], han_phong: [0.5, 1.08, 0.5, 1.28], a_tuu: [0.46, 0.6, 1.0, 1.4], to_diep: [0.36, 0.7, 1.0, 1.45],
+};
 
-const css = `
-  body { margin: 0; width: 1600px; background: #f3f1e3; color: #1d2b2a; font: 400 19px/1.45 "Be Vietnam Pro"; }
-  main { padding: 36px 40px 40px; }
-  h1 { font: 700 58px/1.1 "Charm"; margin: 0; } h2 { font: 700 36px/1.2 "Charm"; margin: 40px 0 12px; }
-  .row { display: grid; gap: 12px; } figure { margin: 0; } img { display: block; width: 100%; }
-  figcaption { padding: 8px 2px 0; } figcaption b { font-weight: 600; } .soft { color: #4c5c58; }
-  .chan { background: #d5dccb; }
-`;
+async function build(): Promise<true> {
+  const p = PAGES[info.bang]!, men = info.ketQua[p.man]!, R = Math.PI / 180;
+  const lead = (turn: number, x = 0, z = 0) => ({ x: x + Math.cos(-turn * R) * 2.9, z: z + Math.sin(-turn * R) * 2.9, turn, scale: 1.25 });
+  const march = [[-50, -3.4, 0.6], [-118, 3.6, -0.6]] as const;
+  const game = await pic({ w: 1520, h: 640, dist: 26, at: p.at, map: true, look: 0.9, screen: [0, 0],
+    men: march.flatMap(([t, x, z]) => squad(t, 1.25, { kind: p.man, x, z })), heroes: march.map(([t, x, z], i) => ({ id: p.heroes[i]!, clip: "chay" as Clip, t: 0.16 + i * 0.3, ...lead(t, x, z) })) });
+  const away = (turn: number, id: string, caption: string) => pic({ w: 754, h: 330, dist: 26, at: p.at, map: true, look: 0.9, screen: [0, -20], men: squad(turn, 1.25, { kind: p.man }), heroes: [{ id, clip: "chay", t: 0.16, ...lead(turn) }] }, caption);
+  const side = await away(0, p.heroes[0], "<b>Đi ngang</b>"), back = await away(70, p.heroes[1], "<b>Đi ra xa</b>");
 
-async function pic(s: Shot, caption = ""): Promise<string> {
-  // Chụp to gấp rưỡi rồi thu nhỏ cho mịn mép
-  const url = await shot({ ...s, sharp: 1.5 });
-  return `<figure><img src="${url}" style="aspect-ratio:${s.w}/${s.h}">${caption ? `<figcaption>${caption}</figcaption>` : ""}</figure>`;
-}
-
-const still = (src: string, caption: string, cls = "") => `<figure><img class="${cls}" src="${src}"><figcaption>${caption}</figcaption></figure>`;
-
-async function build(): Promise<void> {
-  document.head.insertAdjacentHTML("beforeend", `<style>${css}</style>`);
-  const [men, hero] = [info.ketQua["de-tu"]!, info.ketQua["thach-tam"]!];
-  const pct = (v: number) => (v * 100).toFixed(1).replace(".", ",") + "%";
-  const H = -58;
-  const lead = { x: Math.cos(-H * Math.PI / 180) * 2.75, z: Math.sin(-H * Math.PI / 180) * 2.75 };
-  const game = await pic({ w: 1520, h: 640, dist: 26, at: [133, 227], map: true, look: 0.9, screen: [-60, 0], men: squad(H, 1.25), heroes: [{ ...lead, turn: H, clip: "chay", t: 0.16, scale: 1.25 }] });
-  // Góc bất lợi: đi ngang và đi ra xa thì không thấy mặt. Phải cho người duyệt xem cả hai
-  const away = (turn: number, caption: string) => {
-    const a = -turn * Math.PI / 180;
-    return pic({ w: 754, h: 360, dist: 26, at: [133, 227], map: true, look: 0.9, screen: [0, -20], men: squad(turn, 1.25), heroes: [{ x: Math.cos(a) * 2.75, z: Math.sin(a) * 2.75, turn, clip: "chay", t: 0.16, scale: 1.25 }] }, caption);
-  };
-  const side = await away(0, "<b>Đi ngang</b>, chỉ thấy nửa mặt"), back = await away(70, "<b>Đi ra xa</b>, không thấy mặt và tràng hạt trước ngực");
-  const poses: [Clip, number, string, number[]][] = [["dung", 0.3, "Đứng", [0.9, 1.8]], ["chay", 0.16, "Chạy", [0.32, 0.48]], ["danh", 0.5, "Đánh", [0.3, 0.43]], ["tuyet_ky", 1.3, "Tuyệt kỹ", [0.5, 0.84]]];
-  const turnOf = (c: Clip) => (c === "chay" ? -52 : c === "danh" ? -58 : -72);
-  const acts: string[] = [], frames: string[] = [];
-  for (const [clip, t, name, more] of poses) {
-    acts.push(await pic({ w: 371, h: 400, dist: 3.5, look: 0.66, heroes: [{ clip, t, turn: turnOf(clip), x: clip === "danh" ? -0.5 : clip === "chay" ? -0.32 : 0.1, z: clip === "danh" ? -0.45 : clip === "chay" ? -0.15 : 0 }] }, `<b>${name}</b>`));
-    for (const f of more) frames.push(await pic({ w: 180, h: 190, dist: 3.9, look: 0.8, heroes: [{ clip, t: f, turn: clip !== "dung" ? turnOf(clip) : f < 1 ? 0 : 115, x: f === 0.84 ? -0.3 : f === 0.5 ? 0.3 : 0.05 }] }));
+  const acts: string[] = [];
+  for (const id of p.heroes) {
+    const [hit, best, a, b] = PEAK[id], h = HEROES[id];
+    const big = (clip: Clip, t: number, turn: number, caption: string) => pic({ w: 371, h: 390, dist: 3.8, look: 0.76, heroes: [{ id, clip, t, turn }] }, caption);
+    const small = (clip: Clip, t: number, turn: number) => pic({ w: 180, h: 190, dist: 4.4, look: 0.85, heroes: [{ id, clip, t, turn }] });
+    acts.push(`<h2>${h.name}</h2><div class="soft">${h.style} Tuyệt kỹ: ${h.skill.name}.</div>`,
+      row("repeat(4, 1fr)", await big("dung", 0.3, -72, "<b>Đứng</b>"), await big("chay", 0.16, -52, "<b>Chạy</b>"), await big("danh", hit, -58, "<b>Đánh</b>"), await big("tuyet_ky", best, -66, "<b>Tuyệt kỹ</b>")),
+      row("repeat(8, 1fr)", await small("dung", 0.9, 0), await small("dung", 1.8, 115), await small("chay", 0.32, -52), await small("chay", 0.48, -52), await small("danh", 0.28, -58), await small("danh", 0.6, -58), await small("tuyet_ky", a, -66), await small("tuyet_ky", b, -66)));
   }
-  const team = await pic({ w: 754, h: 520, dist: 6.3, look: 0.4, men: squad(-64, 1.25, { stride: 0 }) }, `<b>Đội 12 người</b>, đội hình đang dùng trong game`);
-  const near = await pic({ w: 371, h: 520, dist: 2.35, look: 0.5, men: [{ x: 0.03, z: 0, turn: -72 }] }, `<b>Bản gần</b>, ${men.tam_giac.gan} tam giác`);
-  const lite = await pic({ w: 371, h: 520, dist: 2.35, look: 0.5, men: [{ x: 0.03, z: 0, turn: -72, lite: true }] }, `<b>Bản nhẹ</b>, ${men.tam_giac.nhe} tam giác, chỉ dùng khi nhìn từ xa`);
-  // Mức vừa: 3 người mỗi đạo, cỡ người lớn dần theo khoảng cách như armies.ts
-  const d = 100, big = d * 0.021, three = (x: number, z: number, turn: number, color: number) => [-1, 0, 1].map((i) => {
-    const a = -turn * Math.PI / 180, along = (i === 0 ? 0.5 : -0.4) * big, side = i * 0.62 * big;
-    return { x: x + Math.cos(a) * along - Math.sin(a) * side, z: z + Math.sin(a) * along + Math.cos(a) * side, turn, scale: big, phase: i * 1.9, stride: 1, lite: true, color };
-  });
-  const mid = await pic({ w: 754, h: 420, dist: d, at: [128, 146], map: true, look: 0, screen: [0, 0], men: [...three(-3, -8, -35, 0xd9812e), ...three(12, -5, -160, 0xd9812e)] }, `<b>Bản nhẹ ở mức zoom vừa</b>, mỗi đạo 3 người`);
-  const walk = await pic({ w: 754, h: 420, dist: 3.9, tilt: 62, look: 0.52, men: [0, 1, 2, 3].map((i) => ({ x: (i - 1.5) * 1.05, z: 0, turn: -28, phase: (i * Math.PI) / 2 + 0.4, stride: 1, scale: 1.1 })) }, `<b>Bước đi của đệ tử</b>, tay chân cử động bằng shader (hình này chụp thấp hơn camera game)`);
-  document.body.innerHTML = `<main>
-    <h1>Phái Thiếu Lâm</h1>
-    <div class="soft">Bản duyệt phong cách, Giai đoạn 5. Model chưa gắn vào game.<br>Hình 3D dựng thử bằng bản đồ, đèn và camera của game, góc 48 độ. Nhân vật được thêm một chút sáng mặt trước và bóng dưới chân.</div>
+  const team = await pic({ w: 754, h: 470, dist: 6.3, look: 0.4, men: squad(-64, 1.25, { kind: p.man, stride: 0 }) }, "<b>Đội 12 người</b>");
+  const near = await pic({ w: 371, h: 470, dist: 2.5, look: 0.5, men: [{ kind: p.man, x: 0.03, z: 0, turn: -72 }] }, `<b>Bản gần</b>, ${men.tam_giac.gan} tam giác`);
+  const lite = await pic({ w: 371, h: 470, dist: 2.5, look: 0.5, men: [{ kind: p.man, x: 0.03, z: 0, turn: -72, lite: true }] }, `<b>Bản nhẹ</b>, ${men.tam_giac.nhe} tam giác, chỉ dùng khi nhìn từ xa`);
+  const line = (list: { phase?: number; stride?: number; blow?: number }[]) => list.map((m, i) => ({ kind: p.man, x: (i - (list.length - 1) / 2) * 1.05, z: 0, turn: -28, scale: 1.1, ...m }));
+  const walk = await pic({ w: 754, h: 360, dist: 3.7, tilt: 62, look: 0.6, men: line([0, 1, 2, 3].map((i) => ({ phase: (i * Math.PI) / 2 + 0.4, stride: 1 }))) }, "<b>Bước đi</b>, tay chân cử động bằng shader");
+  const hit = await pic({ w: 754, h: 360, dist: 3.7, tilt: 62, look: 0.6, men: line([0, -0.25, 0.5, 1].map((blow) => ({ blow }))) }, p.man === "duong_mon" ? "<b>Bắn nỏ</b>: ngắm, hạ nỏ, giật lên" : "<b>Ra đòn</b>: thủ thế, lấy đà, bổ xuống");
+
+  const people = [...p.heroes.map((id) => [id, HEROES[id].name] as const), [p.man, p.manName] as const];
+  const art = people.flatMap(([id, name]) => [still(`${info.art}/concept/${id}-chinh-dien.png`, `<b>${name}</b>`), still(`${info.art}/concept/${id}-nghieng.png`, "")]);
+  const table = people.map(([id, name]) => { const r = info.ketQua[id]!; return `<tr><td>${name}</td><td>${pct(r.iou[0])}</td><td>${pct(r.iou[1])}</td><td>${Object.values(r.tam_giac).map((n) => n.toLocaleString("vi")).join(" và ")}</td><td>${num(r.kb)} KB</td></tr>`; }).join("");
+  const color = p.man === "son_tac" ? "nâu đất" : `màu ${SECTS[p.man].name}`;
+  return show(`<h1>${p.title}</h1>
+    <div class="soft">Hình 3D chụp bằng code của game: cùng bản đồ, đèn, camera nghiêng 48 độ. Áo ${p.manName.toLowerCase()} nhuộm ${color}.</div>
     <h2>Trên bản đồ, nhìn gần nhất</h2>${game}<div class="soft" style="padding-top:8px">Cắt từ màn hình 1920 x 1080, đúng cỡ người chơi thấy.</div>
-    <div class="row" style="grid-template-columns: 1fr 1fr; margin-top: 16px">${side}${back}</div>
-    <h2>Ảnh concept và chân dung</h2>
-    <div class="row" style="grid-template-columns: repeat(4, 1fr) 1fr">
-      ${still(`${info.art}/concept/thach-tam-chinh-dien.png`, "<b>Thạch Tâm</b>, chính diện")}${still(`${info.art}/concept/thach-tam-nghieng.png`, "Nghiêng")}
-      ${still(`${info.art}/concept/de-tu-chinh-dien.png`, "<b>Đệ tử</b>, chính diện")}${still(`${info.art}/concept/de-tu-nghieng.png`, "Nghiêng")}
-      <div class="row" style="align-content: start; grid-template-columns: 1fr"><img class="chan" style="height:176px;object-fit:contain" src="/portraits/thach-tam.png"><img class="chan" style="height:176px;object-fit:contain" src="/portraits/de-tu.png"><figcaption style="padding:0 2px">Chân dung cho giao diện</figcaption></div>
-    </div>
-    <h2>Thạch Tâm, 4 động tác</h2>
-    <div class="row" style="grid-template-columns: repeat(4, 1fr)">${acts.join("")}</div>
-    <div class="row" style="grid-template-columns: repeat(8, 1fr); margin-top: 12px">${frames.join("")}</div>
-    <h2>Đệ tử</h2>
-    <div class="row" style="grid-template-columns: 2.032fr 1fr 1fr">${team}${near}${lite}</div>
-    <div class="row" style="grid-template-columns: 1fr 1fr; margin-top: 16px">${walk}${mid}</div>
+    ${row("1fr 1fr", side, back)}
+    <h2>Bản vẽ và chân dung</h2>
+    ${row("repeat(6, 1fr) 0.92fr", ...art, `<div class="row" style="margin:0;align-content:start">${p.heroes.map((id) => `<img class="chan" src="/portraits/${id}.png" style="height:118px;object-fit:contain">`).join("")}</div>`)}
+    ${acts.join("")}
+    <h2>${p.manName}</h2>
+    ${row("2.032fr 1fr 1fr", team, near, lite)}${row("1fr 1fr", walk, hit)}
     <h2>Số đo</h2>
-    <div>Thạch Tâm: ${hero.tam_giac.hiep_khach!.toLocaleString("vi")} tam giác, 15 xương, ${String(hero.kb).replace(".", ",")} KB. Trùng với concept ${pct(hero.iou[0])} chính diện, ${pct(hero.iou[1])} nghiêng.<br>
-    Đệ tử: ${men.tam_giac.gan} và ${men.tam_giac.nhe} tam giác, ${String(men.kb).replace(".", ",")} KB cho cả hai bản. Trùng với concept ${pct(men.iou[0])} chính diện, ${pct(men.iou[1])} nghiêng.</div>
-  </main>`;
-  await document.fonts.ready;
-  await Promise.all([...document.images].map((i) => i.decode()));
+    <table><tr><th></th><th>Khớp bản vẽ, chính diện</th><th>Nghiêng</th><th>Tam giác</th><th>Tệp</th></tr>${table}</table>
+    <div class="soft" style="padding-top:6px">Mức phải đạt: 90% chính diện, 85% nghiêng. Vũ khí và đồ đeo không có trong bản vẽ nên không chấm.</div>`);
 }
 
-Object.assign(window, { xong: build().then(() => true) });
+Object.assign(window, { xong: build() });
