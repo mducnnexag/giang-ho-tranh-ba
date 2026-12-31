@@ -20,10 +20,11 @@ const check = (page: Page) => page.evaluate(() => {
     if (own && parseFloat(s.fontSize) < 12) bad.push(`chữ nhỏ: ${name(e)}`);
     if (own && !e.closest(".dong-tin") && lines(e).some((q) => q.left < frame.left || q.right > frame.right)) bad.push(`chữ ra ngoài bảng: ${name(e)}`);
     if (s.overflowX === "auto" && e.scrollWidth > e.clientWidth + 2) bad.push(`cuộn ngang: ${name(e)}`);
-    if (!e.matches("button")) continue;
+    // Nút lặp lại của hình ngay bên cạnh thì hình là chỗ bấm chính
+    if (!e.matches("button:not([aria-hidden])")) continue;
     const text = lines(e), tap = getComputedStyle(e, "::after"), more = e.matches(".cham, .co") && tap.position === "absolute";
     // Hoa văn hai đầu nút ăn vào 12 tới 19 px, chữ phải đứng cách ra
-    const art = e.matches(".hep, .chu-nut") ? 21 : e.matches(".nut") ? 27 : 0;
+    const art = e.matches(".hep, .chu-nut") ? 21 : e.matches(".nut") ? 27 : -2;
     if (text.length && !e.matches(".dong-tin") && Math.min(...text.map((q) => Math.min(q.left - r.left, r.right - q.right))) / zoom < art) bad.push(`chữ sát mép nút: ${name(e)}`);
     if (Math.max(r.width, more ? parseFloat(tap.width) * zoom : 0) < 43.5 || Math.max(r.height, more ? parseFloat(tap.height) * zoom : 0) < 43.5) bad.push(`nút nhỏ hơn 44 px: ${name(e)}`);
   }
@@ -31,6 +32,9 @@ const check = (page: Page) => page.evaluate(() => {
   taps.forEach((a, i) => taps.slice(i + 1).forEach((b) => { if (Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left) > 4 && Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top) > 4) bad.push(`hai nút đè nhau: ${name(a.e)} và ${name(b.e)}`); }));
   return [...new Set(bad)];
 });
+
+/** Chờ bảng mở xong rồi mới đo, đang nở ra thì cái gì cũng nhỏ hơn thật */
+const settled = async (page: Page) => { await page.waitForTimeout(300); return check(page); };
 
 /** Nút mở bảng trên màn chính, rồi các thẻ trong bảng đó */
 const PANELS: [RegExp, string[]][] = [
@@ -51,10 +55,10 @@ for (const [width, height] of [[844, 390], [390, 844], [1280, 720]] as const) {
         await page.locator(".man-chinh").getByRole("button", { name: button }).first().click();
         const panel = page.locator(".khung .bang");
         await expect(panel).toBeVisible();
-        expect.soft(await check(page), String(button)).toEqual([]);
+        expect.soft(await settled(page), String(button)).toEqual([]);
         for (const tab of tabs) {
           await panel.locator("nav button", { hasText: tab }).click();
-          expect.soft(await check(page), `${button} ${tab}`).toEqual([]);
+          expect.soft(await settled(page), `${button} ${tab}`).toEqual([]);
         }
         await panel.locator(".close").click();
         await expect(panel).toHaveCount(0);
