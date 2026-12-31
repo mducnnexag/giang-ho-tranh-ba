@@ -64,6 +64,20 @@ npm run character              # cả 12 người, hoặc: npm run character -- 
 Model lệch bản vẽ, quá số tam giác hoặc quá nặng thì lệnh báo lỗi và giữ nguyên model cũ.
 Xem lại bằng ảnh: `node tools/art/character/duyet/duyet.mjs`. Nhà cửa và trại nằm trong `apps/client/src/scene/houses.ts`.
 
+## Sửa giao diện và icon
+
+Mọi màu, khung, nút, phông chữ của HUD nằm trong `apps/client/src/ui/skin/`: đổi màu thì sửa các biến ở đầu `kit.css`.
+Icon phải theo luật trong [QUY-TAC-ICON.md](tools/art/ui/QUY-TAC-ICON.md): tối đa 3 màu, hình đặc chiếm 38 tới 48% ô.
+
+1. Dựng lại icon bằng Blender: xem [tools/art/ui/dung/README.md](tools/art/ui/dung/README.md).
+2. Nén vào game rồi đo lại:
+
+```bash
+python3 tools/art/ui/xuat_icon.py tools/art/ui/dung/ra/d apps/client/src/ui/skin/icon
+```
+
+Bài kiểm `e2e/hud.spec.ts` và `e2e/bang.spec.ts` đo màn hình thật: HUD che tối đa 15%, ô giữa trống, nút từ 44 px, chữ đủ rõ.
+
 ## Đưa lên mạng (miễn phí)
 
 1. Tạo tài khoản Cloudflare gói miễn phí.

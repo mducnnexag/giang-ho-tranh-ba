@@ -65,6 +65,9 @@ describe("cửa vào", () => {
     expect(b.headers.get("Content-Security-Policy")).not.toBe(csp);
     expect(html).toContain(`nonce="${/nonce-([^']+)/.exec(csp)![1]}"`);
     expect(html).not.toMatch(/\{\{|khoa-thu-nghiem/);
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThan(10);
+    expect(ids, "hai phần tử trùng tên thì nút bấm lấy nhầm ô").toEqual([...new Set(ids)]);
     for (const r of [a, await ask("/so-lieu"), await ask("/so-lieu", { key: null })]) {
       expect(r.headers.get("Cache-Control")).toBe("no-store");
       expect(r.headers.get("X-Frame-Options")).toBe("DENY");
