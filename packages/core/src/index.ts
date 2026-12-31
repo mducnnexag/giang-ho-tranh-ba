@@ -1,4 +1,5 @@
 export * from "./config";
+export * from "./combat";
 export * from "./map";
 export * from "./march";
 export * from "./path";
