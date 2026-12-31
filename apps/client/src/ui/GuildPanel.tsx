@@ -321,7 +321,7 @@ function Sites({ p, g, mine }: { p: P; g: Guild; mine: GuildMember }) {
   const passes = SITE_LIST.filter((s) => s.kind === "cua_ai" && p.sites[s.id]?.guild === g.id);
   return (
     <div class="body">
-      <p class={`banner${open ? " hot" : ""}`}>{open ? `Đang tranh đoạt, còn ${duration(nextWarEnd(p.now) - p.now)}` : `Mở tranh đoạt lúc 20:00, còn ${duration(nextWarStart(p.now) - p.now)}`}</p>
+      <p class={`banner${open ? " live" : ""}`}>{open ? `Đang tranh đoạt, còn ${duration(nextWarEnd(p.now) - p.now)}` : `Mở tranh đoạt lúc 20:00, còn ${duration(nextWarStart(p.now) - p.now)}`}</p>
       <p><strong>Kho bang:</strong> {haul(g.kho)}. <span class="note">Chia đều lúc {GUILD.payHour}:00 cho người đã ở trong bang đủ một ngày.</span></p>
       <ul>{SITE_LIST.filter((s) => s.kind === "danh_son").map((s) => {
         const h = p.sites[s.id], ours = h?.guild === g.id;
@@ -358,7 +358,7 @@ function Night({ p, g }: { p: P; g: Guild | null }) {
   const pts = n.points[p.me];
   return (
     <div class="body">
-      <p class={`banner${n.phase === "dien" ? " hot" : ""}`}>
+      <p class={`banner${n.phase === "dien" ? " live" : ""}`}>
         {n.phase === "dien" ? `Đang diễn ra, còn ${left}` : n.phase === "bao" ? `Mở màn lúc ${clock(n.start)}, còn ${left}` : `Đêm kế tiếp: ${clock(n.start)} ${DAYS[vnTime(n.start).weekday]}, còn ${left}`}
       </p>
       {n.phase === "cho"
@@ -375,7 +375,7 @@ function Night({ p, g }: { p: P; g: Guild | null }) {
             return <li key={b.id} class="line">
               <PersonMark p={p} id={b.id} />
               <span class="who"><strong>Sách nhà {nameOf(p, b.id)}</strong><small>{guildName(p, b.guild)}</small></span>
-              <span class={`seen${b.at === "gia" ? " on" : b.at === "mat" ? "" : " hot"}`}>{b.at === "mang" ? `${nameOf(p, b.owner!)} đang mang` : BOOK_TEXT[b.at]}</span>
+              <span class={`seen${b.at === "gia" ? " on" : b.at === "mat" ? "" : " live"}`}>{b.at === "mang" ? `${nameOf(p, b.owner!)} đang mang` : BOOK_TEXT[b.at]}</span>
               {spot && <button type="button" class="small" aria-label={`Xem chỗ của sách nhà ${nameOf(p, b.id)}`} onClick={() => p.on.goTo(...spot)}>Xem</button>}
             </li>;
           })}</ul>

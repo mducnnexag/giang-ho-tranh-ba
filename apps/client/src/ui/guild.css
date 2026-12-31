@@ -28,7 +28,7 @@
 .guild small.good { color: var(--jade); font-weight: 600; }
 .guild .seen { flex: none; max-width: 45%; font-size: 13px; color: var(--ink-soft); text-align: right; font-variant-numeric: tabular-nums; }
 .guild .seen.on { color: var(--jade); font-weight: 600; }
-.guild .seen.hot { color: var(--seal); font-weight: 600; }
+.guild .seen.live { color: var(--seal); font-weight: 600; }
 .guild .mark.unknown { background: #77806f; }
 .guild .rank { flex: none; width: 24px; font-weight: 600; text-align: center; color: var(--seal); }
 
@@ -56,7 +56,7 @@
 .guild .tag-in::placeholder { text-transform: none; }
 
 .guild .banner { padding: 9px 12px; border-radius: 8px; background: #e3e4d1; font-weight: 600; font-variant-numeric: tabular-nums; }
-.guild .banner.hot { background: var(--seal); color: #fff; }
+.guild .banner.live { background: var(--seal); color: #fff; }
 .guild .block { padding: 4px 0 8px; }
 .guild .block .line { min-height: 48px; }
 .guild .rate { display: flex; align-items: center; gap: 8px; font-weight: 600; }

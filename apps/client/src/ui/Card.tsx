@@ -144,12 +144,12 @@ export function Card({ s, a, place }: { s: HudState; a: HudActions; place: Place
     const p = MAP.passes.find((k) => k.id === place.id)!;
     title = p.name;
     kind = p.type === "gate" ? "Cửa ải" : "Cửa ải trên cầu";
-    body = <><p>Nối {link(p.links[0])} với {link(p.links[1])}.</p><SiteBody s={s} id={p.id} />{g.guild.bang && <ScoutButton s={s} a={a} />}</>;
+    body = <><p>Nối {link(p.links[0])} với {link(p.links[1])}.</p><SiteBody s={s} id={p.id} />{g.guild.bang && g.sites[p.id]?.guild !== g.guild.bang.id && <ScoutButton s={s} a={a} />}</>;
   } else if (place.type === "site") {
     const k = MAP.sites.find((q) => q.id === place.id)!;
     title = k.name;
     kind = "Danh sơn";
-    body = <><p>Nằm trong {link(k.region)}.</p><SiteBody s={s} id={k.id} />{g.guild.bang && <ScoutButton s={s} a={a} />}</>;
+    body = <><p>Nằm trong {link(k.region)}.</p><SiteBody s={s} id={k.id} />{g.guild.bang && g.sites[k.id]?.guild !== g.guild.bang.id && <ScoutButton s={s} a={a} />}</>;
   } else if (place.type === "camp") {
     const c = g.camps.get(place.id);
     if (!c || c.tu > s.now) return null;

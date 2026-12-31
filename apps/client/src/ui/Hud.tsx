@@ -135,7 +135,7 @@ function ArmyPills({ s, a }: { s: HudState; a: HudActions }) {
     <>
       {list.map((q) => {
         const left = arrivalTime(q) - s.now, con = s.game.battles.get(q.id)?.[2];
-        const state = q.state === "danh" ? `Đang đánh${con === undefined ? "" : `, còn ${Math.round(con * 100)}%`}` : q.lay ? `Đang lấy sách, ${duration(q.lay - s.now)}` : q.state === "dung" && q.muc !== null ? "Đang giữ núi, giữ ải" : q.state === "dung" || left <= 0 ? "Đang đóng quân" : `${q.state === "ve" ? (q.thua ? "Đang chạy về" : "Đang về") : "Đang đi"}, ${duration(left)}`;
+        const state = q.state === "danh" ? `Đang đánh${con === undefined ? "" : `, còn ${Math.round(con * 100)}%`}` : q.lay ? `Đang lấy sách, ${duration(q.lay - s.now)}` : q.state === "dung" && q.muc !== null ? `Đang giữ ${targetName(s.game, q.muc) ?? "ải"}` : q.state === "dung" || left <= 0 ? "Đang đóng quân" : `${q.state === "ve" ? (q.thua ? "Đang chạy về" : "Đang về") : "Đang đi"}, ${duration(left)}`;
         return <button type="button" key={q.id} class={`pill army${q.state === "danh" ? " fighting" : ""}`} onClick={() => a.goArmy(q.id)}>{q.doi ? "Hội quân" : many ? `Đạo ${q.slot + 1}` : "Đạo quân"}<small>{state}</small></button>;
       })}
     </>
