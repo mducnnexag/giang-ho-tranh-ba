@@ -299,12 +299,6 @@ function HeroTab(p: TabProps) {
 
 // ---------------------------------------------------------------- Kỳ Nhân
 
-/** Nút nhắc việc của màn chính cũ. Bỏ khi màn chính mới đã gộp. */
-export function QuestPill({ economy, now, onOpen }: { economy: Economy; now: number; onOpen: () => void }) {
-  const e = economyAt(economy, useClock(now));
-  return <button type="button" class="pill" onClick={onOpen}>{questTitle(e.viec.dang)}</button>;
-}
-
 /** Việc này làm ở thẻ nào, hay ở ngoài bản đồ. */
 export function questPlace(e: Economy): { tab: SectTab; look?: BuildingId } | { map: MapQuest } {
   const q = e.viec.dang;

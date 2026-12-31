@@ -245,16 +245,6 @@ function Rallies({ p }: { p: P }) {
   );
 }
 
-/** Ba nút mở hội quân, để đặt trong thẻ mục tiêu trên bản đồ. */
-export function RallyStart({ disabled, onStart }: { disabled: boolean; onStart: (minutes: number) => void }) {
-  return (
-    <div class="rally-start" role="group" aria-label="Mở hội quân">
-      <p class="note">Hội quân, chờ tập kết:</p>
-      <div class="row">{RALLY.waits.map((m) => <button type="button" key={m} class="ghost" disabled={disabled} onClick={() => onStart(m)}>{m} phút</button>)}</div>
-    </div>
-  );
-}
-
 /* ---------- Danh sơn ---------- */
 
 const MOUNTAINS = SITE_LIST.filter((s) => s.kind === "danh_son");
