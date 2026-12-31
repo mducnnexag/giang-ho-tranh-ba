@@ -1,0 +1,190 @@
+{
+ "thieu_lam": {
+  "iou": [
+   0.932,
+   0.938
+  ],
+  "tam_giac": {
+   "gan": 300,
+   "nhe": 80
+  },
+  "kb": 22.6,
+  "xuong": 0,
+  "dong_tac": {}
+ },
+ "duong_mon": {
+  "iou": [
+   0.93,
+   0.924
+  ],
+  "tam_giac": {
+   "gan": 296,
+   "nhe": 78
+  },
+  "kb": 21.9,
+  "xuong": 0,
+  "dong_tac": {}
+ },
+ "con_lon": {
+  "iou": [
+   0.912,
+   0.906
+  ],
+  "tam_giac": {
+   "gan": 294,
+   "nhe": 74
+  },
+  "kb": 21.0,
+  "xuong": 0,
+  "dong_tac": {}
+ },
+ "son_tac": {
+  "iou": [
+   0.917,
+   0.895
+  ],
+  "tam_giac": {
+   "gan": 300,
+   "nhe": 72
+  },
+  "kb": 21.9,
+  "xuong": 0,
+  "dong_tac": {}
+ },
+ "thach_tam": {
+  "iou": [
+   0.952,
+   0.942
+  ],
+  "tam_giac": {
+   "hiep_khach": 2988
+  },
+  "kb": 146.2,
+  "xuong": 15,
+  "dong_tac": {
+   "chay": 0.63,
+   "danh": 1.0,
+   "dung": 2.4,
+   "tuyet_ky": 2.1
+  }
+ },
+ "moc_an": {
+  "iou": [
+   0.939,
+   0.931
+  ],
+  "tam_giac": {
+   "hiep_khach": 2988
+  },
+  "kb": 153.8,
+  "xuong": 15,
+  "dong_tac": {
+   "chay": 0.63,
+   "danh": 1.0,
+   "dung": 2.4,
+   "tuyet_ky": 2.33
+  }
+ },
+ "duong_lac_vu": {
+  "iou": [
+   0.938,
+   0.942
+  ],
+  "tam_giac": {
+   "hiep_khach": 2862
+  },
+  "kb": 150.1,
+  "xuong": 15,
+  "dong_tac": {
+   "chay": 0.63,
+   "danh": 1.0,
+   "dung": 2.4,
+   "tuyet_ky": 2.17
+  }
+ },
+ "duong_tieu_mach": {
+  "iou": [
+   0.928,
+   0.939
+  ],
+  "tam_giac": {
+   "hiep_khach": 2933
+  },
+  "kb": 150.7,
+  "xuong": 15,
+  "dong_tac": {
+   "chay": 0.63,
+   "danh": 1.0,
+   "dung": 2.4,
+   "tuyet_ky": 2.0
+  }
+ },
+ "bach_lo": {
+  "iou": [
+   0.937,
+   0.921
+  ],
+  "tam_giac": {
+   "hiep_khach": 2858
+  },
+  "kb": 152.2,
+  "xuong": 15,
+  "dong_tac": {
+   "chay": 0.63,
+   "danh": 1.0,
+   "dung": 2.4,
+   "tuyet_ky": 2.03
+  }
+ },
+ "han_phong": {
+  "iou": [
+   0.942,
+   0.945
+  ],
+  "tam_giac": {
+   "hiep_khach": 2842
+  },
+  "kb": 148.5,
+  "xuong": 15,
+  "dong_tac": {
+   "chay": 0.63,
+   "danh": 1.0,
+   "dung": 2.4,
+   "tuyet_ky": 2.1
+  }
+ },
+ "a_tuu": {
+  "iou": [
+   0.945,
+   0.943
+  ],
+  "tam_giac": {
+   "hiep_khach": 2895
+  },
+  "kb": 156.5,
+  "xuong": 15,
+  "dong_tac": {
+   "chay": 0.63,
+   "danh": 1.0,
+   "dung": 2.4,
+   "tuyet_ky": 2.3
+  }
+ },
+ "to_diep": {
+  "iou": [
+   0.932,
+   0.946
+  ],
+  "tam_giac": {
+   "hiep_khach": 2789
+  },
+  "kb": 149.1,
+  "xuong": 15,
+  "dong_tac": {
+   "chay": 0.63,
+   "danh": 1.0,
+   "dung": 2.4,
+   "tuyet_ky": 2.2
+  }
+ }
+}

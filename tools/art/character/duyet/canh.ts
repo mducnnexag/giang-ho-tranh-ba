@@ -1,10 +1,10 @@
-import { MAP } from "@giang-ho/core";
+import { MAP, SECTS } from "@giang-ho/core";
 import * as THREE from "three";
 import { loadTerrain } from "../../../../apps/client/src/map-data";
 import { env, initAtmosphere, MIST } from "../../../../apps/client/src/scene/atmosphere";
 import { Ground } from "../../../../apps/client/src/scene/ground";
 import { createLandmarks } from "../../../../apps/client/src/scene/landmarks";
-import { Crowd, discipleMaterial, footShadows, loadModels, type Clip } from "../../../../apps/client/src/scene/models";
+import { Crowd, footShadows, manMaterial, Models, SOLDIERS, type Clip, type Soldier } from "../../../../apps/client/src/scene/models";
 import { Scatter } from "../../../../apps/client/src/scene/scatter";
 import { Terrain } from "../../../../apps/client/src/scene/terrain";
 import { createWater } from "../../../../apps/client/src/scene/water";
@@ -27,15 +27,16 @@ export interface Shot {
   /** Nhân số điểm ảnh khi chụp */
   sharp?: number;
   /** turn: độ, -90 là quay mặt về camera */
-  heroes?: { x?: number; z?: number; turn?: number; clip: Clip; t: number; scale?: number }[];
-  men?: { x: number; z: number; turn?: number; phase?: number; stride?: number; scale?: number; lite?: boolean; color?: number }[];
+  heroes?: { id: string; x?: number; z?: number; turn?: number; clip: Clip; t: number; scale?: number }[];
+  men?: { kind?: Soldier; blow?: number; x: number; z: number; turn?: number; phase?: number; stride?: number; scale?: number; lite?: boolean; color?: number }[];
 }
 
-const THIEU_LAM = 0xd9812e, DEG = Math.PI / 180;
+const DEG = Math.PI / 180;
+const TINT: Record<Soldier, number> = { thieu_lam: SECTS.thieu_lam.color, duong_mon: SECTS.duong_mon.color, con_lon: SECTS.con_lon.color, son_tac: 0x8d6a4c };
 /** Nền đất trống cho các ô cận cảnh, lấy theo màu đồng cỏ của terrain.ts */
 const MEADOW = 0x93a368;
 
-const models = loadModels();
+const models = Models.load();
 const terrain = loadTerrain();
 
 export async function shot(s: Shot): Promise<string> {
@@ -80,7 +81,8 @@ export async function shot(s: Shot): Promise<string> {
   const shadows = footShadows(300);
   shadows.begin();
   for (const h of s.heroes ?? []) {
-    const k = m.hero(), x = ox + (h.x ?? 0), z = oz + (h.z ?? 0);
+    await m.fetch(h.id);
+    const k = m.hero(h.id)!, x = ox + (h.x ?? 0), z = oz + (h.z ?? 0);
     k.root.position.set(x, height(x, z), z);
     k.root.rotation.y = (h.turn ?? -90) * DEG;
     k.root.scale.setScalar(h.scale ?? 1);
@@ -89,12 +91,14 @@ export async function shot(s: Shot): Promise<string> {
     shadows.add(x, height(x, z), z, 0, (h.scale ?? 1) * 1.35, 0xffffff);
   }
   if (s.men) {
-    const pools = [new Crowd(m.disciple.near.clone(), discipleMaterial(), 200), new Crowd(m.disciple.lite.clone(), discipleMaterial(), 200)];
+    const mat = manMaterial();
+    const pools = SOLDIERS.flatMap((k) => [new Crowd(m.men[k].near.clone(), mat, 200), new Crowd(m.men[k].lite.clone(), mat, 200)]);
     for (const p of pools) p.begin();
     for (const d of s.men) {
       const x = ox + d.x, z = oz + d.z;
       const hop = Math.abs(Math.cos(d.phase ?? 0)) * 0.06 * (d.stride ?? 0) * (d.scale ?? 1);
-      pools[d.lite ? 1 : 0]!.add(x, height(x, z) + hop, z, (d.turn ?? -90) * DEG, d.scale ?? 1, d.color ?? THIEU_LAM, d.phase ?? 0, d.stride ?? 0);
+      const kind = d.kind ?? "thieu_lam";
+      pools[SOLDIERS.indexOf(kind) * 2 + (d.lite ? 1 : 0)]!.add(x, height(x, z) + hop, z, (d.turn ?? -90) * DEG, d.scale ?? 1, d.color ?? TINT[kind], d.phase ?? 0, d.stride ?? 0, d.blow ?? 0);
       shadows.add(x, height(x, z), z, 0, d.scale ?? 1, 0xffffff);
     }
     for (const p of pools) { p.end(); scene.add(p.mesh); }
@@ -111,12 +115,12 @@ export async function shot(s: Shot): Promise<string> {
 }
 
 /** Đội 12 người đúng đội hình của armies.ts: 3 cột, 4 hàng. heading: hướng đi, độ, tính như turn. */
-export function squad(heading: number, scale: number, opts: { x?: number; z?: number; stride?: number; lite?: boolean; color?: number } = {}) {
+export function squad(heading: number, scale: number, opts: { kind?: Soldier; blow?: number; x?: number; z?: number; stride?: number; lite?: boolean; color?: number } = {}) {
   const COLS = 3, ROWS = 4, GAP = 0.72, a = -heading * DEG;
   return Array.from({ length: COLS * ROWS }, (_, i) => {
     const along = ((ROWS - 1) / 2 - Math.floor(i / COLS)) * GAP * 1.15, side = ((i % COLS) - 1) * GAP;
     return { x: (opts.x ?? 0) + Math.cos(a) * along - Math.sin(a) * side, z: (opts.z ?? 0) + Math.sin(a) * along + Math.cos(a) * side,
-      turn: heading, scale, phase: 0.6 + i * 1.9, stride: opts.stride ?? 1, lite: opts.lite, color: opts.color };
+      turn: heading, scale, phase: 0.6 + i * 1.9, stride: opts.stride ?? 1, lite: opts.lite, color: opts.color, kind: opts.kind, blow: opts.blow };
   });
 }
 

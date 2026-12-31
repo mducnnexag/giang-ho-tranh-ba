@@ -22,7 +22,7 @@ def project(tris, axis, mask):
     ys, xs = np.where(mask)
     top, foot = ys.min(), ys.max() + 1
     s = (foot - top) / (tris[:, :, 1].max() - min(0.0, tris[:, :, 1].min()))
-    ankle = np.where(mask[int(foot - .09 * (foot - top))])[0]
+    ankle = np.where(mask[int(foot - .066 * (foot - top))])[0]      # cổ chân, dưới mọi gấu áo
     cx = (ankle.min() + ankle.max()) / 2
     p = np.stack([cx + tris[:, :, axis] * s, foot - tris[:, :, 1] * s], 2)
     out = np.zeros(mask.shape, np.uint8)

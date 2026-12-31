@@ -32,7 +32,7 @@ def hair_cap(b, seg, tops=(.950, .870), steps=3, g=.012, soft=True, color=None):
     low = [float(np.interp(theta(a), ANGLES, edge)) for a in ang]
     rings = [[head_at(b, a, z, g) for a in ang] for z in tops]
     for t in np.linspace(0, 1, steps + 1)[1:]:
-        rings.append([head_at(b, a, tops[-1] + (e - tops[-1]) * t, g * (1 if t < 1 else .75)) for a, e in zip(ang, low)])
+        rings.append([head_at(b, a, tops[-1] + (e - tops[-1]) * t, g + (.006 if t == 1 else .002)) for a, e in zip(ang, low)])
     k.loft(rings, color or (lambda i: b.hair * (1 if i % 3 else .86)), "dau", top=(0, 0, b.head[-1, 0] + g * .6), soft=soft)
 
 
@@ -69,7 +69,7 @@ def long_hair(b, seg, rows, soft=True):
     """Tóc thả sau lưng, theo mép trong và mép ngoài ở ảnh nghiêng."""
     k = b.kit
     q = np.array(b.d["xoa"], float)[::-1]
-    zs = np.linspace(q[-1, 0], q[0, 0] + .012, rows)
+    zs = np.linspace(q[-1, 0] + .035, q[0, 0] + .012, rows)
     rings = []
     for z in zs:
         half, inner, outer = (float(np.interp(z, q[:, 0], q[:, i])) for i in (1, 2, 3))
@@ -81,21 +81,23 @@ def long_hair(b, seg, rows, soft=True):
     k.loft(rings, lambda i: b.hair * (.95 if i % 2 else .82), w, bottom=(0, -(last[2] + last[3]) / 2, last[0] - .004), soft=soft)
 
 
-def band(b, seg, g=.020, soft=True, tails=True):
+def band(b, seg, g=.020, soft=True, thin=False):
     """Băng đầu, thắt nút sau gáy."""
     k, q = b.kit, b.d["bang"]
     color = b.mau["bang"]
     ang = 2 * np.pi * np.arange(seg) / seg
     mid = [q["truoc"] + (q["sau"] - q["truoc"]) * theta(a) / 180 for a in ang]
     k.loft([[head_at(b, a, z + s * q["day"] * 1.25, g) for a, z in zip(ang, mid)] for s in (1, -1)], color, "dau", soft=soft)
-    if tails:
-        back = V(0, b.at(b.head, q["sau"])[2] + g, q["sau"])
-        for s in (1, -1):
+    back = V(0, b.at(b.head, q["sau"])[2] + g, q["sau"])
+    for s in (1, -1):
+        if thin:
+            i = k.verts([back + (0, 0, -.004), back + (s * .080, .070, -.120), back + (s * .125, .055, -.080)], "dau")
+        else:
             i = k.verts([back + (0, 0, .012), back + (0, .004, -.014), back + (s * .070, .070, -.105), back + (s * .115, .055, -.080)], "dau")
-            k.face(i, color, soft=False)
+        k.face(i, color, soft=False)
 
 
-def beard(b, tree, put, cols, rows, soft=True):
+def beard(b, tree, put, cols, rows, off=.014, soft=True):
     k, q = b.kit, b.d["rau"]
     cot = np.array(q["cot"]); prof = np.array(sorted(q["nhin_ngang"]))
     chin = b.d["co"] + .035
@@ -105,7 +107,7 @@ def beard(b, tree, put, cols, rows, soft=True):
         col = []
         for t in np.linspace(0, 1, rows):
             z = hi + (lo - hi) * t
-            on = put(tree, x, max(z, chin), .014 if 0 < t else .006)[0]
+            on = put(tree, x, max(z, chin), off if 0 < t else off * .5)[0]
             if z < chin:                                     # phần râu thả dưới cằm, theo mép ở ảnh nghiêng
                 y = -float(np.interp(z, prof[:, 0], prof[:, 1])) * (1 - 1.6 * abs(x))
                 on = V(x, min(y, on[1] * .8), z)
@@ -144,13 +146,13 @@ def weapon(b, name, h, fine, staff):
         bar(k, at(-.365), at(.76), .0155, .0155, 7 * fine, b.wood * .9, w)
         bar(k, at(-.375), at(-.27), .021, .021, 7 * fine, b.gold, w)
         for t in (.72, .76):
-            k.ball(at(t), (.027, .016, .027), b.gold, w, 6 * fine, 4)
-        c, m = at(.865), 12 * fine
+            k.ball(at(t), (.027, .016, .027), b.gold, w, 6 * fine, 3)
+        c, m = at(.865), 10 * fine
         ring = [(c + V(0, -np.cos(a) * .100, np.sin(a) * .088 * (1 - .25 * np.cos(a)))) for a in 2 * np.pi * np.arange(m) / m]
         ids = [k.verts([p + V(.012, 0, 0), p + (c - p) * .16, p - V(.012, 0, 0), p - (c - p) * .06], w) for p in ring]
         for i in range(m):
             k.strip(ids[i], ids[(i + 1) % m], b.gold)
-        k.ball(at(.975), (.018, .040, .018), b.gold, w, 6, 4)
+        k.ball(at(.975), (.018, .040, .018), b.gold, w, 5, 3)
         for s in (1, -1):
             for t in (.835, .885):
                 q = at(t, 0, s * .092)
@@ -182,7 +184,7 @@ def weapon(b, name, h, fine, staff):
         return
     if name == "bom":                                        # bom khói: quả cầu sắt có ngòi cháy
         c = at(.055, 0, .012)
-        k.ball(c, (.062, .062, .062), linear("#3d4350"), w, 9 * fine, 6 * fine)
+        k.ball(c, (.062, .062, .062), linear("#3d4350"), w, 8 * fine, 5 * fine)
         k.tube([c + V(0, -.040, .040), c + V(0, -.056, .058)], [.018, .018], (1, 0, 0), 6, b.gold, w, bottom=c + V(0, -.058, .060))
         k.tube([c + V(0, -.056, .056), c + V(.012, -.066, .080), c + V(.004, -.078, .104)], [.005, .005, .005], (1, 0, 0), 4, STRAW, w)
         k.bead(c + V(.004, -.080, .112), .018, linear("#ff9a2e"), w)
@@ -237,10 +239,9 @@ def wear(b, name):
     k, d = b.kit, b.d
     neck, (belt_lo, belt_hi), hem = d["co"], d["dai"], d["gau"]
     if name == "day_buoc":                                   # hai dải lụa buộc búi tóc
-        q = d["bui"][0]; c = V(q["x"], -q["y"] + q["ry"] * .8, 1.0)
         for s in (1, -1):
-            pts = [c, c + (s * .050, .070, .000), c + (s * .085, .130, -.090), c + (s * .080, .170, -.200)]
-            ids = [k.verts([p + V(-.013, 0, .010), p + V(.013, 0, -.010)], "dau") for p in pts]
+            pts = [V(*head_at(b, np.radians(270 + s * a), z, g)) for a, z, g in ((4, .985, .012), (10, .940, .020), (15, .860, .024), (19, .760, .030), (22, .660, .048))]
+            ids = [k.verts([p - (.014, 0, 0), p + (.014, 0, 0)], "dau") for p in pts]
             for p, r in zip(ids, ids[1:]):
                 k.face((p[0], p[1], r[1], r[0]), b.belt * 1.1)
         return
@@ -257,11 +258,11 @@ def wear(b, name):
         strap(b, (200, neck - .045), (370, belt_hi + .008), .010, hide * .7)
         strap(b, (200, neck - .045), (10, belt_hi + .008), .010, hide * .7)
         c = V(b.at(b.torso, belt_lo)[0] + .040, 0, belt_lo - .030)
-        k.ball(c, (.040, .075, .060), hide, "hong", 8, 5)
+        k.ball(c, (.040, .075, .060), hide, "hong", 7, 4)
         k.loft([[c + V(.046 * np.cos(a), .080 * np.sin(a), .030 - .046 * t) for a in 2 * np.pi * np.arange(8) / 8] for t in (0, 1)], hide * .72, "hong", top=c + (0, 0, .058))
         k.bead(c + (.050, 0, -.012), .012, b.gold, "hong")
         for y, h, col in ((-.035, .070, STEEL), (.0, .085, BAMBOO), (.038, .065, RED)):       # đồ nghề thò ra ngoài
-            bar(k, c + (0, y, .040), c + (.010, y * 1.2, .040 + h), .010, .008, 5, col, "hong")
+            bar(k, c + (0, y, .040), c + (.010, y * 1.2, .040 + h), .010, .008, 4, col, "hong")
         return
     if name == "long_vu":                                    # trâm lông cò trắng
         for i, (dx, dz, L) in enumerate(((.060, .115, .24), (.100, .060, .21))):
@@ -370,17 +371,22 @@ def light_weapon(b, name, h, lite):
             k.face(k.verts([p + V(s, 0, 0) for p in edge], w), STEEL * c, soft=False)
     elif name == "no":                                       # nỏ: báng gỗ, cánh sắt, mũi tên
         wood = linear("#8a5a34")
+        # Nỏ có trên dưới rõ ràng: khi hai tay bưng trước ngực, cánh tay phải thành phương ngang
+        a, c = b.d["tay"]["vai"], b.d["tay"]["co_tay"]
+        side = V(-(c[0] - a[0]), 0, c[1] - a[1]); side = side / np.linalg.norm(side)
+        up = np.cross((0, -1, 0), side)
+        on = lambda t, x=0, z=0: h + V(0, -t, 0) + side * x + up * z
         if lite:
-            flat(k, [at(-.12, 0, -.022), at(.24, 0, -.018), at(.24, 0, .018), at(-.12, 0, .030)], wood, w)
+            flat(k, [on(-.12, 0, -.022), on(.24, 0, -.018), on(.24, 0, .018), on(-.12, 0, .030)], wood, w)
             for s in (1, -1):
-                k.face(k.verts([at(.215, 0, .02), at(.13, s * .235, .02), at(.155, 0, .02)], w), IRON * 1.2, soft=False)
+                k.face(k.verts([on(.225, 0, .02), on(.12, s * .245, .02), on(.150, 0, .02)], w), IRON * 1.2, soft=False)
             return
         bar(k, at(-.14), at(.235), .024, .021, 3, wood, w, cap=False, soft=False, turn=.25)
         for s in (1, -1):
-            tip, root = at(.115, s * .245, .022), at(.215, 0, .022)
-            k.tube([root, (root + tip) / 2 + V(0, -.028, 0), tip], [.017, .015, .008], (0, 0, 1), 3, IRON * 1.2, w, soft=False)
-        k.face(k.verts([at(.10, -.012, .034), at(.10, .012, .034), at(.32, 0, .034)], w), STEEL, soft=False)
-        k.face(k.verts([at(.02, 0, .034), at(.10, -.022, .040), at(.10, .022, .040)], w), RED, soft=False)
+            tip, root = on(.115, s * .245, .022), on(.215, 0, .022)
+            k.tube([root, (root + tip) / 2 + V(0, -.028, 0), tip], [.017, .015, .008], up, 3, IRON * 1.2, w, soft=False)
+        k.face(k.verts([on(.10, -.012, .034), on(.10, .012, .034), on(.32, 0, .034)], w), STEEL, soft=False)
+        k.face(k.verts([on(.02, 0, .034), on(.10, -.022, .040), on(.10, .022, .040)], w), RED, soft=False)
     else:
         raise KeyError(name)
 
@@ -410,7 +416,7 @@ def light_wear(b, name, lite):
         if lite:
             k.face(k.verts([(.015, -.060, .520), (.015, .075, .520), (.215, .010, .435)], "nguc"), fur, soft=False)
             return
-        rim = [(-.005, -.030, .545), (.035, -.120, .470), (.115, -.095, .430), (.190, -.030, .400), (.185, .050, .405), (.110, .105, .430), (.030, .115, .480)]
+        rim = [(-.005, -.030, .545), (.040, -.120, .465), (.140, -.085, .418), (.200, .010, .398), (.140, .100, .420), (.030, .115, .480)]
         k.fan(k.verts(rim, "nguc"), k.verts([(.105, .005, .532)], "nguc")[0], lambda i: fur * (1 if i % 2 else .82), soft=False)
     else:
         raise KeyError(name)

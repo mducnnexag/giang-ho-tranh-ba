@@ -1,89 +1,106 @@
 """Một lệnh cho cả quy trình nhân vật, bước B1 tới B6 ở SPEC mục 7.2.
 
-  python tools/art/character/build_character.py              vẽ lại ảnh concept rồi làm hết
-  python tools/art/character/build_character.py --giu-anh    dùng ảnh đang có trong concept/ (tranh bạn tự vẽ)
+  python tools/art/character/build_character.py                     làm lại cả 4 loại quân và 8 hiệp khách
+  python tools/art/character/build_character.py bach_lo son_tac     chỉ làm lại vài người
+  python tools/art/character/build_character.py --giu-anh           dùng ảnh đang có trong concept/ (tranh bạn tự vẽ)
 
 Ra:
   tools/art/character/ho-so/*.json           số đo, bảng màu, kết quả chấm
   tools/art/character/cham/*.png             ảnh so model với concept
   apps/client/public/models/*.glb            model cho game
-  apps/client/public/portraits/*.png         chân dung cho giao diện
+  apps/client/public/portraits/*.png         chân dung hiệp khách cho giao diện
 
+Muốn thêm người: thêm một mục trong nhan_vat.py.
 Ảnh gộp cho chủ dự án duyệt: node tools/art/character/duyet/duyet.mjs
 Bước nào không đạt thì dừng với lỗi rõ, model cũ trong game giữ nguyên.
 Cần: pip install -r tools/art/requirements-character.txt và npm ci.
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
 import time
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from pathlib import Path
 
 HERE = Path(__file__).parent
 ROOT = HERE.parents[2]
 PUBLIC = ROOT / "apps/client/public"
-# tên: (tệp trong game, tệp để chấm, phần lưới đem chấm)
-JOBS = {
-    "de-tu": ("de-tu-thieu-lam.glb", "out/tho/de-tu-dang-tay.glb", "gan"),
-    "thach-tam": ("thach-tam.glb", "out/nen/thach-tam.glb", "thach-tam"),
-}
 
 
-def main(keep_art=False):
+def make(kind, keep_art):
+    """B1, B2, B3, B6 của một người. Mỗi người chạy ở một tiến trình riêng vì Blender chỉ mở được một cảnh."""
     import body
     import build_model
     import measure
     import paint_concept
     import portrait
+    from nhan_vat import KINDS
+
+    sys.stdout = open(os.devnull, "w")                   # Blender in rất nhiều dòng khi xuất tệp
+    os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
+    if not keep_art:
+        paint_concept.main([kind])
+    d = measure.run(kind)
+    rig = build_model.build(kind, d)[1]
+    if not KINDS[kind]["quan"]:                          # chân dung dùng lưới mịn gấp đôi cho nét vẽ tròn
+        portrait.portrait(kind, body.hero(d, fine=2), rig, HERE / f"out/chan-dung/{kind}.png")
+    return kind
+
+
+def main(kinds=(), keep_art=False):
+    import measure
     import score
     from glb import Glb
+    from nhan_vat import KINDS
     from palette import MAX_BYTES
 
+    wrong = [k for k in kinds if k not in KINDS]
+    if wrong:
+        raise measure.ArtError(f"Không có nhân vật {', '.join(wrong)}. Tên đúng: {', '.join(KINDS)}")
     t0 = time.time()
     step = lambda s: print(f"[{time.time() - t0:5.1f}s] {s}", flush=True)
-    if not keep_art:
-        paint_concept.main()
-        step("B1 vẽ xong ảnh concept")
-    data = {n: measure.run(n) for n in JOBS}
-    step("B2 đo xong: " + ", ".join(f"{n} {len(d['mau'])} màu" for n, d in data.items()))
-    rigs = {}
-    for n, d in data.items():
-        rigs[n] = build_model.build(n, d)[1]
-    step("B3 dựng xong khối, xương, động tác")
-    pairs = [str(HERE / f"out/{k}/{n}.glb") for n in JOBS for k in ("tho", "nen")]
+    todo = list(kinds) or list(KINDS)
+    with ProcessPoolExecutor(min(len(todo), os.cpu_count() or 1), mp_context=get_context("spawn")) as pool:
+        for k in pool.map(make, todo, [keep_art] * len(todo)):
+            step(f"{k}: vẽ, đo, dựng xong")
+    pairs = [str(HERE / f"out/{d}/{n}.glb") for n in todo for d in ("tho", "nen")]
     subprocess.run(["node", str(HERE / "compress.mjs"), *pairs], check=True, stdout=subprocess.DEVNULL)
     step("B4 nén xong")
 
-    total, report = 0, {}
-    for n, (_, graded, part) in JOBS.items():
+    book = HERE / "ho-so/ket-qua.json"
+    report = json.loads(book.read_text("utf-8")) if kinds and book.exists() else {}
+    for n in todo:
+        quan = KINDS[n]["quan"]
         final = Glb(HERE / f"out/nen/{n}.glb")
-        total += final.bytes
-        meshes = final.meshes()
-        counts = {("hiep_khach" if k == n else k): len(t) for k, (t, _) in meshes.items()}
+        counts = {("hiep_khach" if k == n else k): len(t) for k, (t, _) in final.meshes().items()}
         score.limits(n, counts, *((final.joints, final.clips) if final.joints else ()))
-        tris, colors = Glb(HERE / graded).meshes()[part]
+        # Đệ tử trong game đã vào tư thế cầm vũ khí, nên chấm bằng bản dang tay như ảnh
+        tris, colors = (Glb(HERE / f"out/tho/{n}-dang-tay.glb").meshes()["gan"] if quan else final.meshes()[n])
         marks = score.check(n, score.body_only(tris, colors), *(measure.read(HERE / f"concept/{n}-{v}.png") for v in ("chinh-dien", "nghieng")))
         report[n] = {"iou": [round(m, 3) for m in marks], "tam_giac": counts, "kb": round(final.bytes / 1024, 1), "xuong": final.joints,
                      "dong_tac": {k: round(float(v), 2) for k, v in final.clips.items()}}
-        print(f"        {n}: chính diện {marks[0]:.3f}, nghiêng {marks[1]:.3f}, tam giác {counts}, {final.bytes / 1024:.1f} KB"
-              + (f", {final.joints} xương, động tác " + ", ".join(f"{k} {v:.2f}s" for k, v in final.clips.items()) if final.joints else ""))
-    if total > MAX_BYTES:
-        raise measure.ArtError(f"Tổng model {total / 1024:.0f} KB, tối đa {MAX_BYTES / 1024:.0f} KB")
-    (HERE / "ho-so/ket-qua.json").write_text(json.dumps(report, ensure_ascii=False, indent=1) + "\n", "utf-8")
+        print(f"        {n:16s} chính diện {marks[0]:.3f}, nghiêng {marks[1]:.3f}, tam giác {', '.join(map(str, counts.values()))}, {final.bytes / 1024:.1f} KB")
+    book.write_text(json.dumps({k: report[k] for k in KINDS if k in report}, ensure_ascii=False, indent=1) + "\n", "utf-8")
     step("B5 chấm đạt")
 
-    (PUBLIC / "models").mkdir(parents=True, exist_ok=True)
-    for n, (name, _, _) in JOBS.items():
-        shutil.copyfile(HERE / f"out/nen/{n}.glb", PUBLIC / "models" / name)
-        # Chân dung dùng lưới mịn gấp đôi cho nét vẽ tròn
-        portrait.portrait(n, body.hero(data[n], fine=2), rigs[n], PUBLIC / f"portraits/{n}.png")
-    step("B6 chụp xong chân dung")
+    for sub, name in (("models", "nen/{}.glb"), ("portraits", "chan-dung/{}.png")):
+        (PUBLIC / sub).mkdir(parents=True, exist_ok=True)
+        for n in todo:
+            src = HERE / "out" / name.format(n)
+            if src.exists():
+                shutil.copyfile(src, PUBLIC / sub / src.name)
+    total = sum(f.stat().st_size for s in ("models", "portraits") for f in (PUBLIC / s).iterdir())
+    if total > MAX_BYTES:
+        raise measure.ArtError(f"Model và chân dung nặng {total / 1024:.0f} KB, tối đa {MAX_BYTES / 1024:.0f} KB")
+    step(f"B6 xong, model và chân dung nặng tổng cộng {total / 1024:.0f} KB")
 
 
 if __name__ == "__main__":
     from measure import ArtError
     try:
-        main("--giu-anh" in sys.argv)
+        main([a for a in sys.argv[1:] if not a.startswith("-")], "--giu-anh" in sys.argv)
     except ArtError as e:
         sys.exit(f"LỖI NHÂN VẬT: {e}")

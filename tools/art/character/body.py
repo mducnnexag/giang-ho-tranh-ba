@@ -175,7 +175,9 @@ def hero(d, fine=1):
     zs = [.984, .952, .905, .845, .775, .705, .640, .592, .565]
     if fine > 1:
         zs = [.776 + .218 * np.cos(np.pi * t) for t in np.linspace(.05, .98, 22)]
-    k.loft([b.head_ring(z, seg, scalp(b, z)) for z in zs], b.skin, "dau", top=(0, 0, .998 + scalp(b, 1)), bottom=(0, .0, .553))
+    if b.who["toc"]:                                         # đỉnh đầu nằm dưới tóc thì khỏi dựng
+        zs = [z for z in zs if z < .91]
+    k.loft([b.head_ring(z, seg, scalp(b, z)) for z in zs], b.skin, "dau", top=None if b.who["toc"] else (0, 0, .998), bottom=(0, .0, .553))
     skull = b.bvh()
     face(b, skull, fine)
 
@@ -184,7 +186,7 @@ def hero(d, fine=1):
 
     # Thân áo và tà áo xếp nếp
     belt_lo, belt_hi, hem = *d["dai"], d["gau"]
-    ts = 20 * fine
+    ts = (18 if len(d["hat"]) > 9 else 20) * fine            # nhiều hạt thì bớt múi áo cho đủ giới hạn
     trim_top = hem + max(d["vien_gau"], .014) + .010
     up = [neck, .527, .497, .455, .405, belt_hi - .004]
     down = [belt_lo + .004, .262, *([.215, .150] if hem < .11 else [.215]), trim_top, hem]
@@ -192,6 +194,7 @@ def hero(d, fine=1):
     rings[0] = b.torso_ring(neck, ts, -.018)
     waist = lambda p: {"nguc": float(smooth(belt_hi - .012, belt_hi + .05, p[2])), "hong": 1 - float(smooth(belt_hi - .012, belt_hi + .05, p[2]))}
     k.loft(rings, b.robe, waist)
+    k.fan(k.verts(b.torso_ring(neck, 8 * fine, -.018), "nguc"), k.verts([(0, 0, neck - .006)], "nguc")[0], b.trim * .45, flip=True)     # lòng cổ áo
     pleat = {.262: .004, .215: .009, .150: .011, trim_top: .012, hem: .013}
     k.loft([b.torso_ring(z, ts, pleat=pleat.get(z, 0)) for z in down], [b.robe] * (len(down) - 2) + [b.trim], b.skirt_w)
     cloth = b.bvh()
@@ -263,18 +266,21 @@ def rosary(b, front, fine):
         x, y = x0 * np.cos(a) * (1 + .06 * abs(np.sin(a))), .100 * abs(np.sin(a)) - .02 * abs(np.cos(a))
         hit, _, _, _ = front.ray_cast(Vector((x, y, .56)), Vector((0, 0, -1)))
         z = hit.z + r * .55 if hit else .51
-        bead((x, y, min(z, .545)))
+        if fine > 1 or len(d["hat"]) <= 9:
+            bead((x, y, min(z, .545)))
+        else:                                                # hạt sau gáy khuất dưới đầu: tám mặt là đủ
+            k.ball((x, y, min(z, .545)), (r, r, r), b.bead, "nguc", 4, 2)
 
 
 
-def cross_collar(b, tree, soft=True, limb=None, steps=5):
+def cross_collar(b, tree, soft=True, limb=None, steps=7):
     """Cổ áo chéo hai vạt."""
-    top, low = b.d["co"] - .006, b.d["dai"][1] - .004
+    top, low = min(b.d["co"] - .006, .526), b.d["dai"][1] - .004
     for s in (1, -1):
         x0, x1, w = s * .052, -s * .016, .019
         zs = np.linspace(top, low, steps)
-        A = b.kit.verts([put(tree, x0 + (x1 - x0) * t - w, z, .005 + .003 * (s > 0))[0] for t, z in zip(np.linspace(0, 1, steps), zs)], "nguc", limb)
-        B = b.kit.verts([put(tree, x0 + (x1 - x0) * t + w, z, .005 + .003 * (s > 0))[0] for t, z in zip(np.linspace(0, 1, steps), zs)], "nguc", limb)
+        A = b.kit.verts([put(tree, x0 + (x1 - x0) * t - w, z, .009 + .004 * (s > 0))[0] for t, z in zip(np.linspace(0, 1, steps), zs)], "nguc", limb)
+        B = b.kit.verts([put(tree, x0 + (x1 - x0) * t + w, z, .009 + .004 * (s > 0))[0] for t, z in zip(np.linspace(0, 1, steps), zs)], "nguc", limb)
         b.kit.strip(A, B, b.trim, closed=False, soft=soft)
 
 
@@ -391,8 +397,11 @@ def disciple(d):
     hip = d["dai"][0] - .02
     seg = 8
     if who["toc"]:                                           # tóc hoặc mũ trùm che đỉnh đầu nên bỏ phần da bên dưới
-        low = [.640, .545] if not who["mat_na"] else [.640]
-        k.loft([b.head_ring(z, seg, .003 + scalp(b, z)) for z in (.880, .780, *low)][(1 if who["bang"] else 0):], b.skin, "dau")
+        zs = (.795, .640) if who["mat_na"] else (.850, .640, .545) if who["bang"] else (.880, .780, .640, .545)
+        ids = [k.verts(b.head_ring(z, seg, .003 + scalp(b, z)), "dau") for z in zs]
+        for z, hi, lo in zip(zs[1:], ids, ids[1:]):          # mặt sau nằm dưới tóc thì khỏi vẽ
+            for i in range(seg if z < .6 else seg // 2):
+                k.face((hi[i], hi[(i + 1) % seg], lo[(i + 1) % seg], lo[i]), b.skin)
     else:
         k.loft([b.head_ring(z, seg, .005) for z in (.955, .825, .640, .545)], b.skin, "dau", top=(0, .005, 1.0))
     skull = b.bvh()
@@ -410,7 +419,7 @@ def disciple(d):
         s = np.sign(x)
         decal(k, skull, [(x + s * u * w, z + .010 + (slope - .16) * u * w + q * th) for u, q in ((-1, -1.1), (1, -.9), (.95, .9), (-.92, 1.3))], b.ink, "dau", .006)
     if who["rau"]:
-        pk.beard(b, skull, put, 6, 2)
+        pk.beard(b, skull, put, 7, 2, .020)
     elif d["mieng"]:                                         # miệng cười: hai mảnh chụm giữa
         x, z, w, h = d["mieng"]
         p = [put(skull, x + u * w, z + q, .005)[0] for u, q in ((-1.05, .008), (0, -.010), (1.05, .008), (0, .001))]
@@ -419,13 +428,13 @@ def disciple(d):
     for x, z, w, h in d["cham_gioi"]:
         disc(k, skull, x * 1.25, z - .008, .0165, 4, linear("#8a4a34"), "dau", .006)
     if who["toc"]:
-        pk.hair_cap(b, seg, (.930,), 1 if who["bang"] else 2, .012)
+        pk.hair_cap(b, seg, (.930,), 2, .012)
     if who["mat_na"]:
         pk.veil(b, seg, 1, .014)
     if who["bui"]:
-        pk.buns(b, 5, 3, tie=False)
+        pk.buns(b, 4, 3, tie=False)
     if who["bang"]:
-        pk.band(b, seg, .026)
+        pk.band(b, seg, .022, thin=True)
 
     lo, hi, hem = *d["dai"], d["gau"]
     skirt = lambda p: ((1 if p[0] > .02 else -1 if p[0] < -.02 else 0) * LEG * .30 * float(smooth(hip, hem, p[2])), hip)
@@ -497,13 +506,13 @@ def disciple_lite(d):
     face = lambda other: lambda i: b.skin if i < 3 else other    # ba mặt trước là da, ba mặt sau là tóc
     top = dict(top=(0, 0, 1.0))
     if who["mat_na"]:                                        # chỉ hở một dải mắt
-        k.loft(ring(.815, .675, .550), [lambda i: b.skin if i == 1 else b.hair, b.hair * 1.15], "dau")
-        k.loft([b.head_ring(z, 6, g) for z, g in ((.930, .006), (.812, .012))], b.hair, "dau", **top)
+        k.loft(ring(.925, .760, .560), [b.hair, b.hair * 1.15], "dau", **top)
+        q = [put(b.bvh(), x, z, .010)[0] for x, z in ((-.095, .785), (-.095, .690), (.095, .690), (.095, .785))]
+        k.face(k.verts(q, "dau"), b.skin, soft=False)
     elif who["bang"]:
-        k.loft(ring(.895, .835, .575), [b.mau["bang"], face(b.hair)], "dau", **top)
-        q = [put(b.bvh(), x, z, .012)[0] for x, z in ((-.17, .650), (0, .645), (.17, .650), (0, .565))]
-        i = k.verts(q, "dau")
-        k.face((i[0], i[3], i[1]), b.mau["rau"], soft=False); k.face((i[1], i[3], i[2]), b.mau["rau"], soft=False)
+        ids = k.loft(ring(.895, .835, .575), [b.mau["bang"], face(b.hair)], "dau")
+        k.fan(ids[0], k.verts([(0, 0, 1.0)], "dau")[0], b.hair, flip=True)
+        k.face(k.verts([put(b.bvh(), x, z, .014)[0] for x, z in ((-.085, .660), (-.055, .585), (.055, .585), (.085, .660))], "dau"), b.mau["rau"], soft=False)
     elif who["toc"]:
         k.loft(ring(.930, .800, .575), [b.hair, face(b.hair)], "dau", **top)
     else:

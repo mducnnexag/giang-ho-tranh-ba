@@ -162,7 +162,7 @@ def measure(front, side, kind):
         n_s = min(range(row(.60), row(.44)), key=lambda y: np.ptp(span(ms, y)))
     sx = float(np.mean(span(ms, n_s)))
     # Trục ảnh nghiêng đi qua giữa hai cổ chân
-    ankle = span(ms, row(.09))
+    ankle = span(ms, row(.066))
     sx = float(np.mean(ankle)) if ankle else sx
 
     # Đầu
@@ -188,7 +188,9 @@ def measure(front, side, kind):
         raise ArtError("Không thấy tai ở ảnh chính diện")
     skin_inner = cv2.erode(hf, np.ones((21, 21), np.uint8)) > 0
     marks, mark_ids = blobs(rf["muc"][:neck] & skin_inner, 60)
-    eyes = sorted((b for b in marks if b["h"] > b["w"] * 1.1), key=lambda b: -b["w"] * b["h"])[:2]
+    # Gọt lông mi mảnh dính vào mắt trước khi đo
+    round_ink = cv2.morphologyEx((rf["muc"][:neck] & skin_inner).astype(np.uint8), cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (19, 19)))
+    eyes = sorted((b for b in blobs(round_ink, 60)[0] if b["h"] > b["w"] * 1.1 and tall * .03 < abs(b["x"] - cx) < tall * .17), key=lambda b: -b["w"] * b["h"])[:2]
     if len(eyes) != 2:
         raise ArtError(f"Cần thấy 2 mắt ở ảnh chính diện, đang thấy {len(eyes)}")
     ey = np.mean([e["y"] for e in eyes])
@@ -258,6 +260,13 @@ def measure(front, side, kind):
     t = (pts - [px, py]) @ [vx, vy]
     s = (pts - [px, py]) @ [-vy, vx]
     hand_m = rf["da"][pts[:, 1].astype(int), pts[:, 0].astype(int)]
+    # Chỉ lấy mảng da lớn nhất: chỗ hai màu vải giáp nhau có khi bị nhòe thành màu da
+    spot_m = np.zeros(mf.shape, np.uint8)
+    spot_m[pts[hand_m, 1].astype(int), pts[hand_m, 0].astype(int)] = 1
+    _, lb, st, _ = cv2.connectedComponentsWithStats(spot_m)
+    if len(st) < 2:
+        raise ArtError("Không thấy bàn tay ở ảnh chính diện")
+    hand_m = lb[pts[:, 1].astype(int), pts[:, 0].astype(int)] == 1 + int(st[1:, cv2.CC_STAT_AREA].argmax())
     cuff = float(np.percentile(t[hand_m], 1.5))
     end = float(t.max())
     arm = []
@@ -299,7 +308,7 @@ def measure(front, side, kind):
         if len(b) > len(best):
             best = [dict(c, y=c["y"] + neck - 30, role=role) for c in b]
     beads = sorted(best, key=lambda b: b["x"])
-    sash = who["ca_sa"] and bool(rf["vang"][neck:belt[0]].sum() > 400 and rf["ca_sa"][armpit:belt[0]].sum(1).max() > tall * .1)
+    sash = who["ca_sa"] and bool(rf["vang"][neck:belt[0]].sum() > 400 and rf["ca_sa"][armpit:belt[0]].sum(1).max() > tall * .06)
 
     hair = measure_hair(who, rf, rs, whole, ms, hs, neck, h, row, cx, sx, tall, np.array(head))
 
@@ -376,7 +385,9 @@ def measure_hair(who, rf, rs, mf, ms, hs, neck, h, row, cx, sx, tall, head):
                 continue                         # tóc thả sau lưng đo riêng bên dưới
             for f in same or [None]:
                 # Bị đầu che ở ảnh chính diện thì lấy bề ngang bằng bề cao
-                out["bui"].append({"x": q(f["x"] - cx) if f else 0.0, "y": q(b["x"] - sx), "z": h(b["y"]), "rx": q(f["w"] if f else b["h"]), "ry": q(b["w"]), "rz": q(max(b["h"], f["h"]) if f else b["h"])})
+                rz = max(b["h"], f["h"]) if f else b["h"]
+                top = min(b["y"] - b["h"], f["y"] - f["h"]) if f else b["y"] - rz       # cao bằng ảnh nào thấy cao hơn
+                out["bui"].append({"x": q(f["x"] - cx) if f else 0.0, "y": q(b["x"] - sx), "z": h(top + rz), "rx": q(f["w"] if f else b["h"]), "ry": q(b["w"]), "rz": q(rz)})
         if not lumps[1]:                         # nhìn nghiêng không thấy thì coi như búi tròn, nằm giữa đầu
             out["bui"] = [{"x": q(f["x"] - cx), "y": 0.0, "z": h(f["y"]), "rx": q(f["w"]), "ry": q(f["w"]), "rz": q(f["h"])} for f in lumps[0]]
         if not out["bui"]:
