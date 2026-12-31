@@ -64,7 +64,7 @@ const left = (ms: number) => (ms < 3_600_000 ? clock(ms) : span(ms));
 
 /** Việc đang chạy: vệt nước lam, thanh tiến độ và đếm ngược. */
 const Job = ({ name, t0, t1, now }: { name: string; t0: number; t1: number; now: number }) => (
-  <div class="viec"><Thanh value={Math.max(0, now - t0)} max={t1 - t0} nhan={name} /><time>{left(t1 - now)}</time></div>
+  <div class="tien-do"><Thanh value={Math.max(0, now - t0)} max={t1 - t0} nhan={name} /><time>{left(t1 - now)}</time></div>
 );
 
 // ---------------------------------------------------------------- Công trình

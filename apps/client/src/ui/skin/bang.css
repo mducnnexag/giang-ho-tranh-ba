@@ -56,7 +56,7 @@
 
 /* Nút */
 /* Hoa văn hai đầu nút ăn vào 19 px, chữ đứng cách đó thêm 10 px. Nút hẹp thì hoa văn cũng thu lại */
-.bang .nut{height:44px;flex:none;padding-inline:29px}
+:is(.bang,.arena) .nut{height:44px;flex:none;padding-inline:29px}
 .bang .nut:disabled{cursor:default;color:var(--dem-2);text-shadow:0 1px 0 rgba(255,255,255,.6)}
 .bang .nut:disabled::before{border-image-source:url(./hinh/nut-tat.webp)}
 .bang .nut:disabled:active{transform:none;filter:none}
@@ -180,7 +180,7 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
 .hat{background:url(./hinh/tron-nga.webp) center top/100% auto no-repeat;font-family:var(--chu);font-weight:800;color:var(--dem-2)} :is(.qua,.nay)>.hat{background-image:url(./hinh/tron-lam.webp);color:#fff;text-shadow:0 1px 2px rgba(16,52,76,.75)}
 .tuan li{isolation:isolate;position:relative} .tuan .nay::before{content:"";position:absolute;left:50%;top:-13px;width:72px;height:72px;margin-left:-36px;z-index:-1;background:url(./hinh/hao-quang.webp) center/100% 100% no-repeat;filter:saturate(1.6) brightness(.86)}
 .dong-cua>img{filter:grayscale(1) opacity(.45)}
-.can{border-style:solid;border-width:0 7px;border-image:url(./hinh/thanh-nen.webp) 0 14 fill/0 7px stretch} .can u{background:var(--kim-3)} .can i{background:url(./hinh/tron-lam.webp) center top/100% auto no-repeat}
+.can{border-style:solid;border-width:0 7px;border-image:url(./hinh/thanh-nen.webp) 0 14 fill/0 7px stretch} .can b{background:var(--kim-3)} .can i{background:url(./hinh/tron-lam.webp) center top/100% auto no-repeat}
 .bang-diem th{color:var(--dem-2)} .bang-diem .toi td{color:var(--lam-3);font-weight:800;background:rgba(147,196,227,.28)} .bang-diem td{font-size:14px}
 /* Chiến trường: Nam tam giác son, Bắc vuông lam, chưa ai giữ là vòng rỗng. Màu luôn đi kèm hình */
 .arena{background:#d5dccb}

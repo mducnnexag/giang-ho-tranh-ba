@@ -145,7 +145,7 @@ function Store({ hero, slot: o, onSlot, heroes, vo, capTangKinh, busy, onLearn, 
         <p class="nhat">{sectName(m.phai)}, {bac.ten.toLocaleLowerCase("vi")}</p>
         {!hoc && (
           <>
-            <div class="viec manh"><Thanh value={so} max={bac.manh} nhan="Số mảnh đã có" /><span>{so}/{bac.manh} mảnh</span></div>
+            <div class="tien-do manh"><Thanh value={so} max={bac.manh} nhan="Số mảnh đã có" /><span>{so}/{bac.manh} mảnh</span></div>
             <p class="nhat nho-chu">{m.bac === 3 ? "Chỉ có trong bí kíp của mùa, dùng tới hết mùa." : `Rơi từ trại cấp ${m.bac === 1 ? MARTIAL.campLevel : MARTIAL.campLevelHigh} trở lên, danh sơn, Kỳ Nhân.`}</p>
           </>
         )}
