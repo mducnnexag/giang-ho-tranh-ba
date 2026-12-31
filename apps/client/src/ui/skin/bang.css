@@ -103,14 +103,15 @@ button.co::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px
 .keo>input::-moz-range-thumb{width:28px;height:29px;border:0;border-radius:0;background:url(./hinh/tron-nga.webp) center/100% auto no-repeat}
 .keo>input:disabled{opacity:.55;cursor:default}
 
-/* Ô nhập: một vệt nước nhạt và nét lam ở chân, không đóng hộp */
-#hud .khung :is(input[type="text"],input:not([type]),textarea){font:700 16px/20px var(--chu);width:100%;min-width:0;min-height:44px;padding:0 10px;border:0;border-bottom:2px solid var(--lam);border-radius:6px 6px 0 0;background:rgba(147,196,227,.2);color:var(--dem);user-select:text}
+/* Ô nhập: tấm thẻ giấy, chữ trái. Ô đặt tên (.dai-ten-nhap) thì chữ khắc giữa */
+#hud .khung :is(input[type="text"],input:not([type]),textarea){font:700 15px/20px var(--chu);width:100%;min-width:0;height:44px;padding:0 0 3px;border:0 solid;border-width:0 24px;border-image:url(./hinh/nut-tat.webp) 0 48 fill/5px 24px stretch;border-radius:0;background:none;filter:brightness(1.07);color:var(--dem);user-select:text}
+#hud .khung :is(input[type="text"],input:not([type]),textarea):focus-visible{outline:0;border-image-source:url(./hinh/nut-kim.webp);filter:brightness(1.12) saturate(.75)}
 #hud .khung input::placeholder{color:var(--dem-2);opacity:1}
 
 /* Dải giấy để viết tên: hai đầu vàng, chữ khắc giữa */
 #hud .khung .dai-ten-nhap{position:relative;display:block;width:min(100%,320px);height:44px;isolation:isolate}
 .dai-ten-nhap::before{content:"";position:absolute;inset:-1px 0 -2px;z-index:-1;border-style:solid;border-width:0 24px;border-image:url(./hinh/nut-tat.webp) 0 48 fill/0 24px stretch;filter:brightness(1.07)}
-#hud .khung .dai-ten-nhap>input{height:44px;padding:0 30px 3px;border:0;background:none;text-align:center;font:700 18px/24px var(--ten)}
+#hud .khung .dai-ten-nhap>input{height:44px;padding:0 30px 3px;border:0;border-image:none;filter:none;background:none;text-align:center;font:700 18px/24px var(--ten)}
 #hud .khung .dai-ten-nhap>input.code{font:800 15px/20px var(--chu);padding-inline:26px}
 #hud .khung .dai-ten-nhap>input:focus-visible{outline:0} .dai-ten-nhap:has(:focus-visible)::before{border-image-source:url(./hinh/nut-kim.webp);filter:brightness(1.12) saturate(.75)}
 
