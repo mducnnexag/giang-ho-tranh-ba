@@ -27,15 +27,15 @@ let cache: { p: Point; region: number }[] | null = null;
 
 /**
  * Chọn chỗ cho người mới: vùng ngoài đang ít người nhất, vị trí ngẫu nhiên, cách tổng đàn khác đủ xa.
- * null khi bản đồ hết chỗ.
+ * region: chỉ tìm trong vùng này (tổng đàn bị phá thì dời đi trong cùng vùng). null khi bản đồ hết chỗ.
  */
-export function pickBase(taken: Point[], seed: number): Point | null {
+export function pickBase(taken: Point[], seed: number, region?: number): Point | null {
   cache ??= candidates(MAP);
   const load = new Map<number, number>();
   for (const [x, z] of taken) { const r = cellAt(x, z); load.set(r, (load.get(r) ?? 0) + 1); }
   const rng = createRng(seed);
   const gap = CONFIG.base.spacing ** 2;
-  const free = cache.filter(({ p }) => taken.every((t) => (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2 >= gap));
+  const free = cache.filter(({ p, region: r }) => (region === undefined || r === region) && taken.every((t) => (t[0] - p[0]) ** 2 + (t[1] - p[1]) ** 2 >= gap));
   let best: Point | null = null, bestKey = Infinity;
   for (const c of free) {
     const key = (load.get(c.region) ?? 0) + rng() * 0.999;

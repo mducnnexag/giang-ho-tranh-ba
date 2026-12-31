@@ -20,6 +20,34 @@ export const travelTime = (path: Point[], speed: number): number => Math.round((
 
 export const arrivalTime = (m: March): number => m.t0 + travelTime(m.path, m.speed);
 
+/** Phần đường còn lại tính từ một thời điểm, bắt đầu ở chỗ đang đứng. */
+export function restOfPath(m: March, now: number): Point[] {
+  let left = (Math.max(0, now - m.t0) / 1000) * m.speed;
+  for (let i = 1; i < m.path.length; i++) {
+    const [ax, az] = m.path[i - 1]!, [bx, bz] = m.path[i]!, len = Math.hypot(bx - ax, bz - az);
+    if (left < len) return [[ax + ((bx - ax) * left) / len, az + ((bz - az) * left) / len], ...m.path.slice(i)];
+    left -= len;
+  }
+  return [m.path.at(-1)!];
+}
+
+/** Lúc đường đi chạm vào vòng tròn bán kính r quanh một điểm, null nếu không chạm. */
+export function contactTime(m: March, [cx, cz]: Point, r: number): number | null {
+  let gone = 0;
+  for (let i = 1; i < m.path.length; i++) {
+    const [ax, az] = m.path[i - 1]!, [bx, bz] = m.path[i]!, len = Math.hypot(bx - ax, bz - az);
+    if (!len) continue;
+    const ux = (bx - ax) / len, uz = (bz - az) / len, along = (cx - ax) * ux + (cz - az) * uz;
+    const off = (cx - ax) ** 2 + (cz - az) ** 2 - along ** 2;
+    if (off <= r * r) {
+      const half = Math.sqrt(r * r - off), enter = along - half;
+      if (enter <= len && along + half >= 0) return m.t0 + Math.ceil(((gone + Math.max(0, enter)) / m.speed) * 1000);
+    }
+    gone += len;
+  }
+  return null;
+}
+
 /** Vị trí và hướng đi (radian trên mặt phẳng x-z) tại một thời điểm. */
 export function positionAt(m: March, now: number): { x: number; z: number; angle: number } {
   let left = (Math.max(0, now - m.t0) / 1000) * m.speed;
